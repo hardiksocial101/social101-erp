@@ -1,0 +1,241 @@
+// Prisma schema — Marketing Agency HRMS
+// Datasource URL is configured in prisma.config.ts (DATABASE_URL env var).
+// Dev uses SQLite for zero-install local setup; swap provider to "postgresql"
+// for production (models below intentionally avoid SQLite-only features).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Identity & Org ----------
+
+model CompanySettings {
+  id              String  @id @default(cuid())
+  name            String
+  currency        String  @default("INR")
+  fiscalYearStart Int     @default(4) // April, Indian fiscal year
+  logoUrl         String?
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String // ADMIN | HR | MANAGER | EMPLOYEE
+  status       String   @default("ACTIVE") // ACTIVE | INACTIVE
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  employee      Employee?
+  notifications Notification[]
+
+  @@index([role])
+}
+
+model Department {
+  id     String    @id @default(cuid())
+  name   String    @unique
+  headId String?
+  head   Employee? @relation("DepartmentHead", fields: [headId], references: [id])
+
+  employees Employee[] @relation("DepartmentEmployees")
+
+  @@index([headId])
+}
+
+model Employee {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  employeeCode          String    @unique
+  firstName             String
+  lastName              String
+  phone                 String?
+  dateOfBirth           DateTime?
+  gender                String?
+  address               String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+
+  departmentId String?
+  department   Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id])
+
+  managerId     String?
+  manager       Employee?  @relation("EmployeeManager", fields: [managerId], references: [id])
+  directReports Employee[] @relation("EmployeeManager")
+
+  designation    String
+  employmentType String    @default("FULL_TIME") // FULL_TIME | PART_TIME | CONTRACT | INTERN
+  status         String    @default("ACTIVE") // ACTIVE | ON_LEAVE | EXITED
+  dateOfJoining  DateTime
+  dateOfExit     DateTime?
+
+  headsDepartment Department[] @relation("DepartmentHead")
+
+  attendanceRecords     AttendanceRecord[]
+  leaveBalances         LeaveBalance[]
+  leaveRequestsMade     LeaveRequest[]     @relation("LeaveRequester")
+  leaveRequestsApproved LeaveRequest[]     @relation("LeaveApprover")
+  salaryStructures      SalaryStructure[]
+  payslips              Payslip[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([departmentId])
+  @@index([managerId])
+}
+
+// ---------- Attendance ----------
+
+model AttendanceRecord {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  date     DateTime // date-only, normalized to midnight UTC
+  checkIn  DateTime?
+  checkOut DateTime?
+  status   String    @default("PRESENT") // PRESENT | ABSENT | HALF_DAY | WFH | ON_LEAVE | HOLIDAY | WEEKEND
+  notes    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+// ---------- Leave ----------
+
+model LeaveType {
+  id                 String  @id @default(cuid())
+  name               String  @unique // Casual Leave, Sick Leave, Earned Leave, Privilege Leave
+  code               String  @unique
+  defaultDaysPerYear Int
+  isPaid             Boolean @default(true)
+
+  leaveBalances LeaveBalance[]
+  leaveRequests LeaveRequest[]
+}
+
+model LeaveBalance {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId String
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  year        Int
+  allocated   Float
+  used        Float @default(0)
+  carriedOver Float @default(0)
+
+  @@unique([employeeId, leaveTypeId, year])
+}
+
+model LeaveRequest {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation("LeaveRequester", fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId String
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  startDate DateTime
+  endDate   DateTime
+  days      Float
+  reason    String
+  status    String   @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+
+  approverId String?
+  approver   Employee? @relation("LeaveApprover", fields: [approverId], references: [id])
+  approvedAt DateTime?
+  comments   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+model Holiday {
+  id         String   @id @default(cuid())
+  name       String
+  date       DateTime
+  isOptional Boolean  @default(false)
+
+  @@unique([name, date])
+  @@index([date])
+}
+
+// ---------- Payroll (basic) ----------
+
+model SalaryStructure {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  effectiveFrom DateTime
+  basic         Float
+  hra           Float
+  allowances    String   @default("{}") // JSON-encoded map of allowance name -> amount
+  deductions    String   @default("{}") // JSON-encoded map of deduction name -> amount (PF, PT, etc.)
+  ctc           Float
+
+  createdAt DateTime @default(now())
+
+  @@index([employeeId])
+}
+
+model PayrollRun {
+  id     String @id @default(cuid())
+  month  Int
+  year   Int
+  status String @default("DRAFT") // DRAFT | PROCESSED | PAID
+
+  payslips Payslip[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([month, year])
+}
+
+model Payslip {
+  id           String     @id @default(cuid())
+  payrollRunId String
+  payrollRun   PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employeeId   String
+  employee     Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  grossPay   Float
+  deductions Float
+  netPay     Float
+  pdfUrl     String?
+
+  @@unique([payrollRunId, employeeId])
+}
+
+// ---------- Cross-cutting ----------
+
+model Notification {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type  String // LEAVE_REQUESTED | LEAVE_APPROVED | LEAVE_REJECTED | TASK_ASSIGNED | MENTION | ...
+  title String
+  body  String?
+  link  String?
+  read  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}

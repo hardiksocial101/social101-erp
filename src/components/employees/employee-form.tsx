@@ -1,0 +1,168 @@
+"use client";
+
+import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { EmploymentType, EmployeeStatus, UserRole, type EmployeeFormValues } from "@/lib/validations/employee";
+import type { EmployeeFormState } from "@/app/actions/employees";
+
+type Option = { id: string; label: string };
+
+export function EmployeeForm({
+  action,
+  departments,
+  managers,
+  defaultValues,
+  submitLabel,
+}: {
+  action: (state: EmployeeFormState, formData: FormData) => Promise<EmployeeFormState>;
+  departments: Option[];
+  managers: Option[];
+  defaultValues?: Partial<EmployeeFormValues>;
+  submitLabel: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, undefined);
+
+  return (
+    <form action={formAction} className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="space-y-2">
+        <Label htmlFor="firstName">First name</Label>
+        <Input id="firstName" name="firstName" defaultValue={defaultValues?.firstName} required />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="lastName">Last name</Label>
+        <Input id="lastName" name="lastName" defaultValue={defaultValues?.lastName} required />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" name="email" type="email" defaultValue={defaultValues?.email} required />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="password">
+          {defaultValues ? "New password (leave blank to keep current)" : "Initial password"}
+        </Label>
+        <Input id="password" name="password" type="password" placeholder="min. 8 characters" />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="employeeCode">Employee code</Label>
+        <Input id="employeeCode" name="employeeCode" defaultValue={defaultValues?.employeeCode} required />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="designation">Designation</Label>
+        <Input id="designation" name="designation" defaultValue={defaultValues?.designation} required />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="departmentId">Department</Label>
+        <Select name="departmentId" defaultValue={defaultValues?.departmentId}>
+          <SelectTrigger id="departmentId" className="w-full">
+            <SelectValue placeholder="Select department" />
+          </SelectTrigger>
+          <SelectContent>
+            {departments.map((d) => (
+              <SelectItem key={d.id} value={d.id}>
+                {d.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="managerId">Manager</Label>
+        <Select name="managerId" defaultValue={defaultValues?.managerId || "none"}>
+          <SelectTrigger id="managerId" className="w-full">
+            <SelectValue placeholder="No manager" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No manager</SelectItem>
+            {managers.map((m) => (
+              <SelectItem key={m.id} value={m.id}>
+                {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="employmentType">Employment type</Label>
+        <Select name="employmentType" defaultValue={defaultValues?.employmentType ?? "FULL_TIME"}>
+          <SelectTrigger id="employmentType" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {EmploymentType.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t.replace("_", " ")}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="status">Status</Label>
+        <Select name="status" defaultValue={defaultValues?.status ?? "ACTIVE"}>
+          <SelectTrigger id="status" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {EmployeeStatus.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s.replace("_", " ")}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="role">System role</Label>
+        <Select name="role" defaultValue={defaultValues?.role ?? "EMPLOYEE"}>
+          <SelectTrigger id="role" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {UserRole.map((r) => (
+              <SelectItem key={r} value={r}>
+                {r}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="dateOfJoining">Date of joining</Label>
+        <Input
+          id="dateOfJoining"
+          name="dateOfJoining"
+          type="date"
+          defaultValue={defaultValues?.dateOfJoining}
+          required
+        />
+      </div>
+
+      <div className="space-y-2 sm:col-span-2">
+        <Label htmlFor="phone">Phone</Label>
+        <Input id="phone" name="phone" defaultValue={defaultValues?.phone} />
+      </div>
+
+      {state?.error && <p className="text-sm text-destructive sm:col-span-2">{state.error}</p>}
+
+      <div className="sm:col-span-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}

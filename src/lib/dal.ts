@@ -1,0 +1,29 @@
+import "server-only";
+
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { getSession, type Role } from "@/lib/session";
+
+export const verifySession = cache(async () => {
+  const session = await getSession();
+  if (!session?.userId) {
+    redirect("/login");
+  }
+  return session;
+});
+
+/** Redirects to /dashboard if the session role isn't in `allowed`. Use in page/layout server components. */
+export async function requireRole(allowed: Role[]) {
+  const session = await verifySession();
+  if (!allowed.includes(session.role)) {
+    redirect("/dashboard");
+  }
+  return session;
+}
+
+/** Non-redirecting check for conditionally rendering UI (e.g. hide an "Approve" button). */
+export function canApproveLeaveFor(session: { role: Role; employeeId: string }, requestApproverCandidateId: string) {
+  if (session.role === "ADMIN" || session.role === "HR") return true;
+  if (session.role === "MANAGER" && session.employeeId === requestApproverCandidateId) return true;
+  return false;
+}
