@@ -10,12 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 export function LeaveRequestForm({ leaveTypes }: { leaveTypes: { id: string; name: string }[] }) {
   const [state, formAction, pending] = useActionState(requestLeave, undefined);
+  const leaveTypeItems = Object.fromEntries(leaveTypes.map((lt) => [lt.id, lt.name]));
 
   return (
     <form action={formAction} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="leaveTypeId">Leave type</Label>
-        <Select name="leaveTypeId" defaultValue={leaveTypes[0]?.id}>
+        <Select name="leaveTypeId" items={leaveTypeItems} defaultValue={leaveTypes[0]?.id}>
           <SelectTrigger id="leaveTypeId" className="w-full">
             <SelectValue placeholder="Select leave type" />
           </SelectTrigger>

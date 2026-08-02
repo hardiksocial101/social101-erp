@@ -31,6 +31,12 @@ export function EmployeeForm({
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
 
+  const departmentItems = Object.fromEntries(departments.map((d) => [d.id, d.label]));
+  const managerItems = { none: "No manager", ...Object.fromEntries(managers.map((m) => [m.id, m.label])) };
+  const employmentTypeItems = Object.fromEntries(EmploymentType.map((t) => [t, t.replace("_", " ")]));
+  const statusItems = Object.fromEntries(EmployeeStatus.map((s) => [s, s.replace("_", " ")]));
+  const roleItems = Object.fromEntries(UserRole.map((r) => [r, r]));
+
   return (
     <form action={formAction} className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="space-y-2">
@@ -64,7 +70,7 @@ export function EmployeeForm({
 
       <div className="space-y-2">
         <Label htmlFor="departmentId">Department</Label>
-        <Select name="departmentId" defaultValue={defaultValues?.departmentId}>
+        <Select name="departmentId" items={departmentItems} defaultValue={defaultValues?.departmentId}>
           <SelectTrigger id="departmentId" className="w-full">
             <SelectValue placeholder="Select department" />
           </SelectTrigger>
@@ -79,7 +85,7 @@ export function EmployeeForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="managerId">Manager</Label>
-        <Select name="managerId" defaultValue={defaultValues?.managerId || "none"}>
+        <Select name="managerId" items={managerItems} defaultValue={defaultValues?.managerId || "none"}>
           <SelectTrigger id="managerId" className="w-full">
             <SelectValue placeholder="No manager" />
           </SelectTrigger>
@@ -96,7 +102,11 @@ export function EmployeeForm({
 
       <div className="space-y-2">
         <Label htmlFor="employmentType">Employment type</Label>
-        <Select name="employmentType" defaultValue={defaultValues?.employmentType ?? "FULL_TIME"}>
+        <Select
+          name="employmentType"
+          items={employmentTypeItems}
+          defaultValue={defaultValues?.employmentType ?? "FULL_TIME"}
+        >
           <SelectTrigger id="employmentType" className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -111,7 +121,7 @@ export function EmployeeForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="status">Status</Label>
-        <Select name="status" defaultValue={defaultValues?.status ?? "ACTIVE"}>
+        <Select name="status" items={statusItems} defaultValue={defaultValues?.status ?? "ACTIVE"}>
           <SelectTrigger id="status" className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -127,7 +137,7 @@ export function EmployeeForm({
 
       <div className="space-y-2">
         <Label htmlFor="role">System role</Label>
-        <Select name="role" defaultValue={defaultValues?.role ?? "EMPLOYEE"}>
+        <Select name="role" items={roleItems} defaultValue={defaultValues?.role ?? "EMPLOYEE"}>
           <SelectTrigger id="role" className="w-full">
             <SelectValue />
           </SelectTrigger>
