@@ -252,31 +252,85 @@ async function main() {
     }
   }
 
-  // A couple of pending leave requests to demo the approval workflow
+  // A couple of pending leave requests to demo the approval workflow (idempotent: skip if already seeded)
   const clLeaveType = leaveTypes.find((lt) => lt.code === "CL")!;
   const slLeaveType = leaveTypes.find((lt) => lt.code === "SL")!;
 
-  await prisma.leaveRequest.create({
-    data: {
+  const demoLeaveRequests = [
+    {
       employeeId: employeeIdByCode["EMP005"],
       leaveTypeId: clLeaveType.id,
       startDate: new Date("2026-08-10"),
       endDate: new Date("2026-08-11"),
       days: 2,
       reason: "Family function",
-      status: "PENDING",
+      status: "PENDING" as const,
     },
-  });
-
-  await prisma.leaveRequest.create({
-    data: {
+    {
       employeeId: employeeIdByCode["EMP007"],
       leaveTypeId: slLeaveType.id,
       startDate: new Date("2026-08-05"),
       endDate: new Date("2026-08-05"),
       days: 1,
       reason: "Fever",
-      status: "PENDING",
+      status: "PENDING" as const,
+    },
+  ];
+
+  for (const data of demoLeaveRequests) {
+    const existing = await prisma.leaveRequest.findFirst({
+      where: { employeeId: data.employeeId, leaveTypeId: data.leaveTypeId, startDate: data.startDate },
+    });
+    if (!existing) {
+      await prisma.leaveRequest.create({ data });
+    }
+  }
+
+  // Demo daily/weekly reporting data for one employee (shows the compliant path;
+  // everyone else will naturally demonstrate the auto-absent-if-missed sweep on first load).
+  const demoTodoDate = new Date("2026-07-31");
+  const existingDemoTodoList = await prisma.dailyTodoList.findUnique({
+    where: { employeeId_date: { employeeId: employeeIdByCode["EMP005"], date: demoTodoDate } },
+  });
+  if (!existingDemoTodoList) {
+    await prisma.dailyTodoList.create({
+      data: {
+        employeeId: employeeIdByCode["EMP005"],
+        date: demoTodoDate,
+        submittedAt: new Date("2026-07-31T09:00:00Z"),
+        items: {
+          create: [
+            { description: "Draft blog post for client X", completed: true, order: 0 },
+            { description: "Review content calendar for August", completed: true, order: 1 },
+            { description: "Sync with design on campaign assets", completed: false, order: 2 },
+          ],
+        },
+      },
+    });
+  }
+
+  await prisma.dailyWorkReport.upsert({
+    where: { employeeId_date: { employeeId: employeeIdByCode["EMP005"], date: demoTodoDate } },
+    update: {},
+    create: {
+      employeeId: employeeIdByCode["EMP005"],
+      date: demoTodoDate,
+      summary: "Finished the client X blog draft and reviewed the August content calendar. Design sync pushed to Monday.",
+      blockers: "Waiting on design team for campaign assets.",
+    },
+  });
+
+  await prisma.weeklyWorkReport.upsert({
+    where: {
+      employeeId_weekStartDate: { employeeId: employeeIdByCode["EMP005"], weekStartDate: new Date("2026-07-27") },
+    },
+    update: {},
+    create: {
+      employeeId: employeeIdByCode["EMP005"],
+      weekStartDate: new Date("2026-07-27"),
+      weekEndDate: new Date("2026-08-01"),
+      summary: "Shipped the client X blog post, planned August content calendar, kicked off a new campaign brief.",
+      submittedAt: new Date("2026-08-01T17:00:00Z"),
     },
   });
 

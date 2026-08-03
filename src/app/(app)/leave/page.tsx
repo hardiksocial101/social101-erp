@@ -6,7 +6,7 @@ import { LeaveRequestForm } from "@/components/leave/leave-request-form";
 import { ApprovalActions } from "@/components/leave/approval-actions";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
-import { formatDate } from "@/lib/date";
+import { dateOnly, formatDate } from "@/lib/date";
 
 const statusVariant = {
   PENDING: "secondary",
@@ -17,7 +17,7 @@ const statusVariant = {
 
 export default async function LeavePage() {
   const session = await verifySession();
-  const year = new Date().getFullYear();
+  const year = dateOnly().getUTCFullYear();
 
   const [leaveTypes, balances, myRequests] = await Promise.all([
     prisma.leaveType.findMany({ orderBy: { name: "asc" } }),

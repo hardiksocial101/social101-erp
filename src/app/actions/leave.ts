@@ -29,7 +29,7 @@ export async function requestLeave(_state: LeaveActionState, formData: FormData)
     return { error: "Selected range has no working days." };
   }
 
-  const year = start.getFullYear();
+  const year = start.getUTCFullYear();
   const balance = await prisma.leaveBalance.findUnique({
     where: { employeeId_leaveTypeId_year: { employeeId: session.employeeId, leaveTypeId, year } },
   });
@@ -86,7 +86,7 @@ export async function decideLeaveRequest(
     });
 
     if (decision === "APPROVED") {
-      const year = request.startDate.getFullYear();
+      const year = request.startDate.getUTCFullYear();
       await tx.leaveBalance.upsert({
         where: {
           employeeId_leaveTypeId_year: {

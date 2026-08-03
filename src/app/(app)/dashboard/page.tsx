@@ -1,24 +1,20 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
-
-function startOfToday() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+import { dateOnly, formatDate } from "@/lib/date";
 
 export default async function DashboardPage() {
   const session = await verifySession();
+  const today = dateOnly();
 
   const [employeeCount, presentToday, pendingLeaveCount, upcomingHolidays] = await Promise.all([
     prisma.employee.count({ where: { status: "ACTIVE" } }),
     prisma.attendanceRecord.count({
-      where: { date: startOfToday(), checkIn: { not: null } },
+      where: { date: today, checkIn: { not: null } },
     }),
     prisma.leaveRequest.count({ where: { status: "PENDING" } }),
     prisma.holiday.findMany({
-      where: { date: { gte: startOfToday() } },
+      where: { date: { gte: today } },
       orderBy: { date: "asc" },
       take: 3,
     }),
@@ -62,9 +58,7 @@ export default async function DashboardPage() {
               {upcomingHolidays.map((h) => (
                 <li key={h.id} className="flex justify-between text-sm">
                   <span className="text-neutral-700">{h.name}</span>
-                  <span className="text-neutral-500">
-                    {h.date.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
-                  </span>
+                  <span className="text-neutral-500">{formatDate(h.date)}</span>
                 </li>
               ))}
             </ul>

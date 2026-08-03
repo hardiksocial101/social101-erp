@@ -20,6 +20,8 @@ model CompanySettings {
   currency        String  @default("INR")
   fiscalYearStart Int     @default(4) // April, Indian fiscal year
   logoUrl         String?
+
+  lastWeeklyPenaltyCheck DateTime? // throttle marker for the lazy weekly-report penalty sweep
 }
 
 model User {
@@ -84,6 +86,9 @@ model Employee {
   leaveRequestsApproved LeaveRequest[]     @relation("LeaveApprover")
   salaryStructures      SalaryStructure[]
   payslips              Payslip[]
+  dailyTodoLists        DailyTodoList[]
+  dailyWorkReports      DailyWorkReport[]
+  weeklyWorkReports     WeeklyWorkReport[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -173,6 +178,69 @@ model Holiday {
 
   @@unique([name, date])
   @@index([date])
+}
+
+// ---------- Daily/weekly work tracking ----------
+
+model DailyTodoList {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  date        DateTime // date-only, normalized to midnight
+  submittedAt DateTime? // null while still a draft
+
+  items DailyTodoItem[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+model DailyTodoItem {
+  id         String        @id @default(cuid())
+  todoListId String
+  todoList   DailyTodoList @relation(fields: [todoListId], references: [id], onDelete: Cascade)
+
+  description String
+  completed   Boolean @default(false)
+  order       Int     @default(0)
+
+  @@index([todoListId])
+}
+
+model DailyWorkReport {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  date          DateTime // date-only, normalized to midnight
+  summary       String
+  blockers      String?
+  generatedByAI Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+model WeeklyWorkReport {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  weekStartDate DateTime // Monday, date-only
+  weekEndDate   DateTime // Saturday, date-only
+  summary       String
+  generatedByAI Boolean  @default(false)
+  submittedAt   DateTime
+
+  createdAt DateTime @default(now())
+
+  @@unique([employeeId, weekStartDate])
+  @@index([weekStartDate])
 }
 
 // ---------- Payroll (basic) ----------

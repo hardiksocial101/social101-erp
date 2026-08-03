@@ -10,11 +10,17 @@ import {
   PartyPopper,
   ListChecks,
   MessagesSquare,
+  ClipboardList,
+  FileText,
+  TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/today-plan", label: "Today's Plan", icon: ClipboardList },
+  { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/productivity", label: "Productivity", icon: TrendingUp },
   { href: "/employees", label: "Employees", icon: Users },
   { href: "/attendance", label: "Attendance", icon: Clock },
   { href: "/leave", label: "Leave", icon: CalendarDays },

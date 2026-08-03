@@ -12,7 +12,7 @@ export default async function AttendancePage() {
   const today = dateOnly();
 
   const sevenDaysAgo = new Date(today);
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 6);
 
   const [todayRecord, weekRecords] = await Promise.all([
     prisma.attendanceRecord.findUnique({
