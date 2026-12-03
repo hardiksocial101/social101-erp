@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { canSignIn } from "@/lib/account";
 import { dateOnly } from "@/lib/date";
 import { allowAttempt, clearAttempts, clientIp } from "@/lib/login-throttle";
 import { createSession, deleteSession, type Role } from "@/lib/session";
@@ -47,7 +48,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     include: { employee: true },
   });
 
-  if (!user || user.status !== "ACTIVE" || !user.employee) {
+  if (!user?.employee || !canSignIn(user)) {
     return { error: "Invalid email or password." };
   }
 

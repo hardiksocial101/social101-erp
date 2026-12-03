@@ -2,14 +2,21 @@ import "server-only";
 
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { currentAccount } from "@/lib/account";
 import { getSession, type Role } from "@/lib/session";
 
+// The cookie only says who signed in. Status and role are read fresh on every request,
+// so deactivating someone or changing their role takes effect immediately.
 export const verifySession = cache(async () => {
   const session = await getSession();
   if (!session?.userId) {
     redirect("/login");
   }
-  return session;
+  const account = await currentAccount(session.userId);
+  if (!account) {
+    redirect("/session-ended");
+  }
+  return account;
 });
 
 /** Redirects to /dashboard if the session role isn't in `allowed`. Use in page/layout server components. */
