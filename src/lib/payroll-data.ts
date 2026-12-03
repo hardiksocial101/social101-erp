@@ -1,0 +1,102 @@
+import "server-only";
+
+import { computePay, monthBounds, type Adjustments, type Breakdown, type Salary } from "@/lib/payroll";
+import { prisma } from "@/lib/prisma";
+import type { Role } from "@/lib/session";
+
+export function canRunPayroll(role: Role) {
+  return role === "ADMIN" || role === "HR";
+}
+
+export async function payrollRules() {
+  return prisma.companySettings.upsert({ where: { id: "singleton" }, update: {}, create: { id: "singleton", name: "Social101" } });
+}
+
+export function toSalary(s: { basic: number; hra: number; allowances: string; pfApplies: boolean; esiApplies: boolean; ptApplies: boolean }): Salary {
+  const allowances = JSON.parse(s.allowances || "{}") as { special?: number };
+  return { basic: s.basic, hra: s.hra, special: allowances.special ?? 0, pfApplies: s.pfApplies, esiApplies: s.esiApplies, ptApplies: s.ptApplies };
+}
+
+export function salaryDefaults(s: { deductions: string }) {
+  const d = JSON.parse(s.deductions || "{}") as { tds?: number };
+  return { tds: d.tds ?? 0 };
+}
+
+/** Unpaid days from the records: absences, half days, unpaid leave, and days outside employment. */
+export async function unpaidDays(
+  employee: { id: string; dateOfJoining: Date; dateOfExit: Date | null },
+  year: number,
+  month: number
+) {
+  const { start, end, days } = monthBounds(year, month);
+  const [attendance, unpaidLeave] = await Promise.all([
+    prisma.attendanceRecord.findMany({
+      where: { employeeId: employee.id, date: { gte: start, lte: end }, status: { in: ["ABSENT", "HALF_DAY"] } },
+    }),
+    prisma.leaveRequest.findMany({
+      where: { employeeId: employee.id, status: "APPROVED", leaveType: { isPaid: false }, startDate: { lte: end }, endDate: { gte: start } },
+    }),
+  ]);
+
+  // Each calendar day is counted once, however many records mention it.
+  const unpaid = new Map<number, number>();
+  const mark = (date: Date, value: number) => unpaid.set(date.getUTCDate(), Math.max(unpaid.get(date.getUTCDate()) ?? 0, value));
+  for (const a of attendance) mark(a.date, a.status === "HALF_DAY" ? 0.5 : 1);
+  for (const leave of unpaidLeave) {
+    for (let d = new Date(Math.max(leave.startDate.getTime(), start.getTime())); d <= end && d <= leave.endDate; d.setUTCDate(d.getUTCDate() + 1)) {
+      if (d.getUTCDay() !== 0) mark(d, 1);
+    }
+  }
+  for (let day = 1; day <= days; day++) {
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date < employee.dateOfJoining || (employee.dateOfExit && date > employee.dateOfExit)) mark(date, 1);
+  }
+  return [...unpaid.values()].reduce((sum, v) => sum + v, 0);
+}
+
+/** Everyone who was employed during the month and has a salary that had started by its end. */
+export async function payrollCandidates(year: number, month: number) {
+  const { start, end } = monthBounds(year, month);
+  const employees = await prisma.employee.findMany({
+    where: { dateOfJoining: { lte: end }, OR: [{ dateOfExit: null }, { dateOfExit: { gte: start } }] },
+    include: { department: true, salaryStructures: { where: { effectiveFrom: { lte: end } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }], take: 1 } },
+    orderBy: { firstName: "asc" },
+  });
+  return {
+    ready: employees.filter((e) => e.salaryStructures.length > 0),
+    missing: employees.filter((e) => e.salaryStructures.length === 0 && e.status !== "EXITED"),
+  };
+}
+
+export async function buildPayslip(
+  employee: Awaited<ReturnType<typeof payrollCandidates>>["ready"][number],
+  year: number,
+  month: number,
+  keep?: Partial<Adjustments>
+) {
+  const structure = employee.salaryStructures[0];
+  const salary = toSalary(structure);
+  const rules = await payrollRules();
+  const { days } = monthBounds(year, month);
+  const adjust: Adjustments = {
+    lopDays: keep?.lopDays ?? (await unpaidDays(employee, year, month)),
+    bonus: keep?.bonus ?? 0,
+    tds: keep?.tds ?? salaryDefaults(structure).tds,
+    otherDeduction: keep?.otherDeduction ?? 0,
+  };
+  const pay = computePay(salary, rules, days, adjust);
+  const breakdown: Breakdown = {
+    salary,
+    daysInMonth: days,
+    earnings: pay.earnings,
+    deductionLines: pay.deductionLines,
+    employer: pay.employer,
+    employee: {
+      name: `${employee.firstName} ${employee.lastName}`,
+      code: employee.employeeCode,
+      designation: employee.designation,
+      department: employee.department?.name ?? "",
+    },
+  };
+  return { ...adjust, lopDays: pay.lopDays, grossPay: pay.grossPay, deductions: pay.deductions, netPay: pay.netPay, breakdown: JSON.stringify(breakdown) };
+}

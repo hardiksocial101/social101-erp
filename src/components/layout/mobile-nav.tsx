@@ -11,7 +11,7 @@ export function MobileNav({ footer }: { footer: React.ReactNode }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-accent-foreground lg:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-accent-foreground lg:hidden print:hidden">
       <Logo />
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger

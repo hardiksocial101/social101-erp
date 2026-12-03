@@ -15,6 +15,7 @@ import {
   CalendarRange,
   ClipboardList,
   Bell,
+  Wallet,
   FileText,
   TrendingUp,
 } from "lucide-react";
@@ -47,6 +48,7 @@ const navGroups = [
       { href: "/attendance", label: "Attendance", icon: Clock },
       { href: "/leave", label: "Leave", icon: CalendarDays },
       { href: "/holidays", label: "Holidays", icon: PartyPopper },
+      { href: "/payroll", label: "Payroll", icon: Wallet },
     ],
   },
   {

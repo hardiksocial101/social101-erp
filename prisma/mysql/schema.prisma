@@ -24,6 +24,18 @@ model CompanySettings {
   logoUrl         String? @db.Text
 
   lastWeeklyPenaltyCheck DateTime? // throttle marker for the lazy weekly-report penalty sweep
+
+  // Payroll deductions. Each is off until switched on under Payroll settings.
+  pfEnabled       Boolean @default(false)
+  pfRate          Float   @default(12) // percent of basic, for employee and employer
+  pfWageCap       Float   @default(15000)
+  esiEnabled      Boolean @default(false)
+  esiEmployeeRate Float   @default(0.75)
+  esiEmployerRate Float   @default(3.25)
+  esiWageLimit    Float   @default(21000)
+  ptEnabled       Boolean @default(false)
+  ptThreshold     Float   @default(12000) // professional tax applies above this monthly gross
+  ptAmount        Float   @default(200)
 }
 
 model User {
@@ -400,6 +412,9 @@ model SalaryStructure {
   allowances    String   @default("{}") @db.VarChar(2000) // JSON-encoded map of allowance name -> amount
   deductions    String   @default("{}") @db.VarChar(2000) // JSON-encoded map of deduction name -> amount (PF, PT, etc.)
   ctc           Float
+  pfApplies     Boolean  @default(true)
+  esiApplies    Boolean  @default(true)
+  ptApplies     Boolean  @default(true)
 
   createdAt DateTime @default(now())
 
@@ -410,7 +425,7 @@ model PayrollRun {
   id     String @id @default(cuid())
   month  Int
   year   Int
-  status String @default("DRAFT") // DRAFT | PROCESSED | PAID
+  status String @default("DRAFT") // DRAFT | FINAL | PAID
 
   payslips Payslip[]
 
@@ -430,6 +445,13 @@ model Payslip {
   deductions Float
   netPay     Float
   pdfUrl     String? @db.Text
+
+  // Entered or adjusted for this month.
+  lopDays        Float  @default(0) // unpaid days
+  bonus          Float  @default(0)
+  tds            Float  @default(0)
+  otherDeduction Float  @default(0)
+  breakdown      String @db.Text // JSON snapshot of how the figures were worked out
 
   @@unique([payrollRunId, employeeId])
 }
