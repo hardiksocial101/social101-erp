@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decrypt } from "@/lib/session";
 
-const publicRoutes = ["/login", "/setup"];
+const publicRoutes = ["/login", "/login/verify", "/login/authenticator", "/login/new-password", "/setup"];
 // Open to everyone, signed in or not: client review pages check their own private token.
 const openPrefixes = ["/review/"];
 

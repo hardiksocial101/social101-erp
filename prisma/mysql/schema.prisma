@@ -35,6 +35,15 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  // Second sign-in step: codes from an authenticator app. Secrets are stored encrypted.
+  totpSecret         String? @db.VarChar(500)
+  totpPendingSecret  String? @db.VarChar(500) // being set up, not yet confirmed
+  totpEnabledAt      DateTime?
+  totpLastStep       Int       @default(0) // a code can't be used twice
+  backupCodes        String? @db.Text // JSON list of hashes of one-time recovery codes
+  mustChangePassword Boolean   @default(false) // set when someone else chose the password
+  sessionVersion     Int       @default(0) // raising it signs the account out everywhere
+
   employee      Employee?
   notifications Notification[]
 
@@ -199,6 +208,7 @@ model Task {
 
   assignees TaskAssignee[]
   comments  TaskComment[]
+  todoItems DailyTodoItem[]
 
   createdAt DateTime @default(now())
 
@@ -337,8 +347,11 @@ model DailyTodoItem {
   description String @db.Text
   completed   Boolean @default(false)
   order       Int     @default(0)
+  taskId      String? // set when the item is a project task
+  task        Task?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
   @@index([todoListId])
+  @@index([taskId])
 }
 
 model DailyWorkReport {

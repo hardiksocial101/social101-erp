@@ -5,53 +5,76 @@ import { Plus, X } from "lucide-react";
 import { submitTodoList } from "@/app/actions/today-plan";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { TodayPlanData } from "@/lib/today-plan";
+import { cn } from "@/lib/utils";
 
-export function TodoPlanForm({ initialItems }: { initialItems: string[] }) {
+export function TodoPlanForm({ plan, stay = false }: { plan: TodayPlanData; stay?: boolean }) {
   const [state, formAction, pending] = useActionState(submitTodoList, undefined);
-  const [rows, setRows] = useState<number[]>(
-    initialItems.length > 0 ? initialItems.map((_, i) => i) : [0]
-  );
+  const [rows, setRows] = useState<number[]>(plan.notes.length ? plan.notes.map((_, i) => i) : [0]);
 
   return (
-    <form action={formAction} className="space-y-3">
-      {rows.map((rowId, index) => (
-        <div key={rowId} className="flex items-center gap-2">
-          <Input
-            name="item"
-            defaultValue={initialItems[index] ?? ""}
-            placeholder={`Task ${index + 1}`}
-            required={rows.length === 1}
-          />
-          {rows.length > 1 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setRows((r) => r.filter((id) => id !== rowId))}
-            >
-              <X className="size-4" />
-            </Button>
-          )}
-        </div>
+    // onReset keeps what was typed when something needs fixing.
+    <form action={formAction} onReset={(e) => e.preventDefault()} className="space-y-5">
+      {stay && <input type="hidden" name="stay" value="1" />}
+      {plan.keptTaskIds.map((id) => (
+        <input key={id} type="hidden" name="taskId" value={id} />
       ))}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => setRows((r) => [...r, Math.max(...r) + 1])}
-      >
-        <Plus className="size-4" />
-        Add task
-      </Button>
+      {plan.tasks.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-semibold">From your tasks</legend>
+          <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+            {plan.tasks.map((t) => (
+              <label key={t.id} className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent/50 has-checked:border-primary/50 has-checked:bg-accent">
+                <input type="checkbox" name="taskId" value={t.id} defaultChecked={t.selected} className="mt-0.5 size-4 accent-[#c4531a]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium break-words">{t.title}</span>
+                  <span className="block text-xs text-neutral-500">{t.context}</span>
+                </span>
+                {t.due && <span className={cn("text-xs whitespace-nowrap", t.urgent ? "font-semibold text-destructive" : "text-neutral-500")}>{t.due}</span>}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
-      {state?.error && <p className="text-sm text-destructive">{state.error}</p>}
-
-      <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Submitting…" : "Submit for the day"}
+      <fieldset className="space-y-3">
+        <legend className="mb-2 text-sm font-semibold">{plan.tasks.length ? "Anything else" : "Your to-dos"}</legend>
+        {rows.map((rowId, index) => (
+          <div key={rowId} className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Input name="item" maxLength={500} defaultValue={plan.notes[rowId] ?? ""} placeholder={`To-do ${index + 1}`} aria-label={`To-do ${index + 1}`} />
+              {rows.length > 1 && (
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove" onClick={() => setRows((r) => r.filter((id) => id !== rowId))}>
+                  <X className="size-4" />
+                </Button>
+              )}
+            </div>
+            {plan.projects.length > 0 ? (
+              <select name="itemProject" aria-label="Link to a project" defaultValue="" className="max-w-full cursor-pointer rounded-lg bg-transparent px-1 py-0.5 text-xs text-neutral-500 outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+                <option value="">Just a to-do</option>
+                {plan.projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Add as a task in {p.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input type="hidden" name="itemProject" value="" />
+            )}
+          </div>
+        ))}
+        <Button type="button" variant="outline" size="sm" onClick={() => setRows((r) => [...r, Math.max(...r) + 1])}>
+          <Plus className="size-4" />
+          Add to-do
         </Button>
-      </div>
+      </fieldset>
+
+      {state?.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
+
+      <Button type="submit" size="lg" disabled={pending} className="w-full">
+        {pending ? "Saving…" : plan.submitted ? "Update today's plan" : "Start my day"}
+      </Button>
     </form>
   );
 }

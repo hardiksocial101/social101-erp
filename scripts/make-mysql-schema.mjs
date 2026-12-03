@@ -3,6 +3,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const COLUMN_TYPES = {
+  "User.totpSecret": "VarChar(500)",
+  "User.totpPendingSecret": "VarChar(500)",
+  "User.backupCodes": "Text",
   "CompanySettings.logoUrl": "Text",
   "Employee.address": "Text",
   "Client.website": "VarChar(500)",

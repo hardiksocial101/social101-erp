@@ -10,6 +10,7 @@ export type SessionPayload = {
   employeeId: string;
   role: Role;
   name: string;
+  version?: number; // must match the account's, or the session is over
 };
 
 const secretKey = process.env.SESSION_SECRET;

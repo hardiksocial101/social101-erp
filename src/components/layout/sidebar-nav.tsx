@@ -14,10 +14,11 @@ import {
   MessagesSquare,
   CalendarRange,
   ClipboardList,
+  Bell,
   FileText,
   TrendingUp,
 } from "lucide-react";
-import { ChatUnreadBadge } from "@/components/chat/unread-badge";
+import { ChatUnreadBadge, NotificationBadge } from "@/components/chat/unread-badge";
 import { cn } from "@/lib/utils";
 
 const navGroups = [
@@ -27,6 +28,7 @@ const navGroups = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/today-plan", label: "Today's plan", icon: ClipboardList },
       { href: "/chat", label: "Chat", icon: MessagesSquare },
+      { href: "/notifications", label: "Notifications", icon: Bell },
     ],
   },
   {
@@ -85,7 +87,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 <Icon className={cn("size-4 transition-colors", isActive && "text-[#ef611b]")} />
                 {label}
                 {href === "/chat" && <ChatUnreadBadge />}
-                {isActive && href !== "/chat" && <span className="ml-auto size-1.5 rounded-full bg-[#ef611b]" />}
+                {href === "/notifications" && <NotificationBadge />}
+                {isActive && href !== "/chat" && href !== "/notifications" && <span className="ml-auto size-1.5 rounded-full bg-[#ef611b]" />}
               </Link>
             );
           })}

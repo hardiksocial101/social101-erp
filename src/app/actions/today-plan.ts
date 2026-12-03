@@ -2,38 +2,68 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
+import { prisma } from "@/lib/prisma";
+import { taskProjectsWhere } from "@/lib/today-plan";
 
 export type TodoPlanState = { error?: string } | undefined;
 
 export async function submitTodoList(_state: TodoPlanState, formData: FormData): Promise<TodoPlanState> {
   const session = await verifySession();
   const today = dateOnly();
+  const me = session.employeeId;
 
-  const items = formData
-    .getAll("item")
-    .map((v) => String(v).trim())
-    .filter(Boolean);
+  const existing = await prisma.dailyTodoList.findUnique({
+    where: { employeeId_date: { employeeId: me, date: today } },
+    include: { items: true },
+  });
+  const alreadyPlanned = new Set(existing?.items.map((i) => i.taskId).filter(Boolean));
 
-  if (items.length === 0) {
-    return { error: "Add at least one task for today." };
-  }
+  // Only tasks assigned to this person (or already in today's plan) can be put on it.
+  const picked = await prisma.task.findMany({
+    where: {
+      id: { in: formData.getAll("taskId").map(String) },
+      OR: [{ assignees: { some: { employeeId: me } } }, { id: { in: [...alreadyPlanned] as string[] } }],
+    },
+  });
+
+  const texts = formData.getAll("item").map((v) => String(v).trim().slice(0, 500));
+  const targets = formData.getAll("itemProject").map(String);
+  const notes = texts.map((text, i) => ({ text, projectId: targets[i] ?? "" })).filter((n) => n.text);
+
+  if (picked.length + notes.length === 0) return { error: "Pick a task or write at least one to-do for today." };
+
+  const allowed = new Set(
+    (await prisma.project.findMany({ where: taskProjectsWhere(session), select: { id: true } })).map((p) => p.id)
+  );
+  if (notes.some((n) => n.projectId && !allowed.has(n.projectId))) return { error: "You can't add tasks to that project." };
+
+  const wasDone = new Set(existing?.items.filter((i) => i.completed).map((i) => i.taskId ?? i.description));
 
   await prisma.$transaction(async (tx) => {
+    const rows = picked.map((t) => ({ description: t.title, taskId: t.id as string | null, completed: t.status === "DONE" }));
+    for (const note of notes) {
+      // "Add to project" turns the to-do into a real task, assigned to its author and due today.
+      const task = note.projectId
+        ? await tx.task.create({
+            data: { projectId: note.projectId, title: note.text, dueDate: today, createdById: me, assignees: { create: { employeeId: me } } },
+          })
+        : null;
+      rows.push({ description: note.text, taskId: task?.id ?? null, completed: wasDone.has(note.text) });
+    }
+
     const list = await tx.dailyTodoList.upsert({
-      where: { employeeId_date: { employeeId: session.employeeId, date: today } },
+      where: { employeeId_date: { employeeId: me, date: today } },
       update: { submittedAt: new Date() },
-      create: { employeeId: session.employeeId, date: today, submittedAt: new Date() },
+      create: { employeeId: me, date: today, submittedAt: new Date() },
     });
     await tx.dailyTodoItem.deleteMany({ where: { todoListId: list.id } });
-    await tx.dailyTodoItem.createMany({
-      data: items.map((description, order) => ({ todoListId: list.id, description, order })),
-    });
+    await tx.dailyTodoItem.createMany({ data: rows.map((row, order) => ({ ...row, todoListId: list.id, order })) });
   });
 
   // The whole app unlocks, so every cached page is refreshed.
   revalidatePath("/", "layout");
-  redirect("/dashboard");
+  // The pop-up closes over the page you were on; the plan page moves you to the dashboard.
+  if (formData.get("stay") !== "1") redirect("/dashboard");
 }

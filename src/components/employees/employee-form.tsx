@@ -57,7 +57,7 @@ export function EmployeeForm({
         <Label htmlFor="password">
           {defaultValues ? "New password (leave blank to keep current)" : "Initial password"}
         </Label>
-        <Input id="password" name="password" type="password" placeholder="min. 8 characters" />
+        <Input id="password" name="password" type="password" placeholder="At least 10 characters" />
       </div>
 
       <div className="space-y-2">

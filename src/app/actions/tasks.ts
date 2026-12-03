@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { canCreateTask, canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
@@ -165,6 +166,11 @@ export async function addTaskComment(
   await prisma.taskComment.create({
     data: { taskId, authorId: session.employeeId, body: validated.data.body },
   });
+  await notify(
+    [task.createdById, task.project.ownerId, ...task.assigneeIds],
+    { type: "TASK_COMMENT", title: `${session.name} commented on ${task.title}`, body: validated.data.body, link: `/tasks/${taskId}` },
+    session.employeeId
+  );
 
   revalidatePath(`/tasks/${taskId}`);
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resetAuthenticator } from "@/app/actions/employees";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +48,13 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={employee.status === "ACTIVE" ? "default" : "secondary"}>{humanize(employee.status)}</Badge>
+          {session.role === "ADMIN" && employee.id !== session.employeeId && employee.user.totpEnabledAt && (
+            <form action={resetAuthenticator.bind(null, employee.id)}>
+              <Button type="submit" variant="outline" title="Use if they lost their phone. They set it up again at next sign-in.">
+                Reset authenticator
+              </Button>
+            </form>
+          )}
           {canManage && (
             <Button
               variant="outline"

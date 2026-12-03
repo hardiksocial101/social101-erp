@@ -6,7 +6,7 @@ import { deleteSession, getSession } from "@/lib/session";
 export async function GET() {
   const session = await getSession();
   // A link to this address must not be able to sign out someone whose account is fine.
-  if (session?.userId && (await currentAccount(session.userId))) redirect("/dashboard");
+  if (session?.userId && (await currentAccount(session))) redirect("/dashboard");
 
   await deleteSession();
   redirect("/login");

@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
   if (media && !allowed) {
     const session = await getSession();
-    allowed = Boolean(session?.userId && (await currentAccount(session.userId)));
+    allowed = Boolean(session?.userId && (await currentAccount(session)));
   }
   // One answer for "missing" and "not yours", so ids can't be probed.
   if (!media || !allowed) return new Response("Not found", { status: 404 });

@@ -27,8 +27,10 @@ function parseForm(formData: FormData) {
   });
 }
 
+const ADMIN_ONLY = "Only an admin can create or change admin accounts.";
+
 export async function createEmployee(_state: EmployeeFormState, formData: FormData): Promise<EmployeeFormState> {
-  await requireRole(["ADMIN", "HR"]);
+  const session = await requireRole(["ADMIN", "HR"]);
 
   const validated = parseForm(formData);
   if (!validated.success) {
@@ -39,6 +41,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
   if (!data.password) {
     return { error: "Set an initial password for the new employee." };
   }
+  if (data.role === "ADMIN" && session.role !== "ADMIN") return { error: ADMIN_ONLY };
 
   const existing = await prisma.user.findUnique({ where: { email: data.email } });
   if (existing) {
@@ -49,7 +52,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
 
   const employee = await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
-      data: { email: data.email, passwordHash, role: data.role },
+      data: { email: data.email, passwordHash, role: data.role, mustChangePassword: true },
     });
     return tx.employee.create({
       data: {
@@ -77,7 +80,7 @@ export async function updateEmployee(
   _state: EmployeeFormState,
   formData: FormData
 ): Promise<EmployeeFormState> {
-  await requireRole(["ADMIN", "HR"]);
+  const session = await requireRole(["ADMIN", "HR"]);
 
   const validated = parseForm(formData);
   if (!validated.success) {
@@ -90,6 +93,13 @@ export async function updateEmployee(
     return { error: "Employee not found." };
   }
 
+  // Without this, HR could take over an admin account or promote themselves.
+  if ((employee.user.role === "ADMIN" || data.role === "ADMIN") && session.role !== "ADMIN") {
+    return { error: ADMIN_ONLY };
+  }
+  const isSelf = employee.userId === session.userId;
+  if (data.password && isSelf) return { error: "Change your own password from My account." };
+
   if (employee.managerId === employeeId) {
     return { error: "An employee cannot be their own manager." };
   }
@@ -100,7 +110,10 @@ export async function updateEmployee(
       data: {
         email: data.email,
         role: data.role,
-        ...(data.password ? { passwordHash: await bcrypt.hash(data.password, 10) } : {}),
+        // A password set by someone else must be replaced at the next sign-in, and ends current sessions.
+        ...(data.password
+          ? { passwordHash: await bcrypt.hash(data.password, 10), mustChangePassword: true, sessionVersion: { increment: 1 } }
+          : {}),
       },
     });
     await tx.employee.update({
@@ -123,4 +136,16 @@ export async function updateEmployee(
   revalidatePath("/employees");
   revalidatePath(`/employees/${employeeId}`);
   redirect(`/employees/${employeeId}`);
+}
+
+/** For a lost phone: the person sets up their authenticator again at the next sign-in. */
+export async function resetAuthenticator(employeeId: string) {
+  const session = await requireRole(["ADMIN"]);
+  const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
+  if (!employee || employee.userId === session.userId) return;
+  await prisma.user.update({
+    where: { id: employee.userId },
+    data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, backupCodes: null, sessionVersion: { increment: 1 } },
+  });
+  revalidatePath(`/employees/${employeeId}`);
 }

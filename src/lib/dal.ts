@@ -12,7 +12,7 @@ export const verifySession = cache(async () => {
   if (!session?.userId) {
     redirect("/login");
   }
-  const account = await currentAccount(session.userId);
+  const account = await currentAccount({ userId: session.userId, version: session.version });
   if (!account) {
     redirect("/session-ended");
   }

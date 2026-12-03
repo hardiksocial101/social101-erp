@@ -8,7 +8,7 @@ import { getSession } from "@/lib/session";
 /** For API routes, which answer 401 instead of redirecting. */
 export async function apiAccount() {
   const session = await getSession();
-  return session?.userId ? currentAccount(session.userId) : null;
+  return session?.userId ? currentAccount(session) : null;
 }
 
 /** The channel if this person may read and write it: public ones for everyone, others only for members. */

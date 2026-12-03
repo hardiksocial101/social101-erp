@@ -18,6 +18,18 @@ export async function toggleTodoItem(itemId: string, completed: boolean) {
   if (!item || item.todoList.employeeId !== session.employeeId) return;
 
   await prisma.dailyTodoItem.update({ where: { id: itemId }, data: { completed } });
+
+  // A to-do linked to a project task keeps that task's status in step.
+  if (item.taskId) {
+    const assigned = { id: item.taskId, assignees: { some: { employeeId: session.employeeId } } };
+    if (completed) {
+      await prisma.task.updateMany({ where: { ...assigned, status: { not: "DONE" } }, data: { status: "DONE", completedAt: new Date() } });
+    } else {
+      await prisma.task.updateMany({ where: { ...assigned, status: "DONE" }, data: { status: "IN_PROGRESS", completedAt: null } });
+    }
+    revalidatePath("/tasks");
+    revalidatePath("/dashboard");
+  }
   revalidatePath("/reports");
 }
 

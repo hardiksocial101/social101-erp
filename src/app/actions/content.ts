@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { EDITABLE_STATUSES, MAX_IMAGE_BYTES, MAX_IMAGES_PER_POST, type PostStatus } from "@/lib/content";
 import { verifySession } from "@/lib/dal";
 import { sniffImageType } from "@/lib/images";
+import { contentSignOffIds, notify } from "@/lib/notify";
 import { canEditPost, canSignOffContent } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { newReviewToken } from "@/lib/review-link";
@@ -64,6 +65,7 @@ export async function createPost(_state: ContentActionState, formData: FormData)
       createdById: session.employeeId,
     },
   });
+  await notify([post.assigneeId], { type: "CONTENT_ASSIGNED", title: `You were assigned a post: ${post.title}`, body: client.name, link: `/content/${post.id}` }, session.employeeId);
 
   revalidatePath("/content");
   redirect(`/content/${post.id}`);
@@ -208,6 +210,13 @@ export async function movePost(
     return true;
   });
   if (!moved) return { error: STALE };
+
+  const link = `/content/${postId}`;
+  if (step === "submit") {
+    await notify(await contentSignOffIds(post.client.accountManagerId), { type: "CONTENT_REVIEW", title: `Ready for review: ${post.title}`, body: post.client.name, link }, session.employeeId);
+  } else if (step === "return" || step === "recall" || step === "reopen") {
+    await notify([post.createdById, post.assigneeId], { type: "CONTENT_RETURNED", title: `${rule.log}: ${post.title}`, body: note.data || post.client.name, link }, session.employeeId);
+  }
 
   refresh(postId);
   return { ok: true };

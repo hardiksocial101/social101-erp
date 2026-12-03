@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { CLIENT_VISIBLE_STATUSES } from "@/lib/content";
 import { allowAttempt, clientIp } from "@/lib/login-throttle";
+import { contentSignOffIds, notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { activeReviewLink } from "@/lib/review-link";
 import { ClientNameSchema, NoteSchema } from "@/lib/validations/content";
@@ -78,6 +79,14 @@ export async function respondToPost(
     });
     if (!done) return { error: CHANGED };
   }
+
+  const what = { approve: "approved", changes: "asked for changes on", comment: "commented on" }[decision as "approve" | "changes" | "comment"];
+  await notify([post.createdById, post.assigneeId, ...(await contentSignOffIds(link.client.accountManagerId))], {
+    type: "CLIENT_RESPONSE",
+    title: `${link.client.name} ${what} ${post.title}`,
+    body: note.data || name.data,
+    link: `/content/${postId}`,
+  });
 
   revalidatePath(`/review/${token}`);
   revalidatePath(`/content/${postId}`);

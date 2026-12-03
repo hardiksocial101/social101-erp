@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import type { SessionPayload } from "@/lib/session";
@@ -19,10 +20,10 @@ export function UserPanel({ session }: { session: SessionPayload }) {
       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-primary text-xs font-bold text-sidebar-primary-foreground">
         {initials(session.name)}
       </span>
-      <div className="min-w-0 flex-1">
+      <Link href="/account" title="My account" className="min-w-0 flex-1 rounded-lg hover:underline">
         <p className="truncate text-sm font-semibold text-sidebar-accent-foreground">{session.name}</p>
-        <p className="text-xs text-sidebar-foreground">{session.role === "HR" ? "HR" : humanize(session.role)}</p>
-      </div>
+        <p className="text-xs text-sidebar-foreground">{session.role === "HR" ? "HR" : humanize(session.role)} · My account</p>
+      </Link>
       <form action={logout}>
         <button
           type="submit"
