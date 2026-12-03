@@ -47,6 +47,7 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     requireDailyReport: on("requireDailyReport"),
     weeklyReportPenalty: penalty,
     hrCanRunPayroll: on("hrCanRunPayroll"),
+    requireTwoStep: on("requireTwoStep"),
     // Turning the penalty back on must not punish weeks that passed while it was off.
     ...(penalty && !current.weeklyReportPenalty && { weeklyPenaltyFrom: new Date() }),
   });

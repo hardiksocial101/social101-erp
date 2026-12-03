@@ -52,7 +52,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           <Badge variant={employee.status === "ACTIVE" ? "default" : "secondary"}>{humanize(employee.status)}</Badge>
           {session.role === "ADMIN" && employee.id !== session.employeeId && employee.user.totpEnabledAt && (
             <form action={resetAuthenticator.bind(null, employee.id)}>
-              <Button type="submit" variant="outline" title="Use if they lost their phone. They set it up again at next sign-in.">
+              <Button type="submit" variant="outline" title="Use if they lost their phone. They can then sign in with their password and set it up again.">
                 Reset authenticator
               </Button>
             </form>

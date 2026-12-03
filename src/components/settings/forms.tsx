@@ -48,6 +48,7 @@ const RULES = [
   { name: "requireDailyReport", label: "Require a work report before check-out", help: "Applies to everyone except admins." },
   { name: "weeklyReportPenalty", label: "Mark a day absent when the weekly report is missed", help: "That absence also reduces pay in payroll." },
   { name: "hrCanRunPayroll", label: "Let HR run payroll and see salaries", help: "Admins always can." },
+  { name: "requireTwoStep", label: "Require two-step sign-in for everyone", help: "Off: each person chooses under My account. On: anyone without it, including you, is signed out and sets it up at next sign-in." },
 ] as const;
 
 export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> }) {

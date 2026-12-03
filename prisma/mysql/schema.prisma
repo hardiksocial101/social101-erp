@@ -49,6 +49,7 @@ model CompanySettings {
   hrCanRunPayroll     Boolean   @default(true)
   weeklyPenaltyFrom   DateTime? // weeks starting before this are never penalised
   lastReminderSweep   DateTime?
+  requireTwoStep      Boolean   @default(false) // when off, authenticator codes are each person's choice
 }
 
 model User {

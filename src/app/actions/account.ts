@@ -1,14 +1,17 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { allowAttempt, clearAttempts } from "@/lib/login-throttle";
+import { setPendingLogin } from "@/lib/pending-login";
 import { prisma } from "@/lib/prisma";
-import { unseal } from "@/lib/secret-box";
+import { seal, unseal } from "@/lib/secret-box";
 import { deleteSession } from "@/lib/session";
+import { getSettings } from "@/lib/settings";
 import { startSession } from "@/lib/sign-in";
-import { hashBackupCode, matchTotp, newBackupCodes } from "@/lib/totp";
+import { hashBackupCode, matchTotp, newBackupCodes, newTotpSecret } from "@/lib/totp";
 import { NewPasswordSchema } from "@/lib/validations/password";
 
 export type AccountState = { error?: string; ok?: boolean; backupCodes?: string[] } | undefined;
@@ -52,19 +55,51 @@ export async function regenerateBackupCodes(_state: AccountState, formData: Form
   return { backupCodes };
 }
 
-/** Moving to a new phone: needs the password and a code from the old one, then sets up again at sign-in. */
-export async function replaceAuthenticator(_state: AccountState, formData: FormData): Promise<AccountState> {
+/** Starts authenticator setup: signs out, then shows the QR code before signing back in. */
+async function beginAuthenticatorSetup(userId: string): Promise<never> {
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: { totpSecret: null, totpEnabledAt: null, backupCodes: null, totpPendingSecret: seal(newTotpSecret()), sessionVersion: { increment: 1 } },
+  });
+  await deleteSession();
+  await setPendingLogin({ pendingUserId: userId, version: user.sessionVersion, verified: false });
+  redirect("/login/authenticator");
+}
+
+export async function turnOnTwoStep(_state: AccountState, formData: FormData): Promise<AccountState> {
   const confirmed = await confirmPassword(String(formData.get("current") ?? ""));
   if ("error" in confirmed) return { error: confirmed.error };
+  if (confirmed.user.totpEnabledAt) return { error: "Two-step sign-in is already on." };
+  await beginAuthenticatorSetup(confirmed.user.id);
+}
+
+/** Changing anything about an existing authenticator needs the password and a current code. */
+async function confirmAuthenticatorOwner(formData: FormData) {
+  const confirmed = await confirmPassword(String(formData.get("current") ?? ""));
+  if ("error" in confirmed) return confirmed;
   const { user } = confirmed;
   const code = String(formData.get("code") ?? "").replace(/\s/g, "");
   if (!user.totpSecret || matchTotp(unseal(user.totpSecret), code, user.totpLastStep) === null) {
-    return { error: "That code didn't match your current authenticator." };
+    return { error: "That code didn't match your current authenticator." } as const;
   }
+  return confirmed;
+}
+
+export async function replaceAuthenticator(_state: AccountState, formData: FormData): Promise<AccountState> {
+  const confirmed = await confirmAuthenticatorOwner(formData);
+  if ("error" in confirmed) return { error: confirmed.error };
+  await beginAuthenticatorSetup(confirmed.user.id);
+}
+
+export async function turnOffTwoStep(_state: AccountState, formData: FormData): Promise<AccountState> {
+  if ((await getSettings()).requireTwoStep) return { error: "Two-step sign-in is required for everyone, so it can't be turned off." };
+  const confirmed = await confirmAuthenticatorOwner(formData);
+  if ("error" in confirmed) return { error: confirmed.error };
   await prisma.user.update({
-    where: { id: user.id },
-    data: { totpSecret: null, totpEnabledAt: null, backupCodes: null, sessionVersion: { increment: 1 } },
+    where: { id: confirmed.user.id },
+    data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, backupCodes: null, sessionVersion: { increment: 1 } },
   });
-  await deleteSession();
-  redirect("/login");
+  await startSession(confirmed.user.id);
+  revalidatePath("/account");
+  return { ok: true };
 }

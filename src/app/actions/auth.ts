@@ -9,6 +9,7 @@ import { clearPendingLogin, pendingAccount, setPendingLogin } from "@/lib/pendin
 import { prisma } from "@/lib/prisma";
 import { seal, unseal } from "@/lib/secret-box";
 import { deleteSession } from "@/lib/session";
+import { getSettings } from "@/lib/settings";
 import { completeSignIn } from "@/lib/sign-in";
 import { hashBackupCode, matchTotp, newBackupCodes, newTotpSecret } from "@/lib/totp";
 import { NewPasswordSchema } from "@/lib/validations/password";
@@ -24,7 +25,7 @@ export type EnrollState = { error?: string; backupCodes?: string[] } | undefined
 const TOO_MANY = "Too many attempts. Wait 15 minutes and try again.";
 const EXPIRED = "Your sign-in timed out. Go back and enter your password again.";
 
-/** Step one: the password. This never starts a session by itself. */
+/** Step one: the password. Accounts with two-step sign-in then need a code before any session starts. */
 export async function login(_state: LoginState, formData: FormData): Promise<LoginState> {
   const validated = LoginSchema.safeParse({ email: formData.get("email"), password: formData.get("password") });
   if (!validated.success) {
@@ -59,12 +60,20 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     });
   }
 
-  if (!user.totpEnabledAt) {
-    await prisma.user.update({ where: { id: user.id }, data: { totpPendingSecret: seal(newTotpSecret()) } });
-  }
   await deleteSession();
-  await setPendingLogin({ pendingUserId: user.id, version: user.sessionVersion, verified: false });
-  redirect(user.totpEnabledAt ? "/login/verify" : "/login/authenticator");
+  const pending = { pendingUserId: user.id, version: user.sessionVersion };
+  if (user.totpEnabledAt) {
+    await setPendingLogin({ ...pending, verified: false });
+    redirect("/login/verify");
+  }
+  if ((await getSettings()).requireTwoStep) {
+    await prisma.user.update({ where: { id: user.id }, data: { totpPendingSecret: seal(newTotpSecret()) } });
+    await setPendingLogin({ ...pending, verified: false });
+    redirect("/login/authenticator");
+  }
+  // Two-step sign-in is optional and this person hasn't turned it on.
+  await setPendingLogin({ ...pending, verified: true });
+  await completeSignIn(user.id);
 }
 
 async function codeAttemptAllowed(userId: string) {
