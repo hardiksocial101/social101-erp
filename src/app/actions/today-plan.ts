@@ -33,7 +33,7 @@ export async function submitTodoList(_state: TodoPlanState, formData: FormData):
     });
   });
 
-  revalidatePath("/today-plan");
-  revalidatePath("/dashboard");
+  // The whole app unlocks, so every cached page is refreshed.
+  revalidatePath("/", "layout");
   redirect("/dashboard");
 }

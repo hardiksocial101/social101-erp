@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { decrypt } from "@/lib/session";
 
 const publicRoutes = ["/login", "/setup"];
+// Open to everyone, signed in or not: client review pages check their own private token.
+const openPrefixes = ["/review/"];
 
 export default async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  if (openPrefixes.some((prefix) => path.startsWith(prefix))) return NextResponse.next();
   const isPublicRoute = publicRoutes.includes(path);
 
   const cookie = req.cookies.get("session")?.value;
@@ -19,9 +22,7 @@ export default async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
   }
 
-  const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-pathname", path);
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  return NextResponse.next();
 }
 
 export const config = {

@@ -12,10 +12,12 @@ import {
   FolderKanban,
   Briefcase,
   MessagesSquare,
+  CalendarRange,
   ClipboardList,
   FileText,
   TrendingUp,
 } from "lucide-react";
+import { ChatUnreadBadge } from "@/components/chat/unread-badge";
 import { cn } from "@/lib/utils";
 
 const navGroups = [
@@ -24,6 +26,7 @@ const navGroups = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/today-plan", label: "Today's plan", icon: ClipboardList },
+      { href: "/chat", label: "Chat", icon: MessagesSquare },
     ],
   },
   {
@@ -31,6 +34,7 @@ const navGroups = [
     items: [
       { href: "/tasks", label: "My tasks", icon: ListChecks },
       { href: "/projects", label: "Projects", icon: FolderKanban },
+      { href: "/content", label: "Content", icon: CalendarRange },
       { href: "/clients", label: "Clients", icon: Briefcase },
     ],
   },
@@ -51,8 +55,6 @@ const navGroups = [
     ],
   },
 ] as const;
-
-const comingSoonItems = [{ label: "Chat", icon: MessagesSquare }] as const;
 
 const itemClass = "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200";
 const groupTitleClass = "px-3 pb-1.5 text-[0.65rem] font-semibold tracking-[0.18em] text-sidebar-foreground/55 uppercase";
@@ -82,22 +84,13 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
               >
                 <Icon className={cn("size-4 transition-colors", isActive && "text-[#ef611b]")} />
                 {label}
-                {isActive && <span className="ml-auto size-1.5 rounded-full bg-[#ef611b]" />}
+                {href === "/chat" && <ChatUnreadBadge />}
+                {isActive && href !== "/chat" && <span className="ml-auto size-1.5 rounded-full bg-[#ef611b]" />}
               </Link>
             );
           })}
         </div>
       ))}
-
-      <div className="flex flex-col gap-0.5">
-        <p className={groupTitleClass}>Coming soon</p>
-        {comingSoonItems.map(({ label, icon: Icon }) => (
-          <div key={label} className={cn(itemClass, "cursor-default text-sidebar-foreground/45")}>
-            <Icon className="size-4" />
-            {label}
-          </div>
-        ))}
-      </div>
     </nav>
   );
 }

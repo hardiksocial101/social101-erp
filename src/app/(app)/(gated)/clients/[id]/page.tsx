@@ -4,9 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AddContactForm } from "@/components/clients/add-contact-form";
+import { ClientApprovals } from "@/components/content/client-approvals";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
-import { canManageClients } from "@/lib/permissions";
+import { canManageClients, canSignOffContent } from "@/lib/permissions";
 import { formatDate } from "@/lib/date";
 import { humanize } from "@/lib/utils";
 
@@ -27,6 +28,12 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     },
   });
   if (!client) notFound();
+
+  // Review links are secrets, so they are only loaded for people allowed to manage them.
+  const signOff = canSignOffContent(session, client);
+  const reviewLinks = signOff
+    ? await prisma.reviewLink.findMany({ where: { clientId: id, revokedAt: null }, orderBy: { createdAt: "desc" } })
+    : [];
 
   return (
     <div className="space-y-6">
@@ -128,12 +135,31 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                       {p.name}
                     </Link>
                     <span className="text-neutral-500">
-                      {done}/{p.tasks.length} tasks · {p.status.replace("_", " ")}
+                      {done}/{p.tasks.length} tasks · {humanize(p.status)}
                     </span>
                   </li>
                 );
               })}
             </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Content approvals</CardTitle>
+          <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`/content?client=${client.id}`}>Content calendar</Link>} />
+        </CardHeader>
+        <CardContent>
+          {signOff ? (
+            <ClientApprovals
+              clientId={client.id}
+              links={reviewLinks.map((l) => ({ id: l.id, label: l.label, token: l.token, created: formatDate(l.createdAt) }))}
+              maxRevisionRounds={client.maxRevisionRounds}
+              reviewWindowHours={client.reviewWindowHours}
+            />
+          ) : (
+            <p className="text-sm text-neutral-500">Review links are managed by the account manager.</p>
           )}
         </CardContent>
       </Card>

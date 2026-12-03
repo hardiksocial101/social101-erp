@@ -93,6 +93,12 @@ model Employee {
   weeklyWorkReports     WeeklyWorkReport[]
 
   managedClients     Client[]
+  createdPosts       SocialPost[]    @relation("PostCreator")
+  assignedPosts      SocialPost[]    @relation("PostAssignee")
+  postActivity       PostActivity[]
+  reviewLinks        ReviewLink[]
+  channelMemberships ChannelMember[]
+  chatMessages       ChatMessage[]
   ownedProjects      Project[]       @relation("ProjectOwner")
   projectMemberships ProjectMember[]
   createdTasks       Task[]          @relation("TaskCreator")
@@ -119,8 +125,14 @@ model Client {
   startDate        DateTime
   notes            String? @db.Text
 
-  contacts ClientContact[]
-  projects Project[]
+  contacts    ClientContact[]
+  projects    Project[]
+  posts       SocialPost[]
+  reviewLinks ReviewLink[]
+
+  // Rules for this client's approval rounds.
+  maxRevisionRounds Int @default(2)
+  reviewWindowHours Int @default(48)
 
   createdAt DateTime @default(now())
 
@@ -416,6 +428,133 @@ model LoginThrottle {
   key         String   @id
   attempts    Int      @default(0)
   windowStart DateTime @default(now())
+}
+
+// ---------- Content calendar & client approval ----------
+
+model SocialPost {
+  id       String @id @default(cuid())
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  title         String @db.VarChar(300)
+  caption       String @db.Text
+  platforms     String // comma-separated: INSTAGRAM, FACEBOOK, LINKEDIN, X, YOUTUBE
+  format        String   @default("POST") // POST | CAROUSEL | REEL | STORY | VIDEO
+  scheduledFor  DateTime // calendar day, stored like other date-only fields
+  scheduledTime String? // "HH:mm" in IST
+  assetUrl      String? @db.Text // Drive / Canva / video link
+
+  status         String    @default("DRAFT") // DRAFT | INTERNAL_REVIEW | CLIENT_REVIEW | CHANGES_REQUESTED | APPROVED | PUBLISHED
+  version        Int       @default(0) // goes up each time the post is sent to the client
+  revisionsUsed  Int       @default(0) // change requests made by the client
+  reviewDueAt    DateTime? // passing it never approves anything; the post is only marked overdue
+  approvedAt     DateTime?
+  approvedByName String?
+  publishedAt    DateTime?
+  publishedUrl   String? @db.Text
+
+  createdById String
+  createdBy   Employee  @relation("PostCreator", fields: [createdById], references: [id])
+  assigneeId  String?
+  assignee    Employee? @relation("PostAssignee", fields: [assigneeId], references: [id])
+
+  media    PostMedia[]
+  activity PostActivity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId, scheduledFor])
+  @@index([status])
+  @@index([scheduledFor])
+}
+
+// Images are kept in the database so they survive redeploys of the app folder.
+model PostMedia {
+  id        String     @id @default(cuid())
+  postId    String
+  post      SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  fileName  String
+  mimeType  String
+  size      Int
+  data      Bytes
+  createdAt DateTime   @default(now())
+
+  @@index([postId])
+}
+
+model PostActivity {
+  id         String     @id @default(cuid())
+  postId     String
+  post       SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  kind       String // COMMENT | STATUS | APPROVED | CHANGES
+  body       String @db.Text
+  internal   Boolean    @default(true) // internal entries are never shown on the client page
+  authorId   String?
+  author     Employee?  @relation(fields: [authorId], references: [id])
+  clientName String? // set when the client wrote it
+  createdAt  DateTime   @default(now())
+
+  @@index([postId, createdAt])
+}
+
+// A private link that lets a client review their posts without an account.
+model ReviewLink {
+  id          String    @id @default(cuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  token       String    @unique
+  label       String
+  createdById String
+  createdBy   Employee  @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+
+  @@index([clientId])
+}
+
+// ---------- Internal chat ----------
+
+model Channel {
+  id        String  @id @default(cuid())
+  kind      String // PUBLIC | PRIVATE | DIRECT
+  name      String? // null for direct messages
+  topic     String? @db.VarChar(500)
+  // Unique for public channel names ("name:general") and direct pairs ("dm:a:b").
+  uniqueKey String? @unique
+
+  members  ChannelMember[]
+  messages ChatMessage[]
+
+  createdAt     DateTime @default(now())
+  lastMessageAt DateTime @default(now())
+}
+
+model ChannelMember {
+  channelId  String
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  lastReadAt DateTime @default(now())
+
+  @@id([channelId, employeeId])
+  @@index([employeeId])
+}
+
+model ChatMessage {
+  id        String    @id @default(cuid())
+  channelId String
+  channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    Employee  @relation(fields: [authorId], references: [id])
+  body      String @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([channelId, createdAt])
+  @@index([channelId, updatedAt])
 }
 
 model Notification {

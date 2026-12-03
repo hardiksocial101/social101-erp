@@ -22,6 +22,13 @@ const COLUMN_TYPES = {
   "SalaryStructure.allowances": "VarChar(2000)",
   "SalaryStructure.deductions": "VarChar(2000)",
   "Payslip.pdfUrl": "Text",
+  "SocialPost.title": "VarChar(300)",
+  "SocialPost.caption": "Text",
+  "SocialPost.assetUrl": "Text",
+  "SocialPost.publishedUrl": "Text",
+  "PostActivity.body": "Text",
+  "Channel.topic": "VarChar(500)",
+  "ChatMessage.body": "Text",
   "Notification.title": "VarChar(700)",
   "Notification.body": "Text",
 };

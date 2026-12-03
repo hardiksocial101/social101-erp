@@ -1,0 +1,157 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Logo } from "@/components/brand/logo";
+import { ActivityList } from "@/components/content/activity-list";
+import { ReviewResponse } from "@/components/content/review-post";
+import { StatusChip } from "@/components/content/status-chip";
+import { Card, CardContent } from "@/components/ui/card";
+import { CLIENT_VISIBLE_STATUSES, isReviewOverdue, parsePlatforms, PLATFORM_LABEL, type PostStatus } from "@/lib/content";
+import { formatDate, formatDateTime } from "@/lib/date";
+import { prisma } from "@/lib/prisma";
+import { activeReviewLink } from "@/lib/review-link";
+import { humanize } from "@/lib/utils";
+
+// A private page: keep it out of search engines and never pass its address to other sites.
+export const metadata: Metadata = {
+  title: "Content review · Social101",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+
+export default async function ReviewPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const link = await activeReviewLink(token);
+  if (!link) notFound();
+
+  const posts = await prisma.socialPost.findMany({
+    // Only posts that have been sent to the client at least once.
+    where: { clientId: link.clientId, version: { gt: 0 } },
+    include: {
+      media: { select: { id: true, fileName: true }, orderBy: { createdAt: "asc" } },
+      activity: { where: { internal: false }, include: { author: true }, orderBy: { createdAt: "asc" } },
+    },
+    orderBy: [{ scheduledFor: "asc" }, { scheduledTime: "asc" }],
+  });
+
+  const visible = posts.filter((p) => CLIENT_VISIBLE_STATUSES.includes(p.status as PostStatus));
+  const waiting = visible.filter((p) => p.status === "CLIENT_REVIEW");
+  const approved = visible.filter((p) => p.status === "APPROVED");
+  const published = visible.filter((p) => p.status === "PUBLISHED").reverse().slice(0, 10);
+  const revising = posts.filter((p) => !CLIENT_VISIBLE_STATUSES.includes(p.status as PostStatus));
+
+  const section = (title: string, list: typeof visible) =>
+    list.length > 0 && (
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">
+          {title} <span className="text-neutral-400">({list.length})</span>
+        </h2>
+        {list.map((p) => (
+          <Card key={p.id}>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold break-words">{p.title}</h3>
+                  <p className="text-xs text-neutral-500">
+                    {formatDate(p.scheduledFor)}
+                    {p.scheduledTime && ` at ${p.scheduledTime}`} · {humanize(p.format)} ·{" "}
+                    {parsePlatforms(p.platforms).map((x) => PLATFORM_LABEL[x]).join(", ")}
+                  </p>
+                </div>
+                {p.status === "CLIENT_REVIEW" ? (
+                  <span className={`text-xs font-medium ${isReviewOverdue(p) ? "text-destructive" : "text-neutral-500"}`}>
+                    {p.reviewDueAt && `${isReviewOverdue(p) ? "Was due" : "Please review by"} ${formatDateTime(p.reviewDueAt)}`}
+                  </span>
+                ) : (
+                  <StatusChip status={p.status} />
+                )}
+              </div>
+
+              {p.media.length > 0 && (
+                <ul className={`grid gap-2 ${p.media.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+                  {p.media.map((m) => (
+                    <li key={m.id}>
+                      <a href={`/api/media/${m.id}?t=${token}`} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/api/media/${m.id}?t=${token}`} alt={m.fileName} className="w-full rounded-xl border object-cover" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {p.caption && <p className="text-sm break-words whitespace-pre-wrap">{p.caption}</p>}
+              {p.assetUrl && (
+                <a href={p.assetUrl} target="_blank" rel="noreferrer noopener" className="block text-sm font-semibold break-all text-primary hover:underline">
+                  Open video or design file
+                </a>
+              )}
+
+              {p.activity.length > 0 && (
+                <ActivityList
+                  forClient
+                  entries={p.activity.map((a) => ({ ...a, authorName: a.author ? `${a.author.firstName} · Social101` : null }))}
+                />
+              )}
+
+              {p.status !== "PUBLISHED" && (
+                <ReviewResponse
+                  key={`${p.version}-${p.activity.length}`}
+                  token={token}
+                  postId={p.id}
+                  version={p.version}
+                  awaiting={p.status === "CLIENT_REVIEW"}
+                  revisionsLeft={Math.max(link.client.maxRevisionRounds - p.revisionsUsed, 0)}
+                />
+              )}
+              {p.status === "PUBLISHED" && p.publishedUrl && (
+                <a href={p.publishedUrl} target="_blank" rel="noreferrer noopener" className="block text-sm font-semibold text-primary hover:underline">
+                  View live post
+                </a>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </section>
+    );
+
+  return (
+    <div className="mx-auto w-full max-w-2xl space-y-8 px-4 py-8 sm:py-12">
+      <header className="space-y-6">
+        <Logo />
+        <div>
+          <p className="eyebrow">Content review</p>
+          <h1 className="page-title mt-2">
+            For <span className="accent-serif text-[1.2em]">{link.client.name}</span>
+          </h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            {waiting.length === 0
+              ? "Nothing is waiting for you right now."
+              : `${waiting.length} ${waiting.length === 1 ? "post is" : "posts are"} waiting for your approval.`}
+          </p>
+        </div>
+      </header>
+
+      {section("Waiting for you", waiting)}
+
+      {revising.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Being revised by our team</h2>
+          {revising.map((p) => (
+            <div key={p.id} className="flex flex-wrap justify-between gap-2 rounded-2xl border bg-card p-4 text-sm">
+              <span className="font-medium break-words">{p.title}</span>
+              <span className="text-neutral-500">{formatDate(p.scheduledFor)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {section("Approved and scheduled", approved)}
+      {section("Recently published", published)}
+
+      <p className="border-t pt-6 text-xs text-neutral-500">
+        This is a private link for {link.client.name}. Anyone who has it can view and respond, so please share it only with
+        your team.
+      </p>
+    </div>
+  );
+}
