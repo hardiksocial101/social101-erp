@@ -13,7 +13,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const session = await verifySession();
   const slip = await prisma.payslip.findUnique({ where: { id }, include: { payrollRun: true } });
-  const manage = canRunPayroll(session.role);
+  const manage = await canRunPayroll(session.role);
   // People see only their own payslips, and only once the month is finalised.
   const visible = slip && (manage || (slip.employeeId === session.employeeId && slip.payrollRun.status !== "DRAFT"));
   if (!slip || !visible) notFound();

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { accessibleChannel, apiAccount, channelMessages } from "@/lib/chat";
+import { accessibleChannel, apiAccount, channelMessages, channelPresence } from "@/lib/chat";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const account = await apiAccount();
@@ -10,6 +10,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!(await accessibleChannel(account.employeeId, id))) return Response.json({ error: "Not found" }, { status: 404 });
 
   const since = new Date(request.nextUrl.searchParams.get("since") ?? "");
-  const messages = await channelMessages(id, Number.isNaN(since.getTime()) ? undefined : since);
-  return Response.json({ messages }, { headers: { "Cache-Control": "no-store" } });
+  const [messages, presence] = await Promise.all([
+    channelMessages(id, Number.isNaN(since.getTime()) ? undefined : since),
+    channelPresence(id, account.employeeId),
+  ]);
+  return Response.json({ messages, ...presence }, { headers: { "Cache-Control": "no-store" } });
 }

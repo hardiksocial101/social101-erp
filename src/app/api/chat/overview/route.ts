@@ -4,6 +4,12 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   const account = await apiAccount();
   if (!account) return Response.json({ error: "Signed out" }, { status: 401 });
+
+  // This poll only runs while a tab is visible, so it doubles as the "online" signal.
+  await prisma.employee.updateMany({
+    where: { id: account.employeeId, OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(Date.now() - 45_000) } }] },
+    data: { lastSeenAt: new Date() },
+  });
   const [channels, notifications] = await Promise.all([
     chatOverview(account.employeeId),
     prisma.notification.count({ where: { userId: account.userId, read: false } }),

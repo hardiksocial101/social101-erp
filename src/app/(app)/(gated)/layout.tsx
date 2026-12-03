@@ -1,7 +1,7 @@
 import { PlanDialog } from "@/components/today-plan/plan-dialog";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
-import { requiresDailyGating } from "@/lib/gating";
+import { dailyPlanRequired } from "@/lib/gating";
 import { prisma } from "@/lib/prisma";
 import { loadTodayPlan } from "@/lib/today-plan";
 
@@ -11,7 +11,7 @@ import { loadTodayPlan } from "@/lib/today-plan";
 export default async function GatedLayout({ children }: { children: React.ReactNode }) {
   const session = await verifySession();
 
-  if (requiresDailyGating(session.role)) {
+  if (await dailyPlanRequired(session.role)) {
     const today = dateOnly();
     const todayList = await prisma.dailyTodoList.findUnique({
       where: { employeeId_date: { employeeId: session.employeeId, date: today } },

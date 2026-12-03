@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
+import { issueOnboarding } from "@/lib/document-issue";
 import { EmployeeFormSchema } from "@/lib/validations/employee";
 
 export type EmployeeFormState = { error?: string; fieldErrors?: Record<string, string> } | undefined;
@@ -70,6 +71,8 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
       },
     });
   });
+
+  await issueOnboarding(employee.id, session.employeeId);
 
   revalidatePath("/employees");
   redirect(`/employees/${employee.id}`);

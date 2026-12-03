@@ -13,7 +13,7 @@ import { humanize } from "@/lib/utils";
 
 export default async function PayrollPage() {
   const session = await verifySession();
-  const manage = canRunPayroll(session.role);
+  const manage = await canRunPayroll(session.role);
 
   const mine = await prisma.payslip.findMany({
     where: { employeeId: session.employeeId, payrollRun: { status: { in: ["FINAL", "PAID"] } } },

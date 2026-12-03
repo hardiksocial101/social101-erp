@@ -9,9 +9,9 @@ import type { TodayPlanData } from "@/lib/today-plan";
 
 const noSubscription = () => () => {};
 
-function wasSkipped(day: string) {
+function wasSkipped(key: string) {
   try {
-    return window.sessionStorage.getItem("plan-skipped") === day;
+    return window.sessionStorage.getItem("plan-skipped") === key;
   } catch {
     return false;
   }
@@ -22,12 +22,13 @@ export function PlanDialog({ plan, day, name, required }: { plan: TodayPlanData;
   const pathname = usePathname();
   const [closed, setClosed] = useState(false);
   // On the server we assume "skipped", so the optional pop-up never flashes before storage is read.
-  const skipped = useSyncExternalStore(noSubscription, () => wasSkipped(day), () => true);
+  const skipKey = `${day}:${name}`;
+  const skipped = useSyncExternalStore(noSubscription, () => wasSkipped(skipKey), () => true);
   const open = required || (!closed && !skipped && pathname !== "/today-plan");
 
   function skip() {
     try {
-      window.sessionStorage.setItem("plan-skipped", day);
+      window.sessionStorage.setItem("plan-skipped", skipKey);
     } catch {
       // Without storage the pop-up simply returns on the next full load.
     }

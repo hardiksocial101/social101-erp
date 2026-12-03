@@ -1,6 +1,6 @@
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
-import { requiresDailyGating } from "@/lib/gating";
+import { dailyPlanRequired } from "@/lib/gating";
 import { prisma } from "@/lib/prisma";
 import { loadTodayPlan } from "@/lib/today-plan";
 import { PlanDialog } from "@/components/today-plan/plan-dialog";
@@ -14,11 +14,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await verifySession();
 
   await applyMissedWeeklyReportPenalties();
+  const showAdmin = session.role === "ADMIN" || session.role === "HR";
 
-  // Admins aren't gated, but they get the same morning pop-up, which they can skip.
+  // People who aren't gated get the same morning pop-up, which they can skip.
   const today = dateOnly();
   const offerPlan =
-    !requiresDailyGating(session.role) &&
+    !(await dailyPlanRequired(session.role)) &&
     !(await prisma.dailyTodoList.findUnique({ where: { employeeId_date: { employeeId: session.employeeId, date: today } } }))?.submittedAt;
 
   return (
@@ -27,10 +28,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex h-20 items-center px-6">
           <Logo />
         </div>
-        <SidebarNav />
+        <SidebarNav showAdmin={showAdmin} />
         <UserPanel session={session} />
       </aside>
-      <MobileNav footer={<UserPanel session={session} />} />
+      <MobileNav showAdmin={showAdmin} footer={<UserPanel session={session} />} />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-9">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>

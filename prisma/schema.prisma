@@ -35,6 +35,18 @@ model CompanySettings {
   ptEnabled       Boolean @default(false)
   ptThreshold     Float   @default(12000) // professional tax applies above this monthly gross
   ptAmount        Float   @default(200)
+
+  // Used on letters and payslips.
+  address        String?
+  signatoryName  String?
+  signatoryTitle String?
+
+  // Work rules the admin can switch.
+  requireDailyPlan    Boolean   @default(true) // to-do pop-up must be filled before using the app
+  requireDailyReport  Boolean   @default(true) // report needed before check-out
+  weeklyReportPenalty Boolean   @default(true) // a missed weekly report marks one day absent
+  hrCanRunPayroll     Boolean   @default(true)
+  weeklyPenaltyFrom   DateTime? // weeks starting before this are never penalised
 }
 
 model User {
@@ -119,6 +131,10 @@ model Employee {
   reviewLinks        ReviewLink[]
   channelMemberships ChannelMember[]
   chatMessages       ChatMessage[]
+  chatReactions      ChatReaction[]
+  issuedDocuments    DocumentIssue[] @relation("DocumentRecipient")
+  documentsIssuedBy  DocumentIssue[] @relation("DocumentIssuer")
+  lastSeenAt         DateTime?
   ownedProjects      Project[]       @relation("ProjectOwner")
   projectMemberships ProjectMember[]
   createdTasks       Task[]          @relation("TaskCreator")
@@ -567,10 +583,11 @@ model Channel {
 
 model ChannelMember {
   channelId  String
-  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  channel    Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
   employeeId String
-  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  lastReadAt DateTime @default(now())
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  lastReadAt DateTime  @default(now())
+  typingAt   DateTime? // set while this person is writing
 
   @@id([channelId, employeeId])
   @@index([employeeId])
@@ -586,9 +603,87 @@ model ChatMessage {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+  editedAt  DateTime?
+  pinnedAt  DateTime?
 
+  parentId String? // set on replies in a thread
+  parent   ChatMessage?  @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  ChatMessage[] @relation("Thread")
+
+  reactions ChatReaction[]
+  files     ChatFile[]
+
+  @@index([parentId])
   @@index([channelId, createdAt])
   @@index([channelId, updatedAt])
+}
+
+model ChatReaction {
+  messageId  String
+  message    ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  emoji      String
+
+  @@id([messageId, employeeId, emoji])
+}
+
+model ChatFile {
+  id        String      @id @default(cuid())
+  messageId String
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName  String
+  mimeType  String
+  size      Int
+  data      Bytes
+
+  @@index([messageId])
+}
+
+// ---------- HR documents: letters, SOPs, policies, onboarding ----------
+
+model Document {
+  id          String  @id @default(cuid())
+  title       String
+  category    String // LETTER | SOP | POLICY | ONBOARDING | VIDEO | OTHER
+  description String?
+  body        String? // letter or SOP text; letters may contain {{fields}}
+  videoUrl    String?
+  fileName    String?
+  mimeType    String?
+  fileSize    Int?
+  fileData    Bytes?
+
+  requiresAck Boolean   @default(true) // staff confirm they have read it
+  forNewStaff Boolean   @default(false) // issued automatically to each new employee
+  archivedAt  DateTime?
+
+  issues DocumentIssue[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+}
+
+model DocumentIssue {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation("DocumentRecipient", fields: [employeeId], references: [id], onDelete: Cascade)
+  issuedById String
+  issuedBy   Employee @relation("DocumentIssuer", fields: [issuedById], references: [id])
+
+  title          String // as issued
+  renderedBody   String? // text with this person's details filled in, fixed at issue time
+  issuedAt       DateTime  @default(now())
+  viewedAt       DateTime?
+  acknowledgedAt DateTime?
+  revokedAt      DateTime?
+
+  @@index([employeeId])
+  @@index([documentId])
 }
 
 model Notification {

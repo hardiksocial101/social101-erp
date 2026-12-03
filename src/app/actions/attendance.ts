@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
-import { requiresDailyGating } from "@/lib/gating";
+import { dailyReportRequired } from "@/lib/gating";
 
 export type AttendanceActionState = { error?: string } | undefined;
 
@@ -36,7 +36,7 @@ export async function checkOut(_state: AttendanceActionState): Promise<Attendanc
   if (!existing?.checkIn) return { error: "You haven't checked in yet today." };
   if (existing.checkOut) return { error: "Already checked out today." };
 
-  if (requiresDailyGating(session.role)) {
+  if (await dailyReportRequired(session.role)) {
     const report = await prisma.dailyWorkReport.findUnique({
       where: { employeeId_date: { employeeId: session.employeeId, date: today } },
     });

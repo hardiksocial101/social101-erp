@@ -3,10 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireRole } from "@/lib/dal";
 import { notify } from "@/lib/notify";
 import { computePay, monthLabel, type Breakdown } from "@/lib/payroll";
-import { buildPayslip, payrollCandidates, payrollRules } from "@/lib/payroll-data";
+import { buildPayslip, payrollCandidates, payrollRules, requirePayroll } from "@/lib/payroll-data";
 import { prisma } from "@/lib/prisma";
 
 export type PayrollState = { error?: string; ok?: boolean } | undefined;
@@ -23,7 +22,7 @@ const SalarySchema = z.object({
 });
 
 export async function saveSalary(employeeId: string, _state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requireRole(["ADMIN", "HR"]);
+  await requirePayroll();
   const validated = SalarySchema.safeParse(Object.fromEntries(formData));
   if (!validated.success) return { error: firstError(validated.error) };
   const v = validated.data;
@@ -60,7 +59,7 @@ const RulesSchema = z.object({
 });
 
 export async function saveRules(_state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requireRole(["ADMIN", "HR"]);
+  await requirePayroll();
   const validated = RulesSchema.safeParse(Object.fromEntries(formData));
   if (!validated.success) return { error: firstError(validated.error) };
   await payrollRules();
@@ -78,7 +77,7 @@ export async function saveRules(_state: PayrollState, formData: FormData): Promi
 }
 
 export async function createRun(_state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requireRole(["ADMIN", "HR"]);
+  await requirePayroll();
   const match = String(formData.get("month") ?? "").match(/^(20\d{2})-(0[1-9]|1[0-2])$/);
   if (!match) return { error: "Pick a month." };
   const [year, month] = [Number(match[1]), Number(match[2])];
@@ -98,7 +97,7 @@ export async function createRun(_state: PayrollState, formData: FormData): Promi
 
 /** Re-reads salaries, rules and attendance. Bonus, TDS and other deductions typed by hand are kept. */
 export async function recalculateRun(runId: string) {
-  await requireRole(["ADMIN", "HR"]);
+  await requirePayroll();
   const run = await prisma.payrollRun.findUnique({ where: { id: runId }, include: { payslips: true } });
   if (!run || run.status !== "DRAFT") return;
   const { ready } = await payrollCandidates(run.year, run.month);
@@ -118,7 +117,7 @@ export async function recalculateRun(runId: string) {
 const AdjustSchema = z.object({ lopDays: money.max(31), bonus: money, tds: money, otherDeduction: money });
 
 export async function adjustPayslip(payslipId: string, _state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requireRole(["ADMIN", "HR"]);
+  await requirePayroll();
   const validated = AdjustSchema.safeParse(Object.fromEntries(formData));
   if (!validated.success) return { error: firstError(validated.error) };
 
@@ -146,7 +145,7 @@ export async function adjustPayslip(payslipId: string, _state: PayrollState, for
 }
 
 export async function setRunStatus(runId: string, to: "FINAL" | "PAID" | "DRAFT") {
-  const session = await requireRole(["ADMIN", "HR"]);
+  const session = await requirePayroll();
   const from = { FINAL: "DRAFT", PAID: "FINAL", DRAFT: "FINAL" }[to];
   if (!from) return;
   // Reopening a finalised month is for admins only.
@@ -165,7 +164,7 @@ export async function setRunStatus(runId: string, to: "FINAL" | "PAID" | "DRAFT"
 }
 
 export async function deleteRun(runId: string) {
-  await requireRole(["ADMIN", "HR"]);
+  await requirePayroll();
   await prisma.payrollRun.deleteMany({ where: { id: runId, status: "DRAFT" } });
   revalidatePath("/payroll");
   redirect("/payroll");

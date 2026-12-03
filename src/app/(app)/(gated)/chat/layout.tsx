@@ -7,7 +7,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
   await ensureGeneral(session.employeeId);
 
   return (
-    <div className="flex h-[calc(100dvh-6.5rem)] gap-4 lg:h-[calc(100dvh-4.5rem)]">
+    <div className="flex h-[calc(100dvh-6.5rem)] overflow-hidden rounded-2xl border bg-card lg:h-[calc(100dvh-4.5rem)]">
       <ChannelList initial={await chatOverview(session.employeeId)} />
       {children}
     </div>

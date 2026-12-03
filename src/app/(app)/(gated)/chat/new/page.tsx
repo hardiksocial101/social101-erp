@@ -13,7 +13,7 @@ export default async function NewConversationPage() {
   const people = employees.map((e) => ({ id: e.id, name: `${e.firstName} ${e.lastName}`, role: e.designation }));
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto rounded-2xl border bg-card p-5">
+    <section className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto p-5">
       <Link href="/chat" className="text-sm font-semibold text-primary md:hidden">
         ← Back
       </Link>

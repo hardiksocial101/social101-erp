@@ -30,7 +30,7 @@ export async function applyMissedWeeklyReportPenalties() {
     if (end < today) elapsedWeeks.push({ start, end });
   }
 
-  if (elapsedWeeks.length > 0) {
+  if (elapsedWeeks.length > 0 && settings?.weeklyReportPenalty !== false) {
     const employees = await prisma.employee.findMany({
       where: { user: { role: { not: "ADMIN" } } },
       select: { id: true, dateOfJoining: true, dateOfExit: true, createdAt: true },
@@ -40,6 +40,7 @@ export async function applyMissedWeeklyReportPenalties() {
       for (const week of elapsedWeeks) {
         if (employee.dateOfJoining > week.end) continue;
         if (employee.dateOfExit && employee.dateOfExit < week.start) continue;
+        if (settings?.weeklyPenaltyFrom && dateOnly(settings.weeklyPenaltyFrom) > week.start) continue;
         // No penalty for weeks before they were added here (or the week they were added mid-way).
         if (dateOnly(employee.createdAt) > week.start) continue;
 

@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const account = await apiAccount();
   if (!account) return new Response("Sign in first", { status: 401 });
-  if (!canRunPayroll(account.role)) return new Response("Not found", { status: 404 });
+  if (!(await canRunPayroll(account.role))) return new Response("Not found", { status: 404 });
 
   const { id } = await params;
   const run = await prisma.payrollRun.findUnique({ where: { id }, include: { payslips: true } });

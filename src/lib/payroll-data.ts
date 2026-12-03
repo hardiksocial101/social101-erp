@@ -1,11 +1,21 @@
 import "server-only";
 
+import { redirect } from "next/navigation";
+import { verifySession } from "@/lib/dal";
+import { getSettings } from "@/lib/settings";
 import { computePay, monthBounds, type Adjustments, type Breakdown, type Salary } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
 import type { Role } from "@/lib/session";
 
-export function canRunPayroll(role: Role) {
-  return role === "ADMIN" || role === "HR";
+export async function canRunPayroll(role: Role) {
+  return role === "ADMIN" || (role === "HR" && (await getSettings()).hrCanRunPayroll);
+}
+
+/** For payroll pages and actions: sends anyone without access back to the dashboard. */
+export async function requirePayroll() {
+  const session = await verifySession();
+  if (!(await canRunPayroll(session.role))) redirect("/dashboard");
+  return session;
 }
 
 export async function payrollRules() {

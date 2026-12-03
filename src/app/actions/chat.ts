@@ -2,35 +2,140 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { accessibleChannel, joinChannel, toView } from "@/lib/chat";
-import { MAX_MESSAGE_LENGTH } from "@/lib/chat-types";
+import { accessibleChannel, joinChannel, messageInclude, toView } from "@/lib/chat";
+import { MAX_CHAT_FILE_BYTES, MAX_MESSAGE_LENGTH, REACTIONS } from "@/lib/chat-types";
 import { verifySession } from "@/lib/dal";
+import { sniffDocumentType } from "@/lib/documents";
+import { sniffImageType } from "@/lib/images";
+import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 
 export type ChatActionState = { error?: string } | undefined;
 
-export async function sendMessage(channelId: string, text: string) {
+function chatFileType(bytes: Uint8Array, name: string) {
+  return sniffImageType(bytes) ?? sniffDocumentType(bytes, name);
+}
+
+/** A new message or thread reply, optionally with one file. */
+export async function sendMessage(channelId: string, formData: FormData) {
   const session = await verifySession();
-  const body = String(text).trim();
-  if (!body) return { error: "Write a message first." };
+  const body = String(formData.get("body") ?? "").trim();
+  const upload = formData.get("file");
+  const file = upload instanceof File && upload.size > 0 ? upload : null;
+  if (!body && !file) return { error: "Write a message or attach a file." };
   if (body.length > MAX_MESSAGE_LENGTH) return { error: `Messages can be up to ${MAX_MESSAGE_LENGTH} characters.` };
 
   const channel = await accessibleChannel(session.employeeId, channelId);
   if (!channel) return { error: "You can't post in this conversation." };
-  if (!channel.isMember) await joinChannel(channelId, session.employeeId);
 
+  const parentId = String(formData.get("parentId") ?? "") || null;
+  const parent = parentId ? await prisma.chatMessage.findFirst({ where: { id: parentId, channelId, parentId: null } }) : null;
+  if (parentId && !parent) return { error: "That thread is no longer available." };
+
+  let attachment: { fileName: string; mimeType: string; size: number; data: Uint8Array<ArrayBuffer> } | null = null;
+  if (file) {
+    if (file.size > MAX_CHAT_FILE_BYTES) return { error: "Files must be 4 MB or smaller." };
+    const data = new Uint8Array(await file.arrayBuffer());
+    const mimeType = chatFileType(data, file.name);
+    if (!mimeType) return { error: "Attach an image, PDF, Word, Excel or PowerPoint file." };
+    attachment = { fileName: file.name.slice(0, 150), mimeType, size: data.byteLength, data };
+  }
+
+  if (!channel.isMember) await joinChannel(channelId, session.employeeId);
   const message = await prisma.chatMessage.create({
-    data: { channelId, authorId: session.employeeId, body },
-    include: { author: { select: { firstName: true, lastName: true } } },
+    data: { channelId, authorId: session.employeeId, body, parentId, ...(attachment && { files: { create: attachment } }) },
+    include: messageInclude,
   });
   await prisma.$transaction([
     prisma.channel.update({ where: { id: channelId }, data: { lastMessageAt: message.createdAt } }),
     prisma.channelMember.update({
       where: { channelId_employeeId: { channelId, employeeId: session.employeeId } },
-      data: { lastReadAt: message.createdAt },
+      data: { lastReadAt: message.createdAt, typingAt: null },
     }),
   ]);
+  await announce(channel, session, body, parent);
   return { message: toView(message) };
+}
+
+type Channel = NonNullable<Awaited<ReturnType<typeof accessibleChannel>>>;
+
+/** Notifies people who were @mentioned, and those already in a thread that got a reply. */
+async function announce(
+  channel: Channel,
+  session: { employeeId: string; name: string },
+  body: string,
+  parent: { id: string; authorId: string } | null
+) {
+  const link = `/chat/${channel.id}`;
+  const where = channel.kind === "DIRECT" ? "a direct message" : `#${channel.name}`;
+  const mentioned: string[] = [];
+  if (body.includes("@")) {
+    const people = await prisma.employee.findMany({
+      where: { status: { not: "EXITED" }, ...(channel.kind !== "PUBLIC" && { id: { in: channel.members.map((m) => m.employeeId) } }) },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    const lower = body.toLowerCase();
+    const everyone = /(^|\s)@(channel|here)\b/.test(lower);
+    for (const p of people) {
+      const inChannel = channel.members.some((m) => m.employeeId === p.id);
+      if (lower.includes(`@${p.firstName} ${p.lastName}`.toLowerCase()) || (everyone && inChannel)) mentioned.push(p.id);
+    }
+    await notify(mentioned, { type: "MENTION", title: `${session.name} mentioned you in ${where}`, body, link }, session.employeeId);
+  }
+  if (parent) {
+    const replies = await prisma.chatMessage.findMany({ where: { parentId: parent.id }, select: { authorId: true } });
+    const inThread = [parent.authorId, ...replies.map((r) => r.authorId)].filter((id) => !mentioned.includes(id));
+    await notify(inThread, { type: "THREAD_REPLY", title: `${session.name} replied in a thread in ${where}`, body, link }, session.employeeId);
+  }
+}
+
+async function readableMessage(employeeId: string, messageId: string) {
+  const message = await prisma.chatMessage.findUnique({ where: { id: messageId } });
+  if (!message || message.deletedAt || !(await accessibleChannel(employeeId, message.channelId))) return null;
+  return message;
+}
+
+/** The message as it is now, so the sender sees their change without waiting for the next poll. */
+async function fresh(messageId: string) {
+  return toView(await prisma.chatMessage.findUniqueOrThrow({ where: { id: messageId }, include: messageInclude }));
+}
+
+export async function editMessage(messageId: string, text: string) {
+  const session = await verifySession();
+  const body = String(text).trim();
+  if (!body) return { error: "A message can't be empty. Delete it instead." };
+  if (body.length > MAX_MESSAGE_LENGTH) return { error: `Messages can be up to ${MAX_MESSAGE_LENGTH} characters.` };
+  const message = await readableMessage(session.employeeId, messageId);
+  if (!message || message.authorId !== session.employeeId) return { error: "You can only edit your own messages." };
+  await prisma.chatMessage.update({ where: { id: messageId }, data: { body, editedAt: new Date() } });
+  return { message: await fresh(messageId) };
+}
+
+export async function toggleReaction(messageId: string, emoji: string) {
+  const session = await verifySession();
+  if (!(REACTIONS as readonly string[]).includes(emoji)) return { error: "Unknown reaction." };
+  const message = await readableMessage(session.employeeId, messageId);
+  if (!message) return { error: "Message not found." };
+  const key = { messageId, employeeId: session.employeeId, emoji };
+  const removed = await prisma.chatReaction.deleteMany({ where: key });
+  if (removed.count === 0) await prisma.chatReaction.upsert({ where: { messageId_employeeId_emoji: key }, update: {}, create: key });
+  // Touching the message lets everyone else's next poll pick the change up.
+  await prisma.chatMessage.update({ where: { id: messageId }, data: { updatedAt: new Date() } });
+  return { message: await fresh(messageId) };
+}
+
+export async function togglePin(messageId: string) {
+  const session = await verifySession();
+  const message = await readableMessage(session.employeeId, messageId);
+  if (!message) return { error: "Message not found." };
+  await prisma.chatMessage.update({ where: { id: messageId }, data: { pinnedAt: message.pinnedAt ? null : new Date() } });
+  return { message: await fresh(messageId) };
+}
+
+export async function setTyping(channelId: string) {
+  const session = await verifySession();
+  // Only the caller's own membership row can change.
+  await prisma.channelMember.updateMany({ where: { channelId, employeeId: session.employeeId }, data: { typingAt: new Date() } });
 }
 
 export async function markRead(channelId: string) {
@@ -47,7 +152,12 @@ export async function deleteMessage(messageId: string) {
   const message = await prisma.chatMessage.findUnique({ where: { id: messageId } });
   if (!message || !(await accessibleChannel(session.employeeId, message.channelId))) return { error: "Message not found." };
   if (message.authorId !== session.employeeId && session.role !== "ADMIN") return { error: "You can only delete your own messages." };
-  await prisma.chatMessage.update({ where: { id: messageId }, data: { body: "", deletedAt: new Date() } });
+  await prisma.$transaction([
+    prisma.chatFile.deleteMany({ where: { messageId } }),
+    prisma.chatReaction.deleteMany({ where: { messageId } }),
+    prisma.chatMessage.update({ where: { id: messageId }, data: { body: "", deletedAt: new Date(), pinnedAt: null } }),
+  ]);
+  return { message: await fresh(messageId) };
 }
 
 async function activeEmployeeIds(ids: string[]) {

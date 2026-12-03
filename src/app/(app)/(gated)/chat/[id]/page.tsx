@@ -22,10 +22,20 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
           orderBy: { firstName: "asc" },
         })
       : [];
+  const mentionable = (
+    await prisma.employee.findMany({
+      where: {
+        status: { not: "EXITED" },
+        id: { not: session.employeeId },
+        ...(channel.kind !== "PUBLIC" && { AND: { id: { in: channel.members.map((m) => m.employeeId) } } }),
+      },
+      orderBy: { firstName: "asc" },
+    })
+  ).map((e) => ({ id: e.id, name: `${e.firstName} ${e.lastName}` }));
   const canLeave = channel.isMember && channel.kind !== "DIRECT" && channel.uniqueKey !== "name:general";
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
+    <section className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <Link href="/chat" aria-label="Back to conversations" className="grid size-8 place-items-center rounded-full hover:bg-muted md:hidden">
           <ArrowLeft className="size-4" />
@@ -78,6 +88,8 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
         channelId={channel.id}
         me={session.employeeId}
         isAdmin={session.role === "ADMIN"}
+        people={[...mentionable, { id: session.employeeId, name: session.name }]}
+        title={channel.kind === "DIRECT" ? title : `#${title}`}
         initial={await channelMessages(channel.id)}
       />
     </section>

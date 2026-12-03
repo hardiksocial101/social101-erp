@@ -16,6 +16,8 @@ import {
   ClipboardList,
   Bell,
   Wallet,
+  FileCheck2,
+  Settings,
   FileText,
   TrendingUp,
 } from "lucide-react";
@@ -49,6 +51,7 @@ const navGroups = [
       { href: "/leave", label: "Leave", icon: CalendarDays },
       { href: "/holidays", label: "Holidays", icon: PartyPopper },
       { href: "/payroll", label: "Payroll", icon: Wallet },
+      { href: "/documents", label: "Documents", icon: FileCheck2 },
     ],
   },
   {
@@ -60,15 +63,17 @@ const navGroups = [
   },
 ] as const;
 
+const adminGroup = { title: "Admin", items: [{ href: "/settings", label: "Settings", icon: Settings }] } as const;
+
 const itemClass = "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200";
 const groupTitleClass = "px-3 pb-1.5 text-[0.65rem] font-semibold tracking-[0.18em] text-sidebar-foreground/55 uppercase";
 
-export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarNav({ onNavigate, showAdmin }: { onNavigate?: () => void; showAdmin: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
-      {navGroups.map((group) => (
+      {[...navGroups, ...(showAdmin ? [adminGroup] : [])].map((group) => (
         <div key={group.title ?? "home"} className="flex flex-col gap-0.5">
           {group.title && <p className={groupTitleClass}>{group.title}</p>}
           {group.items.map(({ href, label, icon: Icon }) => {

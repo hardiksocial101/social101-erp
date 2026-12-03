@@ -78,6 +78,9 @@ export async function decideLeaveRequest(
   const canDecide =
     session.role === "ADMIN" || session.role === "HR" || request.employee.managerId === session.employeeId;
   if (!canDecide) return { error: "You are not authorized to decide this request." };
+  if (request.employeeId === session.employeeId && session.role !== "ADMIN") {
+    return { error: "Someone else has to decide your own request." };
+  }
 
   const comments = (formData.get("comments") as string | null)?.trim() || null;
 
