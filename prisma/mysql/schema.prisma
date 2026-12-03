@@ -179,6 +179,16 @@ model Client {
   posts       SocialPost[]
   reviewLinks ReviewLink[]
 
+  brandKit    BrandKit?
+  brandAssets BrandAsset[]
+  websites    ClientWebsite[]
+  keywords    SeoKeyword[]
+  seoItems    SeoItem[]
+  campaigns   AdCampaign[]
+  invoices    ClientInvoice[]
+  ledger      LedgerEntry[]
+  portalUsers ClientUser[]
+
   // Onboarding.
   teamLeaderId   String?
   teamLeader     Employee? @relation("ClientTeamLeader", fields: [teamLeaderId], references: [id])
@@ -895,6 +905,175 @@ model ClientReport {
   createdAt   DateTime  @default(now())
 
   @@unique([clientId, cadence, area, periodStart])
+}
+
+// ---------- Brand, web, SEO and ads ----------
+
+model BrandKit {
+  clientId   String  @id
+  client     Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  colors     String? @db.Text // one "name #hex" per line
+  fonts      String? @db.Text
+  voice      String? @db.Text
+  dos        String? @db.Text
+  donts      String? @db.Text
+  guidelines String? @db.Text
+  assetsUrl  String? @db.Text
+}
+
+model BrandAsset {
+  id       String @id @default(cuid())
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name     String
+  mimeType String
+  size     Int
+  data     Bytes
+
+  @@index([clientId])
+}
+
+model ClientWebsite {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  domain        String
+  platform      String?
+  registrar     String?
+  hosting       String?
+  domainExpiry  DateTime?
+  hostingExpiry DateTime?
+  sslExpiry     DateTime?
+  notes         String? @db.Text
+
+  @@index([clientId])
+}
+
+model SeoKeyword {
+  id        String    @id @default(cuid())
+  clientId  String
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  keyword   String
+  targetUrl String? @db.Text
+  goalRank  Int?
+  ranks     SeoRank[]
+
+  @@index([clientId])
+}
+
+model SeoRank {
+  keywordId String
+  keyword   SeoKeyword @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  date      DateTime
+  position  Int
+
+  @@id([keywordId, date])
+}
+
+model SeoItem {
+  id       String  @id @default(cuid())
+  clientId String
+  client   Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  month    String // "YYYY-MM"
+  type     String // ON_PAGE | TECHNICAL | BACKLINK | BLOG | OTHER
+  title    String
+  url      String? @db.Text
+  status   String  @default("TODO") // TODO | DOING | DONE
+
+  @@index([clientId, month])
+}
+
+model AdCampaign {
+  id        String     @id @default(cuid())
+  clientId  String
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  platform  String // META | GOOGLE | OTHER
+  name      String
+  objective String? @db.Text
+  startDate DateTime
+  endDate   DateTime
+  budget    Float
+  status    String     @default("PLANNED") // PLANNED | LIVE | PAUSED | ENDED
+  results   AdResult[]
+
+  @@index([clientId])
+}
+
+model AdResult {
+  campaignId  String
+  campaign    AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  date        DateTime
+  spend       Float
+  impressions Int        @default(0)
+  clicks      Int        @default(0)
+  leads       Int        @default(0)
+
+  @@id([campaignId, date])
+}
+
+// ---------- Client billing and portal ----------
+
+model ClientInvoice {
+  id          String          @id @default(cuid())
+  clientId    String
+  client      Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  number      String
+  date        DateTime
+  dueDate     DateTime
+  amount      Float
+  periodStart DateTime // work covered, for the work report
+  periodEnd   DateTime
+  note        String? @db.Text
+  fileName    String?
+  fileData    Bytes?
+  payments    ClientPayment[]
+  createdAt   DateTime        @default(now())
+
+  @@unique([clientId, number])
+}
+
+model ClientPayment {
+  id        String        @id @default(cuid())
+  invoiceId String
+  invoice   ClientInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  date      DateTime
+  amount    Float
+  reference String?
+
+  @@index([invoiceId])
+}
+
+// Rows imported from the client's ledger in Tally.
+model LedgerEntry {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date        DateTime
+  particulars String @db.Text
+  voucherType String?
+  voucherNo   String?
+  debit       Float    @default(0)
+  credit      Float    @default(0)
+  position    Int      @default(0)
+
+  @@index([clientId, date])
+}
+
+// A client's own sign-in. Entirely separate from staff accounts.
+model ClientUser {
+  id                 String    @id @default(cuid())
+  clientId           String
+  client             Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name               String
+  email              String    @unique
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  active             Boolean   @default(true)
+  sessionVersion     Int       @default(0)
+  lastSignInAt       DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([clientId])
 }
 
 model Notification {

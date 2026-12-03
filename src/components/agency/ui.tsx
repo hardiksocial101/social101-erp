@@ -8,6 +8,11 @@ const TABS = [
   ["/onboarding", "Onboarding"],
   ["/team", "Team"],
   ["/targets", "Deliverables"],
+  ["/brand", "Brand kit"],
+  ["/web", "Websites"],
+  ["/seo", "SEO"],
+  ["/ads", "Ads"],
+  ["/billing", "Billing"],
   ["/logins", "Logins"],
 ] as const;
 

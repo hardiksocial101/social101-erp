@@ -3,6 +3,19 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const COLUMN_TYPES = {
+  "BrandKit.colors": "Text",
+  "BrandKit.fonts": "Text",
+  "BrandKit.voice": "Text",
+  "BrandKit.dos": "Text",
+  "BrandKit.donts": "Text",
+  "BrandKit.guidelines": "Text",
+  "BrandKit.assetsUrl": "Text",
+  "ClientWebsite.notes": "Text",
+  "SeoKeyword.targetUrl": "Text",
+  "SeoItem.url": "Text",
+  "AdCampaign.objective": "Text",
+  "ClientInvoice.note": "Text",
+  "LedgerEntry.particulars": "Text",
   "Client.billingAddress": "Text",
   "Client.billingTerms": "Text",
   "Client.driveFolderUrl": "Text",

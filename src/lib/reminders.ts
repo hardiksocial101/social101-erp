@@ -46,6 +46,19 @@ export async function remindersFor(employeeId: string): Promise<Reminder[]> {
     const since = client.onboardedAt ? dateOnly(client.onboardedAt) : null;
     if (!since) continue;
 
+    // Domains, hosting and SSL certificates coming up for renewal within a month.
+    if (leads || roles.includes("WEB_DEVELOPER")) {
+      const soon = new Date(today.getTime() + 30 * 86_400_000);
+      const sites = await prisma.clientWebsite.findMany({ where: { clientId: client.id } });
+      for (const site of sites) {
+        for (const [what, date] of [["Domain", site.domainExpiry], ["Hosting", site.hostingExpiry], ["SSL certificate", site.sslExpiry]] as const) {
+          if (date && date <= soon) {
+            reminders.push({ title: `${what} renewal: ${site.domain}`, detail: `${client.name} · ${formatDate(date)}`, link: `/clients/${client.id}/web`, overdue: date < today });
+          }
+        }
+      }
+    }
+
     if (strategist || leads) {
       const missed = await prisma.socialPost.findMany({
         where: { clientId: client.id, status: { not: "PUBLISHED" }, scheduledFor: { lt: today, gte: since } },
