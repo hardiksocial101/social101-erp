@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { dateOnly } from "@/lib/date";
 import { createSession, deleteSession, type Role } from "@/lib/session";
 
 const LoginSchema = z.object({
@@ -49,6 +50,19 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     role: user.role as Role,
     name: `${user.employee.firstName} ${user.employee.lastName}`,
   });
+
+  // First login of the day is the employee's in-time; later logins never overwrite it.
+  const today = dateOnly();
+  const existingAttendance = await prisma.attendanceRecord.findUnique({
+    where: { employeeId_date: { employeeId: user.employee.id, date: today } },
+  });
+  if (!existingAttendance?.checkIn) {
+    await prisma.attendanceRecord.upsert({
+      where: { employeeId_date: { employeeId: user.employee.id, date: today } },
+      update: { checkIn: new Date(), status: "PRESENT" },
+      create: { employeeId: user.employee.id, date: today, checkIn: new Date(), status: "PRESENT" },
+    });
+  }
 
   redirect("/dashboard");
 }

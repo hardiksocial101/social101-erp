@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CommentForm } from "@/components/tasks/comment-form";
+import { TaskEditForm } from "@/components/tasks/task-edit-form";
+import { TaskStatusSelect } from "@/components/tasks/task-status-select";
+import { verifySession } from "@/lib/dal";
+import { prisma } from "@/lib/prisma";
+import { canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
+import { formatDate, formatDateTime } from "@/lib/date";
+import { priorityVariant } from "@/lib/tasks";
+
+export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const session = await verifySession();
+
+  const task = await prisma.task.findUnique({
+    where: { id },
+    include: {
+      project: { include: { client: true, members: { include: { employee: true } } } },
+      assignees: { include: { employee: true } },
+      comments: { orderBy: { createdAt: "asc" }, include: { author: true } },
+    },
+  });
+  if (!task) notFound();
+
+  const assigneeIds = task.assignees.map((a) => a.employeeId);
+  const canEdit = canEditTaskDetails(session, task);
+  const canProgress = canUpdateTaskProgress(session, { ...task, assigneeIds });
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <p className="text-sm text-neutral-500">
+          <Link href={`/projects/${task.projectId}`} className="hover:underline">
+            {task.project.client.name} / {task.project.name}
+          </Link>
+        </p>
+        <h1 className="text-2xl font-semibold text-neutral-900">{task.title}</h1>
+        <div className="mt-2 flex items-center gap-3">
+          <Badge variant={priorityVariant(task.priority)}>{task.priority}</Badge>
+          {task.dueDate && <span className="text-sm text-neutral-500">Due {formatDate(task.dueDate)}</span>}
+          <TaskStatusSelect taskId={task.id} status={task.status} disabled={!canProgress} />
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-medium text-neutral-500">Details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {canEdit ? (
+            <TaskEditForm
+              taskId={task.id}
+              members={task.project.members.map((m) => ({
+                id: m.employeeId,
+                label: `${m.employee.firstName} ${m.employee.lastName}`,
+              }))}
+              defaults={{
+                title: task.title,
+                description: task.description ?? "",
+                priority: task.priority,
+                dueDate: task.dueDate?.toISOString().slice(0, 10) ?? "",
+                assigneeIds,
+              }}
+            />
+          ) : (
+            <div className="space-y-2 text-sm">
+              <p className="text-neutral-700">{task.description || "No description."}</p>
+              <p className="text-neutral-500">
+                Assignees:{" "}
+                {task.assignees.map((a) => `${a.employee.firstName} ${a.employee.lastName}`).join(", ") || "—"}
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-medium text-neutral-500">Comments ({task.comments.length})</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {task.comments.map((c) => (
+            <div key={c.id} className="text-sm">
+              <p className="font-medium text-neutral-900">
+                {c.author.firstName} {c.author.lastName}{" "}
+                <span className="font-normal text-neutral-400">{formatDateTime(c.createdAt)}</span>
+              </p>
+              <p className="text-neutral-700">{c.body}</p>
+            </div>
+          ))}
+          {canProgress && <CommentForm taskId={task.id} />}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

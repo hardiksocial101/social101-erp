@@ -23,7 +23,7 @@ export function CheckInCard({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex justify-between text-sm">
-          <span className="text-neutral-500">Check-in</span>
+          <span className="text-neutral-500">In time</span>
           <span className="font-medium text-neutral-900">{formatTime(checkInTime)}</span>
         </div>
         <div className="flex justify-between text-sm">
@@ -32,11 +32,14 @@ export function CheckInCard({
         </div>
 
         <div className="flex gap-2 pt-2">
-          <form action={checkInAction}>
-            <Button type="submit" disabled={Boolean(checkInTime) || checkInPending}>
-              {checkInPending ? "Checking in…" : "Check in"}
-            </Button>
-          </form>
+          {/* In-time is recorded automatically at first login; this is only a fallback. */}
+          {!checkInTime && (
+            <form action={checkInAction}>
+              <Button type="submit" disabled={checkInPending}>
+                {checkInPending ? "Checking in…" : "Check in"}
+              </Button>
+            </form>
+          )}
           <form action={checkOutAction}>
             <Button
               type="submit"

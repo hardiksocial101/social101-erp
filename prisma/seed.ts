@@ -1,6 +1,7 @@
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { dateOnly } from "../src/lib/date";
 
 const adapter = new PrismaBetterSqlite3({
   url: process.env.DATABASE_URL ?? "file:./dev.db",
@@ -333,6 +334,134 @@ async function main() {
       submittedAt: new Date("2026-08-01T17:00:00Z"),
     },
   });
+
+  // Demo clients, projects and tasks (idempotent: matched by name). Task dates are relative to seed time
+  // so the dashboard always has overdue / due-today / upcoming examples.
+  const todayDate = dateOnly();
+  const daysFromToday = (n: number | null) => {
+    if (n === null) return null;
+    const d = new Date(todayDate);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d;
+  };
+
+  const demoClients = [
+    {
+      name: "Bloom Skincare",
+      industry: "D2C Beauty",
+      manager: "EMP003",
+      contact: { name: "Neha Kapoor", email: "neha@bloomskincare.example", phone: "+91 98100 00001" },
+      projects: [
+        {
+          name: "Q4 Social Media Management",
+          owner: "EMP003",
+          members: ["EMP004", "EMP005", "EMP006", "EMP008"],
+          tasks: [
+            { title: "Finalise November content calendar", assignees: ["EMP005"], due: -2, priority: "HIGH", status: "IN_PROGRESS" },
+            { title: "Design Instagram carousel set (6 slides)", assignees: ["EMP006"], due: 0, priority: "HIGH", status: "TODO" },
+            { title: "Write captions for week 3 posts", assignees: ["EMP005", "EMP008"], due: 2, priority: "MEDIUM", status: "TODO" },
+            { title: "Send creatives to client for approval", assignees: ["EMP003"], due: 1, priority: "URGENT", status: "REVIEW" },
+            { title: "Monthly performance report", assignees: ["EMP008"], due: 7, priority: "MEDIUM", status: "TODO" },
+            { title: "Set up brand hashtag tracking", assignees: ["EMP008"], due: null, priority: "LOW", status: "DONE" },
+          ],
+        },
+        {
+          name: "Diwali Campaign",
+          owner: "EMP004",
+          members: ["EMP003", "EMP006", "EMP007"],
+          tasks: [
+            { title: "Campaign concept deck", assignees: ["EMP004"], due: -4, priority: "HIGH", status: "DONE" },
+            { title: "Festive offer creatives", assignees: ["EMP006"], due: 3, priority: "HIGH", status: "IN_PROGRESS" },
+            { title: "Meta ads budget plan", assignees: ["EMP007"], due: 0, priority: "URGENT", status: "TODO" },
+          ],
+        },
+      ],
+    },
+    {
+      name: "Urban Eats",
+      industry: "Food & Beverage",
+      manager: "EMP003",
+      contact: { name: "Rohan Desai", email: "rohan@urbaneats.example", phone: "+91 98100 00002" },
+      projects: [
+        {
+          name: "Brand Refresh",
+          owner: "EMP004",
+          members: ["EMP005", "EMP006"],
+          tasks: [
+            { title: "Moodboard and logo directions", assignees: ["EMP006"], due: -1, priority: "HIGH", status: "IN_PROGRESS" },
+            { title: "Tone-of-voice guide", assignees: ["EMP005"], due: 5, priority: "MEDIUM", status: "TODO" },
+          ],
+        },
+      ],
+    },
+    {
+      name: "TechNova Systems",
+      industry: "B2B SaaS",
+      manager: "EMP004",
+      contact: { name: "Priyanka Rao", email: "priyanka@technova.example", phone: "+91 98100 00003" },
+      projects: [
+        {
+          name: "LinkedIn Lead Gen",
+          owner: "EMP003",
+          members: ["EMP005", "EMP007"],
+          tasks: [
+            { title: "Ad copy variants for webinar promo", assignees: ["EMP005"], due: 0, priority: "MEDIUM", status: "TODO" },
+            { title: "Landing page audit", assignees: ["EMP007"], due: 4, priority: "LOW", status: "TODO" },
+            { title: "Weekly lead quality review", assignees: ["EMP007"], due: -3, priority: "MEDIUM", status: "TODO" },
+          ],
+        },
+      ],
+    },
+  ];
+
+  for (const dc of demoClients) {
+    let client = await prisma.client.findFirst({ where: { name: dc.name } });
+    if (!client) {
+      client = await prisma.client.create({
+        data: {
+          name: dc.name,
+          industry: dc.industry,
+          accountManagerId: employeeIdByCode[dc.manager],
+          startDate: new Date("2026-01-15"),
+          contacts: { create: { ...dc.contact, role: "Marketing Head", isPrimary: true } },
+        },
+      });
+    }
+
+    for (const dp of dc.projects) {
+      let project = await prisma.project.findFirst({ where: { clientId: client.id, name: dp.name } });
+      if (!project) {
+        const memberCodes = Array.from(new Set([dp.owner, ...dp.members]));
+        project = await prisma.project.create({
+          data: {
+            clientId: client.id,
+            name: dp.name,
+            ownerId: employeeIdByCode[dp.owner],
+            status: "ACTIVE",
+            dueDate: daysFromToday(30),
+            members: { create: memberCodes.map((c) => ({ employeeId: employeeIdByCode[c] })) },
+          },
+        });
+      }
+
+      for (const dt of dp.tasks) {
+        const existingTask = await prisma.task.findFirst({ where: { projectId: project.id, title: dt.title } });
+        if (existingTask) continue;
+        await prisma.task.create({
+          data: {
+            projectId: project.id,
+            title: dt.title,
+            priority: dt.priority,
+            status: dt.status,
+            dueDate: daysFromToday(dt.due),
+            completedAt: dt.status === "DONE" ? new Date() : null,
+            createdById: employeeIdByCode[dp.owner],
+            assignees: { create: dt.assignees.map((c) => ({ employeeId: employeeIdByCode[c] })) },
+          },
+        });
+      }
+    }
+  }
 
   console.log("Seed complete.");
   console.log(`Demo login password for all seeded users: ${DEMO_PASSWORD}`);

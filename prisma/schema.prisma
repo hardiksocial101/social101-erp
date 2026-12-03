@@ -90,11 +90,128 @@ model Employee {
   dailyWorkReports      DailyWorkReport[]
   weeklyWorkReports     WeeklyWorkReport[]
 
+  managedClients     Client[]
+  ownedProjects      Project[]       @relation("ProjectOwner")
+  projectMemberships ProjectMember[]
+  createdTasks       Task[]          @relation("TaskCreator")
+  taskAssignments    TaskAssignee[]
+  taskComments       TaskComment[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([departmentId])
   @@index([managerId])
+}
+
+// ---------- Clients, projects, tasks ----------
+
+model Client {
+  id               String    @id @default(cuid())
+  name             String
+  industry         String?
+  website          String?
+  status           String    @default("ACTIVE") // ACTIVE | PAUSED | CHURNED
+  accountManagerId String?
+  accountManager   Employee? @relation(fields: [accountManagerId], references: [id])
+  startDate        DateTime
+  notes            String?
+
+  contacts ClientContact[]
+  projects Project[]
+
+  createdAt DateTime @default(now())
+
+  @@index([accountManagerId])
+  @@index([status])
+}
+
+model ClientContact {
+  id        String  @id @default(cuid())
+  clientId  String
+  client    Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name      String
+  email     String?
+  phone     String?
+  role      String?
+  isPrimary Boolean @default(false)
+
+  @@index([clientId])
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  status      String    @default("ACTIVE") // PLANNING | ACTIVE | ON_HOLD | COMPLETED
+  startDate   DateTime?
+  dueDate     DateTime?
+  ownerId     String
+  owner       Employee  @relation("ProjectOwner", fields: [ownerId], references: [id])
+
+  members ProjectMember[]
+  tasks   Task[]
+
+  createdAt DateTime @default(now())
+
+  @@index([clientId])
+  @@index([ownerId])
+}
+
+model ProjectMember {
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, employeeId])
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      String    @default("TODO") // TODO | IN_PROGRESS | REVIEW | DONE
+  priority    String    @default("MEDIUM") // LOW | MEDIUM | HIGH | URGENT
+  dueDate     DateTime?
+  completedAt DateTime?
+  order       Int       @default(0)
+  createdById String
+  createdBy   Employee  @relation("TaskCreator", fields: [createdById], references: [id])
+
+  assignees TaskAssignee[]
+  comments  TaskComment[]
+
+  createdAt DateTime @default(now())
+
+  @@index([projectId, status])
+  @@index([dueDate])
+}
+
+model TaskAssignee {
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, employeeId])
+}
+
+model TaskComment {
+  id       String   @id @default(cuid())
+  taskId   String
+  task     Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId String
+  author   Employee @relation(fields: [authorId], references: [id])
+  body     String
+
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
 }
 
 // ---------- Attendance ----------

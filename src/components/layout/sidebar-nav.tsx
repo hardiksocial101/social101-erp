@@ -9,6 +9,8 @@ import {
   CalendarDays,
   PartyPopper,
   ListChecks,
+  FolderKanban,
+  Briefcase,
   MessagesSquare,
   ClipboardList,
   FileText,
@@ -19,6 +21,9 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/today-plan", label: "Today's Plan", icon: ClipboardList },
+  { href: "/tasks", label: "My Tasks", icon: ListChecks },
+  { href: "/projects", label: "Projects", icon: FolderKanban },
+  { href: "/clients", label: "Clients", icon: Briefcase },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/productivity", label: "Productivity", icon: TrendingUp },
   { href: "/employees", label: "Employees", icon: Users },
@@ -28,7 +33,6 @@ const navItems = [
 ] as const;
 
 const comingSoonItems = [
-  { label: "Tasks", icon: ListChecks },
   { label: "Chat", icon: MessagesSquare },
 ] as const;
 
