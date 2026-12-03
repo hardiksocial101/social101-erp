@@ -213,7 +213,7 @@ export async function movePost(
 
   const link = `/content/${postId}`;
   if (step === "submit") {
-    await notify(await contentSignOffIds(post.client.accountManagerId), { type: "CONTENT_REVIEW", title: `Ready for review: ${post.title}`, body: post.client.name, link }, session.employeeId);
+    await notify(await contentSignOffIds(post.client), { type: "CONTENT_REVIEW", title: `Ready for review: ${post.title}`, body: post.client.name, link }, session.employeeId);
   } else if (step === "return" || step === "recall" || step === "reopen") {
     await notify([post.createdById, post.assigneeId], { type: "CONTENT_RETURNED", title: `${rule.log}: ${post.title}`, body: note.data || post.client.name, link }, session.employeeId);
   }

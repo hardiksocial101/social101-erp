@@ -47,6 +47,7 @@ model CompanySettings {
   weeklyReportPenalty Boolean   @default(true) // a missed weekly report marks one day absent
   hrCanRunPayroll     Boolean   @default(true)
   weeklyPenaltyFrom   DateTime? // weeks starting before this are never penalised
+  lastReminderSweep   DateTime?
 }
 
 model User {
@@ -125,19 +126,29 @@ model Employee {
   weeklyWorkReports     WeeklyWorkReport[]
 
   managedClients     Client[]
-  createdPosts       SocialPost[]    @relation("PostCreator")
-  assignedPosts      SocialPost[]    @relation("PostAssignee")
+  createdPosts       SocialPost[]       @relation("PostCreator")
+  assignedPosts      SocialPost[]       @relation("PostAssignee")
   postActivity       PostActivity[]
   reviewLinks        ReviewLink[]
   channelMemberships ChannelMember[]
   chatMessages       ChatMessage[]
   chatReactions      ChatReaction[]
-  issuedDocuments    DocumentIssue[] @relation("DocumentRecipient")
-  documentsIssuedBy  DocumentIssue[] @relation("DocumentIssuer")
+  issuedDocuments    DocumentIssue[]    @relation("DocumentRecipient")
+  documentsIssuedBy  DocumentIssue[]    @relation("DocumentIssuer")
   lastSeenAt         DateTime?
-  ownedProjects      Project[]       @relation("ProjectOwner")
+  jobRole            String? // agency function, see src/lib/agency.ts
+  ledClients         Client[]           @relation("ClientTeamLeader")
+  allocations        ClientAllocation[]
+  requestsMade       WorkRequest[]      @relation("Requester")
+  requestsAssigned   WorkRequest[]      @relation("RequestAssignee")
+  requestNotes       WorkNote[]
+  shootsRequested    Shoot[]            @relation("ShootRequester")
+  shootCrew          ShootCrew[]
+  clientReports      ClientReport[]
+  credentialViews    CredentialAccess[]
+  ownedProjects      Project[]          @relation("ProjectOwner")
   projectMemberships ProjectMember[]
-  createdTasks       Task[]          @relation("TaskCreator")
+  createdTasks       Task[]             @relation("TaskCreator")
   taskAssignments    TaskAssignee[]
   taskComments       TaskComment[]
 
@@ -165,6 +176,28 @@ model Client {
   projects    Project[]
   posts       SocialPost[]
   reviewLinks ReviewLink[]
+
+  // Onboarding.
+  teamLeaderId   String?
+  teamLeader     Employee? @relation("ClientTeamLeader", fields: [teamLeaderId], references: [id])
+  legalName      String?
+  billingAddress String?
+  gstin          String?
+  billingEmail   String?
+  monthlyFee     Float?
+  billingTerms   String?
+  driveFolderUrl String?
+  brief          String?
+  goals          String?
+  onboardedAt    DateTime? // reminders start from this day
+
+  allocations  ClientAllocation[]
+  services     ClientService[]
+  credentials  ClientCredential[]
+  deliverables DeliverableTarget[]
+  workRequests WorkRequest[]
+  shoots       Shoot[]
+  reports      ClientReport[]
 
   // Rules for this client's approval rounds.
   maxRevisionRounds Int @default(2)
@@ -684,6 +717,182 @@ model DocumentIssue {
 
   @@index([employeeId])
   @@index([documentId])
+}
+
+// ---------- Agency operations ----------
+
+// Who works on a client, and in which function.
+model ClientAllocation {
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  jobRole    String
+
+  @@id([clientId, employeeId, jobRole])
+  @@index([employeeId])
+}
+
+model ClientService {
+  clientId   String
+  client     Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  service    String // SOCIAL_MEDIA | ADS | SEO | WEBSITE | PRODUCTION | BRANDING
+  goals      String?
+  objectives String?
+  driveUrl   String?
+
+  @@id([clientId, service])
+}
+
+// Client logins. The password is stored encrypted and every reveal is recorded.
+model ClientCredential {
+  id        String             @id @default(cuid())
+  clientId  String
+  client    Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  platform  String
+  username  String
+  sealed    String
+  url       String?
+  accesses  CredentialAccess[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([clientId])
+}
+
+model CredentialAccess {
+  id           String           @id @default(cuid())
+  credentialId String
+  credential   ClientCredential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  employeeId   String
+  employee     Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdAt    DateTime         @default(now())
+
+  @@index([credentialId])
+}
+
+// What a client is promised each month.
+model DeliverableTarget {
+  id       String             @id @default(cuid())
+  clientId String
+  client   Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name     String
+  kind     String // POST | REEL | STORY | VIDEO | SHOOT | MANUAL
+  monthly  Int
+  entries  DeliverableEntry[]
+
+  @@index([clientId])
+}
+
+// Counted by hand, for things the system can't see.
+model DeliverableEntry {
+  targetId String
+  target   DeliverableTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  month    String // "YYYY-MM"
+  done     Int
+
+  @@id([targetId, month])
+}
+
+model WorkRequest {
+  id            String     @id @default(cuid())
+  clientId      String
+  client        Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type          String // DESIGN | VIDEO | AD_CREATIVE | COPY | WEB
+  title         String
+  brief         String?
+  referenceUrl  String?
+  deliveryUrl   String?
+  dueDate       DateTime
+  priority      String     @default("MEDIUM")
+  status        String     @default("REQUESTED") // REQUESTED | IN_PROGRESS | SUBMITTED | CHANGES | APPROVED
+  requestedById String
+  requestedBy   Employee   @relation("Requester", fields: [requestedById], references: [id])
+  assigneeId    String
+  assignee      Employee   @relation("RequestAssignee", fields: [assigneeId], references: [id])
+  notes         WorkNote[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([clientId])
+  @@index([assigneeId, status])
+}
+
+model WorkNote {
+  id        String      @id @default(cuid())
+  requestId String
+  request   WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    Employee    @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime    @default(now())
+
+  @@index([requestId])
+}
+
+model Shoot {
+  id            String      @id @default(cuid())
+  clientId      String
+  client        Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title         String
+  brief         String?
+  location      String?
+  preferredDate DateTime?
+  date          DateTime?
+  startTime     String?
+  status        String      @default("REQUESTED") // REQUESTED | SCHEDULED | COMPLETED | CANCELLED
+  driveUrl      String?
+  requestedById String
+  requestedBy   Employee    @relation("ShootRequester", fields: [requestedById], references: [id])
+  crew          ShootCrew[]
+  costs         ShootCost[]
+  createdAt     DateTime    @default(now())
+
+  @@index([clientId])
+  @@index([date])
+}
+
+model ShootCrew {
+  shootId    String
+  shoot      Shoot    @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([shootId, employeeId])
+}
+
+model ShootCost {
+  id      String @id @default(cuid())
+  shootId String
+  shoot   Shoot  @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  label   String
+  amount  Float
+
+  @@index([shootId])
+}
+
+// Weekly and monthly reports to clients, with their feedback.
+model ClientReport {
+  id          String    @id @default(cuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  cadence     String // WEEKLY | MONTHLY
+  area        String // SOCIAL | ADS | SEO | WEBSITE
+  periodStart DateTime // Monday of the week, or first of the month
+  summary     String
+  url         String?
+  status      String    @default("REVIEW") // REVIEW | SHARED | RETURNED
+  reviewNote  String?
+  sharedAt    DateTime?
+  rating      Int?
+  feedback    String?
+  feedbackBy  String?
+  feedbackAt  DateTime?
+  createdById String
+  createdBy   Employee  @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+
+  @@unique([clientId, cadence, area, periodStart])
 }
 
 model Notification {

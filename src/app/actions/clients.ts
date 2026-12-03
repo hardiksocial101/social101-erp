@@ -74,7 +74,7 @@ export async function createClient(_state: ClientActionState, formData: FormData
   });
 
   revalidatePath("/clients");
-  redirect(`/clients/${client.id}`);
+  redirect(`/clients/${client.id}/onboarding`);
 }
 
 export async function updateClient(

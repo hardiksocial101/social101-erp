@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AddContactForm } from "@/components/clients/add-contact-form";
+import { ClientHub } from "@/components/agency/client-hub";
+import { ClientHeader } from "@/components/agency/ui";
 import { ClientApprovals } from "@/components/content/client-approvals";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
@@ -37,24 +39,18 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">{client.name}</h1>
-          <p className="text-sm text-neutral-500">
-            {client.industry ?? "No industry set"} · client since {formatDate(client.startDate)}
-          </p>
-        </div>
+      <ClientHeader clientId={client.id} name={client.name} active="" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-neutral-500">
+          {client.industry ?? "No industry set"} · client since {formatDate(client.startDate)}
+        </p>
         <div className="flex items-center gap-2">
           <Badge variant={client.status === "ACTIVE" ? "default" : "secondary"}>{humanize(client.status)}</Badge>
-          {canManage && (
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<Link href={`/clients/${client.id}/edit`}>Edit</Link>}
-            />
-          )}
+          {canManage && <Button variant="outline" nativeButton={false} render={<Link href={`/clients/${client.id}/edit`}>Edit</Link>} />}
         </div>
       </div>
+
+      <ClientHub session={session} clientId={client.id} />
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>

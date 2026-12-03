@@ -43,6 +43,7 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
           status: employee.status as EmployeeFormValues["status"],
           dateOfJoining: employee.dateOfJoining.toISOString().slice(0, 10),
           phone: employee.phone ?? "",
+          jobRole: employee.jobRole ?? "",
         }}
         submitLabel="Save changes"
       />

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { JOB_LABEL, type JobRole } from "@/lib/agency";
 import { resetAuthenticator } from "@/app/actions/employees";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
 
   const fields: [string, string][] = [
     ["Email", employee.user.email],
+    ["Team role", employee.jobRole ? (JOB_LABEL[employee.jobRole as JobRole] ?? employee.jobRole) : "—"],
     ["Phone", employee.phone ?? "—"],
     ["Department", employee.department?.name ?? "—"],
     ["Manager", employee.manager ? `${employee.manager.firstName} ${employee.manager.lastName}` : "—"],

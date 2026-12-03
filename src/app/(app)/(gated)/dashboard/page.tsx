@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlarmClock, CircleAlert, ListChecks, Sunrise } from "lucide-react";
 import { ContentQueue } from "@/components/content/content-queue";
+import { ReminderCard } from "@/components/agency/reminder-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
@@ -97,6 +98,7 @@ export default async function DashboardPage() {
         ))}
       </div>
 
+      <ReminderCard employeeId={session.employeeId} />
       <ContentQueue session={session} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

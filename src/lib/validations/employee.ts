@@ -15,6 +15,7 @@ export const EmployeeFormSchema = z.object({
   employeeCode: z.string().trim().min(1, { message: "Employee code is required." }),
   firstName: z.string().trim().min(1, { message: "First name is required." }),
   lastName: z.string().trim().min(1, { message: "Last name is required." }),
+  jobRole: z.string().trim().optional().or(z.literal("")),
   designation: z.string().trim().min(1, { message: "Designation is required." }),
   departmentId: z.string().trim().min(1, { message: "Select a department." }),
   managerId: z.string().trim().optional().or(z.literal("")),

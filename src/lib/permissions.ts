@@ -36,12 +36,12 @@ export function canUpdateTaskProgress(
 /** Edit a post's content: managers, the client's account manager, its creator or its assignee. */
 export function canEditPost(
   actor: Actor,
-  post: { createdById: string; assigneeId: string | null; client: { accountManagerId: string | null } }
+  post: { createdById: string; assigneeId: string | null; client: { accountManagerId: string | null; teamLeaderId: string | null } }
 ) {
   return canSignOffContent(actor, post.client) || post.createdById === actor.employeeId || post.assigneeId === actor.employeeId;
 }
 
-/** Send work to a client, pull it back, and manage review links: managers or that client's account manager. */
-export function canSignOffContent(actor: Actor, client: { accountManagerId: string | null }) {
-  return canManageClients(actor.role) || client.accountManagerId === actor.employeeId;
+/** Review work, send it to a client and manage review links: managers, the team leader or the account manager. */
+export function canSignOffContent(actor: Actor, client: { accountManagerId: string | null; teamLeaderId: string | null }) {
+  return canManageClients(actor.role) || client.accountManagerId === actor.employeeId || client.teamLeaderId === actor.employeeId;
 }

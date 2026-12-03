@@ -1,4 +1,5 @@
 import { verifySession } from "@/lib/dal";
+import { sendDailyReminders } from "@/lib/reminders";
 import { dateOnly, formatDate } from "@/lib/date";
 import { dailyPlanRequired } from "@/lib/gating";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await verifySession();
 
   await applyMissedWeeklyReportPenalties();
+  await sendDailyReminders();
   const showAdmin = session.role === "ADMIN" || session.role === "HR";
 
   // People who aren't gated get the same morning pop-up, which they can skip.

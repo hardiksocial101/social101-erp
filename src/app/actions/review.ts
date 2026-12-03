@@ -81,7 +81,7 @@ export async function respondToPost(
   }
 
   const what = { approve: "approved", changes: "asked for changes on", comment: "commented on" }[decision as "approve" | "changes" | "comment"];
-  await notify([post.createdById, post.assigneeId, ...(await contentSignOffIds(link.client.accountManagerId))], {
+  await notify([post.createdById, post.assigneeId, ...(await contentSignOffIds(link.client))], {
     type: "CLIENT_RESPONSE",
     title: `${link.client.name} ${what} ${post.title}`,
     body: note.data || name.data,
@@ -91,5 +91,42 @@ export async function respondToPost(
   revalidatePath(`/review/${token}`);
   revalidatePath(`/content/${postId}`);
   revalidatePath("/content");
+  return { ok: true };
+}
+
+/** The client's response to a weekly or monthly report. */
+export async function giveReportFeedback(
+  token: string,
+  reportId: string,
+  _state: ReviewActionState,
+  formData: FormData
+): Promise<ReviewActionState> {
+  const ip = (await clientIp()).slice(0, 45);
+  if (!(await allowAttempt([{ key: `review:${ip}`, limit: 120 }]))) {
+    return { error: "Too many actions in a short time. Please try again in a few minutes." };
+  }
+  const link = await activeReviewLink(token);
+  if (!link) return { error: "This review link is no longer active." };
+  const name = ClientNameSchema.safeParse(formData.get("name") ?? "");
+  if (!name.success) return { error: name.error.issues[0]?.message };
+  const note = NoteSchema.safeParse(formData.get("note") ?? "");
+  if (!note.success) return { error: note.error.issues[0]?.message };
+  const rating = Number(formData.get("rating"));
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: "Choose a rating from 1 to 5." };
+
+  const saved = await prisma.clientReport.updateMany({
+    where: { id: reportId, clientId: link.clientId, status: "SHARED" },
+    data: { rating, feedback: note.data || null, feedbackBy: name.data, feedbackAt: new Date() },
+  });
+  if (saved.count === 0) return { error: "That report is no longer available." };
+  const report = await prisma.clientReport.findUniqueOrThrow({ where: { id: reportId } });
+  await notify([report.createdById, ...(await contentSignOffIds(link.client))], {
+    type: "CLIENT_FEEDBACK",
+    title: `${link.client.name} rated a report ${rating}/5`,
+    body: note.data || name.data,
+    link: `/client-reports/${reportId}`,
+  });
+  revalidatePath(`/review/${token}`);
+  revalidatePath(`/client-reports/${reportId}`);
   return { ok: true };
 }

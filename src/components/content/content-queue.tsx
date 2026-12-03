@@ -12,7 +12,7 @@ export async function ContentQueue({ session }: { session: SessionPayload }) {
   const me = session.employeeId;
   const mine = { OR: [{ assigneeId: me }, { createdById: me }] };
   // Managers sign off everything; account managers sign off their own clients.
-  const signOff = canManageClients(session.role) ? {} : { client: { accountManagerId: me } };
+  const signOff = canManageClients(session.role) ? {} : { client: { OR: [{ accountManagerId: me }, { teamLeaderId: me }] } };
 
   const posts = await prisma.socialPost.findMany({
     where: {

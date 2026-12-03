@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
+import { JobRole } from "@/lib/agency";
 import { issueOnboarding } from "@/lib/document-issue";
 import { EmployeeFormSchema } from "@/lib/validations/employee";
 
@@ -25,6 +26,7 @@ function parseForm(formData: FormData) {
     status: formData.get("status"),
     dateOfJoining: formData.get("dateOfJoining"),
     phone: formData.get("phone") ?? "",
+    jobRole: formData.get("jobRole") ?? "",
   });
 }
 
@@ -68,6 +70,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
         status: data.status,
         dateOfJoining: new Date(data.dateOfJoining),
         phone: data.phone || null,
+        jobRole: (JobRole as readonly string[]).includes(data.jobRole ?? "") ? data.jobRole : null,
       },
     });
   });
@@ -132,6 +135,7 @@ export async function updateEmployee(
         status: data.status,
         dateOfJoining: new Date(data.dateOfJoining),
         phone: data.phone || null,
+        jobRole: (JobRole as readonly string[]).includes(data.jobRole ?? "") ? data.jobRole : null,
       },
     });
   });

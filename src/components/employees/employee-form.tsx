@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { EmploymentType, EmployeeStatus, UserRole, type EmployeeFormValues } from "@/lib/validations/employee";
 import type { EmployeeFormState } from "@/app/actions/employees";
+import { JOB_LABEL, JobRole } from "@/lib/agency";
 import { humanize } from "@/lib/utils";
 
 type Option = { id: string; label: string };
@@ -67,6 +68,18 @@ export function EmployeeForm({
       <div className="space-y-2">
         <Label htmlFor="designation">Designation</Label>
         <Input id="designation" name="designation" defaultValue={defaultValues?.designation} required />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="jobRole">Team role</Label>
+        <select id="jobRole" name="jobRole" defaultValue={defaultValues?.jobRole ?? ""} className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-sm">
+          <option value="">Not part of a client team</option>
+          {JobRole.map((r) => (
+            <option key={r} value={r}>
+              {JOB_LABEL[r]}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="space-y-2">

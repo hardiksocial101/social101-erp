@@ -4,6 +4,8 @@ import { Logo } from "@/components/brand/logo";
 import { ActivityList } from "@/components/content/activity-list";
 import { ReviewResponse } from "@/components/content/review-post";
 import { StatusChip } from "@/components/content/status-chip";
+import { ClientFeedbackForm } from "@/components/agency/work-forms";
+import { AREA_LABEL } from "@/lib/agency";
 import { Card, CardContent } from "@/components/ui/card";
 import { CLIENT_VISIBLE_STATUSES, isReviewOverdue, parsePlatforms, PLATFORM_LABEL, type PostStatus } from "@/lib/content";
 import { formatDate, formatDateTime } from "@/lib/date";
@@ -31,6 +33,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
       activity: { where: { internal: false }, include: { author: true }, orderBy: { createdAt: "asc" } },
     },
     orderBy: [{ scheduledFor: "asc" }, { scheduledTime: "asc" }],
+  });
+
+  const reports = await prisma.clientReport.findMany({
+    where: { clientId: link.clientId, status: "SHARED" },
+    orderBy: [{ periodStart: "desc" }],
+    take: 6,
   });
 
   const visible = posts.filter((p) => CLIENT_VISIBLE_STATUSES.includes(p.status as PostStatus));
@@ -147,6 +155,34 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
 
       {section("Approved and scheduled", approved)}
       {section("Recently published", published)}
+
+      {reports.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">Reports</h2>
+          {reports.map((r) => (
+            <Card key={r.id}>
+              <CardContent className="space-y-3 text-sm">
+                <h3 className="font-semibold">
+                  {humanize(r.cadence)} {AREA_LABEL[r.area].toLowerCase()} report · from {formatDate(r.periodStart)}
+                </h3>
+                <p className="break-words whitespace-pre-wrap">{r.summary}</p>
+                {r.url && (
+                  <a href={r.url} target="_blank" rel="noreferrer noopener" className="block font-semibold text-primary hover:underline">
+                    Open the full report
+                  </a>
+                )}
+                {r.feedbackAt ? (
+                  <p className="border-t pt-3 text-neutral-500">
+                    {r.feedbackBy} rated this {r.rating}★. Thank you.
+                  </p>
+                ) : (
+                  <ClientFeedbackForm token={token} reportId={r.id} />
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+      )}
 
       <p className="border-t pt-6 text-xs text-neutral-500">
         This is a private link for {link.client.name}. Anyone who has it can view and respond, so please share it only with
