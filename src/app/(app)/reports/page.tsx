@@ -40,7 +40,7 @@ export default async function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Reports</h1>
+        <h1 className="page-title">Reports</h1>
         <p className="text-sm text-neutral-500">Daily and weekly work reports</p>
       </div>
 
@@ -53,7 +53,7 @@ export default async function ReportsPage() {
         <TabsContent value="daily" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm font-medium text-neutral-500">
+              <CardTitle>
                 Today&apos;s tasks — {formatDate(today)}
               </CardTitle>
             </CardHeader>
@@ -64,7 +64,7 @@ export default async function ReportsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm font-medium text-neutral-500">Daily work report</CardTitle>
+              <CardTitle>Daily work report</CardTitle>
             </CardHeader>
             <CardContent>
               <DailyReportForm defaultSummary={todayReport?.summary} defaultBlockers={todayReport?.blockers ?? undefined} />
@@ -74,7 +74,7 @@ export default async function ReportsPage() {
           {dailyHistory.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm font-medium text-neutral-500">Past reports</CardTitle>
+                <CardTitle>Past reports</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {dailyHistory.map((r) => (
@@ -91,7 +91,7 @@ export default async function ReportsPage() {
         <TabsContent value="weekly" className="space-y-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-sm font-medium text-neutral-500">
+              <CardTitle>
                 Week of {formatDate(weekStart)} – {formatDate(weekEnd)}
               </CardTitle>
               <Badge variant={weeklyReport ? "default" : "secondary"}>
@@ -106,7 +106,7 @@ export default async function ReportsPage() {
           {weeklyHistory.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm font-medium text-neutral-500">Past weekly reports</CardTitle>
+                <CardTitle>Past weekly reports</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {weeklyHistory.map((r) => (

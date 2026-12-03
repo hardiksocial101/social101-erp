@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClientStatus } from "@/lib/validations/client";
 import type { ClientActionState } from "@/app/actions/clients";
+import { humanize } from "@/lib/utils";
 
 type Option = { id: string; label: string };
 
@@ -33,7 +34,7 @@ export function ClientForm({
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
-  const statusItems = Object.fromEntries(ClientStatus.map((s) => [s, s]));
+  const statusItems = Object.fromEntries(ClientStatus.map((s) => [s, humanize(s)]));
   const managerItems = { none: "Unassigned", ...Object.fromEntries(managers.map((m) => [m.id, m.label])) };
 
   return (
@@ -63,7 +64,7 @@ export function ClientForm({
           <SelectContent>
             {ClientStatus.map((s) => (
               <SelectItem key={s} value={s}>
-                {s}
+                {humanize(s)}
               </SelectItem>
             ))}
           </SelectContent>

@@ -14,7 +14,7 @@ export default async function NewEmployeePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Add employee</h1>
+        <h1 className="page-title">Add employee</h1>
         <p className="text-sm text-neutral-500">Creates a login and an HR profile.</p>
       </div>
       <EmployeeForm

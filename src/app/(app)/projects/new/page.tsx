@@ -18,7 +18,7 @@ export default async function NewProjectPage({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-neutral-900">New project</h1>
+      <h1 className="page-title">New project</h1>
       <ProjectForm
         action={createProject}
         clients={clients.map((c) => ({ id: c.id, label: c.name }))}

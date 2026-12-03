@@ -1,10 +1,23 @@
 import Link from "next/link";
+import { AlarmClock, CircleAlert, ListChecks, Sunrise } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate, formatTime } from "@/lib/date";
 import { dueBucket, priorityVariant } from "@/lib/tasks";
+import { humanize } from "@/lib/utils";
+
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()));
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function formatToday() {
+  return new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+}
 
 export default async function DashboardPage() {
   const session = await verifySession();
@@ -39,10 +52,10 @@ export default async function DashboardPage() {
   const dueToday = buckets.filter((b) => b.bucket === "today").length;
 
   const stats = [
-    { label: "In time today", value: myAttendance?.checkIn ? formatTime(myAttendance.checkIn) : "—" },
-    { label: "Open tasks", value: openTasks.length },
-    { label: "Due today", value: dueToday },
-    { label: "Overdue", value: overdue, alert: overdue > 0 },
+    { label: "In time today", value: myAttendance?.checkIn ? formatTime(myAttendance.checkIn) : "—", icon: Sunrise },
+    { label: "Open tasks", value: openTasks.length, icon: ListChecks },
+    { label: "Due today", value: dueToday, icon: AlarmClock },
+    { label: "Overdue", value: overdue, alert: overdue > 0, icon: CircleAlert },
   ];
 
   const companyStats = [
@@ -58,18 +71,26 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Welcome, {session.name.split(" ")[0]}</h1>
-        <p className="text-sm text-neutral-500">Here&apos;s what&apos;s on your plate today.</p>
+        <p className="eyebrow">{formatToday()}</p>
+        <h1 className="page-title mt-2">
+          {greeting()}, <span className="accent-serif text-[1.2em]">{session.name.split(" ")[0]}</span>
+        </h1>
+        <p className="mt-1 text-sm text-neutral-500">Here&apos;s what&apos;s on your plate today.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map((s) => (
-          <Card key={s.label}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-neutral-500">{s.label}</CardTitle>
-            </CardHeader>
+        {stats.map(({ label, value, alert, icon: Icon }) => (
+          <Card key={label} className="transition-transform duration-200 hover:-translate-y-0.5">
             <CardContent>
-              <p className={`text-3xl font-semibold ${s.alert ? "text-destructive" : "text-neutral-900"}`}>{s.value}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-neutral-500">{label}</p>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-primary">
+                  <Icon className="size-4" />
+                </span>
+              </div>
+              <p className={`mt-3 text-3xl font-bold tracking-tight tabular-nums ${alert ? "text-destructive" : "text-neutral-900"}`}>
+                {value}
+              </p>
             </CardContent>
           </Card>
         ))}
@@ -78,8 +99,8 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-medium text-neutral-500">Pending &amp; due tasks</CardTitle>
-            <Link href="/tasks" className="text-xs text-neutral-500 hover:underline">
+            <CardTitle className="text-base">Pending &amp; due tasks</CardTitle>
+            <Link href="/tasks" className="text-xs font-semibold text-primary hover:underline">
               View all
             </Link>
           </CardHeader>
@@ -99,7 +120,7 @@ export default async function DashboardPage() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant={priorityVariant(task.priority)}>{task.priority}</Badge>
+                      <Badge variant={priorityVariant(task.priority)}>{humanize(task.priority)}</Badge>
                       {task.dueDate && (
                         <span className={`text-xs ${bucket === "overdue" ? "text-destructive" : "text-neutral-500"}`}>
                           {bucket === "today" ? "Today" : formatDate(task.dueDate)}
@@ -115,8 +136,8 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-medium text-neutral-500">Projects I&apos;m working on</CardTitle>
-            <Link href="/projects" className="text-xs text-neutral-500 hover:underline">
+            <CardTitle className="text-base">Projects I&apos;m working on</CardTitle>
+            <Link href="/projects" className="text-xs font-semibold text-primary hover:underline">
               View all
             </Link>
           </CardHeader>
@@ -138,7 +159,7 @@ export default async function DashboardPage() {
                       </div>
                       <p className="text-xs text-neutral-500">{p.client.name}</p>
                       <div className="mt-1 h-1.5 rounded-full bg-neutral-100">
-                        <div className="h-1.5 rounded-full bg-neutral-900" style={{ width: `${pct}%` }} />
+                        <div className="h-1.5 rounded-full bg-primary" style={{ width: `${pct}%` }} />
                       </div>
                     </li>
                   );
@@ -152,7 +173,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-neutral-500">Company today</CardTitle>
+            <CardTitle className="text-base">Company today</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="space-y-2 text-sm">
@@ -168,7 +189,7 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-neutral-500">Upcoming holidays</CardTitle>
+            <CardTitle className="text-base">Upcoming holidays</CardTitle>
           </CardHeader>
           <CardContent>
             {upcomingHolidays.length === 0 ? (

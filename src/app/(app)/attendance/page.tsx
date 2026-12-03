@@ -6,6 +6,7 @@ import { CheckInCard } from "@/components/attendance/check-in-card";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate, formatTime } from "@/lib/date";
+import { humanize } from "@/lib/utils";
 
 export default async function AttendancePage() {
   const session = await verifySession();
@@ -59,7 +60,7 @@ export default async function AttendancePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Attendance</h1>
+        <h1 className="page-title">Attendance</h1>
         <p className="text-sm text-neutral-500">{formatDate(today)}</p>
       </div>
 
@@ -76,7 +77,7 @@ export default async function AttendancePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm font-medium text-neutral-500">Last 7 days</CardTitle>
+              <CardTitle>Last 7 days</CardTitle>
             </CardHeader>
             <CardContent>
               <Table>
@@ -95,7 +96,7 @@ export default async function AttendancePage() {
                       <TableCell>{formatTime(r.checkIn)}</TableCell>
                       <TableCell>{formatTime(r.checkOut)}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{r.status}</Badge>
+                        <Badge variant="secondary">{humanize(r.status)}</Badge>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -116,7 +117,7 @@ export default async function AttendancePage() {
           <TabsContent value="team">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm font-medium text-neutral-500">
+                <CardTitle>
                   {session.role === "MANAGER" ? "Your team, today" : "Everyone, today"}
                 </CardTitle>
               </CardHeader>
@@ -139,7 +140,7 @@ export default async function AttendancePage() {
                         <TableCell>{formatTime(r.checkIn)}</TableCell>
                         <TableCell>{formatTime(r.checkOut)}</TableCell>
                         <TableCell>
-                          <Badge variant={r.status === "PRESENT" ? "default" : "secondary"}>{r.status}</Badge>
+                          <Badge variant={r.status === "PRESENT" ? "default" : "secondary"}>{humanize(r.status)}</Badge>
                         </TableCell>
                       </TableRow>
                     ))}

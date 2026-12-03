@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
+import { humanize } from "@/lib/utils";
 
 export default async function EmployeesPage() {
   const session = await verifySession();
@@ -18,7 +19,7 @@ export default async function EmployeesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">Employees</h1>
+          <h1 className="page-title">Employees</h1>
           <p className="text-sm text-neutral-500">{employees.length} people at Social101</p>
         </div>
         {canManage && (
@@ -26,7 +27,7 @@ export default async function EmployeesPage() {
         )}
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -50,7 +51,7 @@ export default async function EmployeesPage() {
                 <TableCell>{e.department?.name ?? "—"}</TableCell>
                 <TableCell className="text-neutral-500">{e.user.email}</TableCell>
                 <TableCell>
-                  <Badge variant={e.status === "ACTIVE" ? "default" : "secondary"}>{e.status}</Badge>
+                  <Badge variant={e.status === "ACTIVE" ? "default" : "secondary"}>{humanize(e.status)}</Badge>
                 </TableCell>
               </TableRow>
             ))}

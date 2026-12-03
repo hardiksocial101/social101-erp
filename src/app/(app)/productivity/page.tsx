@@ -51,7 +51,7 @@ export default async function ProductivityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Productivity</h1>
+        <h1 className="page-title">Productivity</h1>
         <p className="text-sm text-neutral-500">
           {formatDate(from)} – {formatDate(today)}
         </p>
@@ -66,7 +66,7 @@ export default async function ProductivityPage() {
         <TabsContent value="mine" className="space-y-6">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-neutral-500">4-week average score</CardTitle>
+              <CardTitle>4-week average score</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-3xl font-semibold text-neutral-900">{myAverage}</p>
@@ -75,7 +75,7 @@ export default async function ProductivityPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm font-medium text-neutral-500">Daily breakdown</CardTitle>
+              <CardTitle>Daily breakdown</CardTitle>
             </CardHeader>
             <CardContent>
               <Table>
@@ -118,7 +118,7 @@ export default async function ProductivityPage() {
           <TabsContent value="team">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm font-medium text-neutral-500">
+                <CardTitle>
                   {session.role === "MANAGER" ? "Your team" : "Everyone"} — 4-week average
                 </CardTitle>
               </CardHeader>

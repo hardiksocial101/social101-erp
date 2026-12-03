@@ -13,6 +13,7 @@ import { canCreateTask, canManageProject, canUpdateTaskProgress } from "@/lib/pe
 import { dateOnly, formatDate } from "@/lib/date";
 import { dueBucket, priorityVariant } from "@/lib/tasks";
 import { TaskStatus } from "@/lib/validations/task";
+import { humanize } from "@/lib/utils";
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -53,7 +54,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">{project.name}</h1>
+          <h1 className="page-title">{project.name}</h1>
           <p className="text-sm text-neutral-500">
             <Link href={`/clients/${project.clientId}`} className="hover:underline">
               {project.client.name}
@@ -64,7 +65,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={project.status === "ACTIVE" ? "default" : "secondary"}>
-            {project.status.replace("_", " ")}
+            {humanize(project.status)}
           </Badge>
           {canManage && (
             <Button
@@ -81,7 +82,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       {canAddTasks && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-neutral-500">Add a task</CardTitle>
+            <CardTitle>Add a task</CardTitle>
           </CardHeader>
           <CardContent>
             <NewTaskForm
@@ -102,7 +103,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         </TabsList>
 
         <TabsContent value="list">
-          <div className="rounded-lg border border-neutral-200 bg-white">
+          <div className="overflow-hidden rounded-2xl border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -123,7 +124,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     </TableCell>
                     <TableCell className="text-neutral-500">{t.assigneeNames || "—"}</TableCell>
                     <TableCell>
-                      <Badge variant={priorityVariant(t.priority)}>{t.priority}</Badge>
+                      <Badge variant={priorityVariant(t.priority)}>{humanize(t.priority)}</Badge>
                     </TableCell>
                     <TableCell className={t.bucket === "overdue" ? "text-destructive" : undefined}>
                       {t.dueDate ? formatDate(t.dueDate) : "—"}
@@ -150,7 +151,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             {TaskStatus.map((status) => {
               const column = tasks.filter((t) => t.status === status);
               return (
-                <div key={status} className="space-y-3 rounded-lg bg-neutral-100 p-3">
+                <div key={status} className="space-y-3 rounded-2xl bg-muted p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                     {status.replace("_", " ")} ({column.length})
                   </p>
@@ -161,7 +162,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                           {t.title}
                         </Link>
                         <div className="flex items-center gap-2">
-                          <Badge variant={priorityVariant(t.priority)}>{t.priority}</Badge>
+                          <Badge variant={priorityVariant(t.priority)}>{humanize(t.priority)}</Badge>
                           {t.dueDate && (
                             <span className={`text-xs ${t.bucket === "overdue" ? "text-destructive" : "text-neutral-500"}`}>
                               {formatDate(t.dueDate)}

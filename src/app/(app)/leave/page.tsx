@@ -8,6 +8,7 @@ import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate } from "@/lib/date";
 import { ensureLeaveBalances } from "@/lib/leave-balances";
+import { humanize } from "@/lib/utils";
 
 const statusVariant = {
   PENDING: "secondary",
@@ -58,7 +59,7 @@ export default async function LeavePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Leave</h1>
+        <h1 className="page-title">Leave</h1>
         <p className="text-sm text-neutral-500">{year} leave balances and requests</p>
       </div>
 
@@ -73,10 +74,10 @@ export default async function LeavePage() {
             {balances.map((b) => (
               <Card key={b.id}>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium text-neutral-500">{b.leaveType.name}</CardTitle>
+                  <CardTitle>{b.leaveType.name}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-2xl font-semibold text-neutral-900">
+                  <p className="page-title">
                     {b.allocated + b.carriedOver - b.used}
                     <span className="text-sm font-normal text-neutral-400"> / {b.allocated + b.carriedOver} days</span>
                   </p>
@@ -85,10 +86,10 @@ export default async function LeavePage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_3fr]">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm font-medium text-neutral-500">Request leave</CardTitle>
+                <CardTitle>Request leave</CardTitle>
               </CardHeader>
               <CardContent>
                 <LeaveRequestForm leaveTypes={leaveTypes} />
@@ -97,7 +98,7 @@ export default async function LeavePage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm font-medium text-neutral-500">My requests</CardTitle>
+                <CardTitle>My requests</CardTitle>
               </CardHeader>
               <CardContent>
                 <Table>
@@ -116,7 +117,7 @@ export default async function LeavePage() {
                           {formatDate(r.startDate)} – {formatDate(r.endDate)} ({r.days}d)
                         </TableCell>
                         <TableCell>
-                          <Badge variant={statusVariant[r.status as keyof typeof statusVariant]}>{r.status}</Badge>
+                          <Badge variant={statusVariant[r.status as keyof typeof statusVariant]}>{humanize(r.status)}</Badge>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -138,7 +139,7 @@ export default async function LeavePage() {
           <TabsContent value="approvals">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm font-medium text-neutral-500">Pending approvals</CardTitle>
+                <CardTitle>Pending approvals</CardTitle>
               </CardHeader>
               <CardContent>
                 <Table>

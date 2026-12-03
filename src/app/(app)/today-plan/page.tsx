@@ -16,13 +16,13 @@ export default async function TodayPlanPage() {
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Today&apos;s Plan</h1>
+        <h1 className="page-title">Today&apos;s Plan</h1>
         <p className="text-sm text-neutral-500">{formatDate(today)}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium text-neutral-500">
+          <CardTitle>
             {existing?.submittedAt ? "What are you working on today?" : "List what you plan to work on today"}
           </CardTitle>
         </CardHeader>

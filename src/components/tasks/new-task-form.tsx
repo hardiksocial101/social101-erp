@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TaskPriority } from "@/lib/validations/task";
+import { humanize } from "@/lib/utils";
 
 export function NewTaskForm({ projectId, members }: { projectId: string; members: { id: string; label: string }[] }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -16,7 +17,7 @@ export function NewTaskForm({ projectId, members }: { projectId: string; members
     if (!result?.error) formRef.current?.reset();
     return result;
   }, undefined);
-  const priorityItems = Object.fromEntries(TaskPriority.map((p) => [p, p]));
+  const priorityItems = Object.fromEntries(TaskPriority.map((p) => [p, humanize(p)]));
 
   return (
     <form ref={formRef} action={formAction} className="space-y-3">
@@ -34,7 +35,7 @@ export function NewTaskForm({ projectId, members }: { projectId: string; members
             <SelectContent>
               {TaskPriority.map((p) => (
                 <SelectItem key={p} value={p}>
-                  {p}
+                  {humanize(p)}
                 </SelectItem>
               ))}
             </SelectContent>

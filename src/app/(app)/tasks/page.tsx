@@ -6,6 +6,7 @@ import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate } from "@/lib/date";
 import { dueBucket, priorityVariant, type DueBucket } from "@/lib/tasks";
+import { humanize } from "@/lib/utils";
 
 const SECTIONS: { key: DueBucket; title: string }[] = [
   { key: "overdue", title: "Overdue" },
@@ -32,7 +33,7 @@ export default async function MyTasksPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">My tasks</h1>
+        <h1 className="page-title">My tasks</h1>
         <p className="text-sm text-neutral-500">{tasks.length} open tasks assigned to you</p>
       </div>
 
@@ -62,7 +63,7 @@ export default async function MyTasksPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge variant={priorityVariant(t.priority)}>{t.priority}</Badge>
+                    <Badge variant={priorityVariant(t.priority)}>{humanize(t.priority)}</Badge>
                     <TaskStatusSelect taskId={t.id} status={t.status} />
                   </div>
                 </div>

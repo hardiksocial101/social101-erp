@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/permissions";
+import { humanize } from "@/lib/utils";
 
 export default async function ClientsPage() {
   const session = await verifySession();
@@ -21,7 +22,7 @@ export default async function ClientsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">Clients</h1>
+          <h1 className="page-title">Clients</h1>
           <p className="text-sm text-neutral-500">{clients.length} clients</p>
         </div>
         {canManageClients(session.role) && (
@@ -29,7 +30,7 @@ export default async function ClientsPage() {
         )}
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -54,7 +55,7 @@ export default async function ClientsPage() {
                 </TableCell>
                 <TableCell>{c._count.projects}</TableCell>
                 <TableCell>
-                  <Badge variant={c.status === "ACTIVE" ? "default" : "secondary"}>{c.status}</Badge>
+                  <Badge variant={c.status === "ACTIVE" ? "default" : "secondary"}>{humanize(c.status)}</Badge>
                 </TableCell>
               </TableRow>
             ))}

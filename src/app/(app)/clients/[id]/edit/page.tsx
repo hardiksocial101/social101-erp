@@ -20,7 +20,7 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-neutral-900">Edit {client.name}</h1>
+      <h1 className="page-title">Edit {client.name}</h1>
       <ClientForm
         action={updateClient.bind(null, id)}
         managers={employees.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}` }))}

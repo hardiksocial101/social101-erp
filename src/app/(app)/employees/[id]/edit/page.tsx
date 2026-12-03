@@ -22,7 +22,7 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">
+        <h1 className="page-title">
           Edit {employee.firstName} {employee.lastName}
         </h1>
       </div>

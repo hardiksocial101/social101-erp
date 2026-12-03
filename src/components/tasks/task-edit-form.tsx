@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TaskPriority } from "@/lib/validations/task";
+import { humanize } from "@/lib/utils";
 
 export function TaskEditForm({
   taskId,
@@ -19,7 +20,7 @@ export function TaskEditForm({
   defaults: { title: string; description: string; priority: string; dueDate: string; assigneeIds: string[] };
 }) {
   const [state, formAction, pending] = useActionState(updateTaskDetails.bind(null, taskId), undefined);
-  const priorityItems = Object.fromEntries(TaskPriority.map((p) => [p, p]));
+  const priorityItems = Object.fromEntries(TaskPriority.map((p) => [p, humanize(p)]));
 
   return (
     <form action={formAction} className="space-y-3">
@@ -41,7 +42,7 @@ export function TaskEditForm({
             <SelectContent>
               {TaskPriority.map((p) => (
                 <SelectItem key={p} value={p}>
-                  {p}
+                  {humanize(p)}
                 </SelectItem>
               ))}
             </SelectContent>

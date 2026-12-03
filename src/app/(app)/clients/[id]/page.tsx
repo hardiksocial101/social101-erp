@@ -8,6 +8,7 @@ import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/permissions";
 import { formatDate } from "@/lib/date";
+import { humanize } from "@/lib/utils";
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,13 +32,13 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">{client.name}</h1>
+          <h1 className="page-title">{client.name}</h1>
           <p className="text-sm text-neutral-500">
             {client.industry ?? "No industry set"} · client since {formatDate(client.startDate)}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={client.status === "ACTIVE" ? "default" : "secondary"}>{client.status}</Badge>
+          <Badge variant={client.status === "ACTIVE" ? "default" : "secondary"}>{humanize(client.status)}</Badge>
           {canManage && (
             <Button
               variant="outline"
@@ -51,7 +52,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-neutral-500">Details</CardTitle>
+            <CardTitle>Details</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="space-y-3 text-sm">
@@ -79,7 +80,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-neutral-500">Contacts</CardTitle>
+            <CardTitle>Contacts</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {client.contacts.length === 0 ? (
@@ -104,7 +105,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-sm font-medium text-neutral-500">Projects ({client.projects.length})</CardTitle>
+          <CardTitle>Projects ({client.projects.length})</CardTitle>
           {canManage && (
             <Button
               size="sm"

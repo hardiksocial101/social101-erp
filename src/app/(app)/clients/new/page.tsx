@@ -14,7 +14,7 @@ export default async function NewClientPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-neutral-900">Add client</h1>
+      <h1 className="page-title">Add client</h1>
       <ClientForm
         action={createClient}
         managers={employees.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}` }))}

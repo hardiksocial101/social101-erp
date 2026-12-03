@@ -19,7 +19,7 @@ export function CheckInCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-medium text-neutral-500">Today</CardTitle>
+        <CardTitle>Today</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex justify-between text-sm">

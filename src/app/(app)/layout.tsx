@@ -5,8 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { requiresDailyGating } from "@/lib/gating";
 import { applyMissedWeeklyReportPenalties } from "@/lib/weekly-penalty";
 import { dateOnly } from "@/lib/date";
+import { Logo } from "@/components/brand/logo";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
-import { Topbar } from "@/components/layout/topbar";
+import { UserPanel } from "@/components/layout/user-panel";
 
 const TODO_GATE_EXEMPT_PATHS = ["/today-plan"];
 
@@ -28,17 +30,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-60 flex-col border-r border-neutral-200 bg-white">
-        <div className="flex h-14 items-center border-b border-neutral-200 px-4">
-          <span className="text-sm font-semibold text-neutral-900">Social101 HRMS</span>
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-sidebar text-sidebar-accent-foreground lg:flex">
+        <div className="flex h-20 items-center px-6">
+          <Logo />
         </div>
         <SidebarNav />
+        <UserPanel session={session} />
       </aside>
-      <div className="flex flex-1 flex-col">
-        <Topbar session={session} />
-        <main className="flex-1 bg-neutral-50 p-6">{children}</main>
-      </div>
+      <MobileNav footer={<UserPanel session={session} />} />
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-9">
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
+      </main>
     </div>
   );
 }

@@ -18,7 +18,7 @@ export default async function HolidaysPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">Holidays</h1>
+          <h1 className="page-title">Holidays</h1>
           <p className="text-sm text-neutral-500">Company holiday calendar</p>
         </div>
         {canManage && <AddHolidayDialog />}
@@ -26,7 +26,7 @@ export default async function HolidaysPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium text-neutral-500">All holidays</CardTitle>
+          <CardTitle>All holidays</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>

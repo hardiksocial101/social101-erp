@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
+import { humanize } from "@/lib/utils";
 
 export default async function EmployeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -37,7 +38,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">
+          <h1 className="page-title">
             {employee.firstName} {employee.lastName}
           </h1>
           <p className="text-sm text-neutral-500">
@@ -45,7 +46,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={employee.status === "ACTIVE" ? "default" : "secondary"}>{employee.status}</Badge>
+          <Badge variant={employee.status === "ACTIVE" ? "default" : "secondary"}>{humanize(employee.status)}</Badge>
           {canManage && (
             <Button
               variant="outline"
@@ -59,7 +60,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-neutral-500">Profile</CardTitle>
+            <CardTitle>Profile</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="space-y-3">
@@ -75,7 +76,7 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium text-neutral-500">
+            <CardTitle>
               Direct reports ({employee.directReports.length})
             </CardTitle>
           </CardHeader>

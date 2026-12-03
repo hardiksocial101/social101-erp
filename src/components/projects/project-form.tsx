@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProjectStatus } from "@/lib/validations/project";
 import type { ProjectActionState } from "@/app/actions/projects";
+import { humanize } from "@/lib/utils";
 
 type Option = { id: string; label: string };
 
@@ -36,7 +37,7 @@ export function ProjectForm({
   const [state, formAction, pending] = useActionState(action, undefined);
   const clientItems = Object.fromEntries(clients.map((c) => [c.id, c.label]));
   const employeeItems = Object.fromEntries(employees.map((e) => [e.id, e.label]));
-  const statusItems = Object.fromEntries(ProjectStatus.map((s) => [s, s.replace("_", " ")]));
+  const statusItems = Object.fromEntries(ProjectStatus.map((s) => [s, humanize(s)]));
 
   return (
     <form action={formAction} className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
@@ -72,7 +73,7 @@ export function ProjectForm({
           <SelectContent>
             {ProjectStatus.map((s) => (
               <SelectItem key={s} value={s}>
-                {s.replace("_", " ")}
+                {humanize(s)}
               </SelectItem>
             ))}
           </SelectContent>

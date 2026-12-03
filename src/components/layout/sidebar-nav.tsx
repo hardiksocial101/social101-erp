@@ -18,58 +18,82 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/today-plan", label: "Today's Plan", icon: ClipboardList },
-  { href: "/tasks", label: "My Tasks", icon: ListChecks },
-  { href: "/projects", label: "Projects", icon: FolderKanban },
-  { href: "/clients", label: "Clients", icon: Briefcase },
-  { href: "/reports", label: "Reports", icon: FileText },
-  { href: "/productivity", label: "Productivity", icon: TrendingUp },
-  { href: "/employees", label: "Employees", icon: Users },
-  { href: "/attendance", label: "Attendance", icon: Clock },
-  { href: "/leave", label: "Leave", icon: CalendarDays },
-  { href: "/holidays", label: "Holidays", icon: PartyPopper },
+const navGroups = [
+  {
+    title: null,
+    items: [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/today-plan", label: "Today's plan", icon: ClipboardList },
+    ],
+  },
+  {
+    title: "Work",
+    items: [
+      { href: "/tasks", label: "My tasks", icon: ListChecks },
+      { href: "/projects", label: "Projects", icon: FolderKanban },
+      { href: "/clients", label: "Clients", icon: Briefcase },
+    ],
+  },
+  {
+    title: "People",
+    items: [
+      { href: "/employees", label: "Employees", icon: Users },
+      { href: "/attendance", label: "Attendance", icon: Clock },
+      { href: "/leave", label: "Leave", icon: CalendarDays },
+      { href: "/holidays", label: "Holidays", icon: PartyPopper },
+    ],
+  },
+  {
+    title: "Insights",
+    items: [
+      { href: "/reports", label: "Reports", icon: FileText },
+      { href: "/productivity", label: "Productivity", icon: TrendingUp },
+    ],
+  },
 ] as const;
 
-const comingSoonItems = [
-  { label: "Chat", icon: MessagesSquare },
-] as const;
+const comingSoonItems = [{ label: "Chat", icon: MessagesSquare }] as const;
 
-export function SidebarNav() {
+const itemClass = "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200";
+const groupTitleClass = "px-3 pb-1.5 text-[0.65rem] font-semibold tracking-[0.18em] text-sidebar-foreground/55 uppercase";
+
+export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-1 flex-col gap-1 p-3">
-      {navItems.map(({ href, label, icon: Icon }) => {
-        const isActive = pathname === href || pathname.startsWith(`${href}/`);
-        return (
-          <Link
-            key={href}
-            href={href}
-            className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-              isActive
-                ? "bg-neutral-900 text-white"
-                : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-            )}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </Link>
-        );
-      })}
+    <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
+      {navGroups.map((group) => (
+        <div key={group.title ?? "home"} className="flex flex-col gap-0.5">
+          {group.title && <p className={groupTitleClass}>{group.title}</p>}
+          {group.items.map(({ href, label, icon: Icon }) => {
+            const isActive = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={onNavigate}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  itemClass,
+                  isActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground hover:translate-x-0.5 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )}
+              >
+                <Icon className={cn("size-4 transition-colors", isActive && "text-[#ef611b]")} />
+                {label}
+                {isActive && <span className="ml-auto size-1.5 rounded-full bg-[#ef611b]" />}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
 
-      <div className="mt-4 border-t border-neutral-200 pt-4">
-        <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-neutral-400">
-          Coming soon
-        </p>
+      <div className="flex flex-col gap-0.5">
+        <p className={groupTitleClass}>Coming soon</p>
         {comingSoonItems.map(({ label, icon: Icon }) => (
-          <div
-            key={label}
-            className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-neutral-400"
-          >
-            <Icon className="h-4 w-4" />
+          <div key={label} className={cn(itemClass, "cursor-default text-sidebar-foreground/45")}>
+            <Icon className="size-4" />
             {label}
           </div>
         ))}

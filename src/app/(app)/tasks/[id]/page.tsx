@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { priorityVariant } from "@/lib/tasks";
+import { humanize } from "@/lib/utils";
 
 export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -37,9 +38,9 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
             {task.project.client.name} / {task.project.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold text-neutral-900">{task.title}</h1>
+        <h1 className="page-title">{task.title}</h1>
         <div className="mt-2 flex items-center gap-3">
-          <Badge variant={priorityVariant(task.priority)}>{task.priority}</Badge>
+          <Badge variant={priorityVariant(task.priority)}>{humanize(task.priority)}</Badge>
           {task.dueDate && <span className="text-sm text-neutral-500">Due {formatDate(task.dueDate)}</span>}
           <TaskStatusSelect taskId={task.id} status={task.status} disabled={!canProgress} />
         </div>
@@ -47,7 +48,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium text-neutral-500">Details</CardTitle>
+          <CardTitle>Details</CardTitle>
         </CardHeader>
         <CardContent>
           {canEdit ? (
@@ -79,7 +80,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium text-neutral-500">Comments ({task.comments.length})</CardTitle>
+          <CardTitle>Comments ({task.comments.length})</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {task.comments.map((c) => (

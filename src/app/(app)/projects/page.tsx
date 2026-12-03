@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/permissions";
 import { formatDate } from "@/lib/date";
 import { ProjectStatus } from "@/lib/validations/project";
+import { humanize } from "@/lib/utils";
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const session = await verifySession();
@@ -27,7 +28,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">Projects</h1>
+          <h1 className="page-title">Projects</h1>
           <p className="text-sm text-neutral-500">{projects.length} projects</p>
         </div>
         {canManageClients(session.role) && (
@@ -40,18 +41,18 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           <Link
             key={s ?? "all"}
             href={s ? `/projects?status=${s}` : "/projects"}
-            className={`rounded-full border px-3 py-1 text-xs font-medium ${
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
               s === activeFilter
-                ? "border-neutral-900 bg-neutral-900 text-white"
-                : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100"
+                ? "border-primary bg-primary text-white"
+                : "border-neutral-200 bg-card text-neutral-600 hover:bg-neutral-100"
             }`}
           >
-            {s ? s.replace("_", " ") : "All"}
+            {s ? humanize(s) : "All"}
           </Link>
         ))}
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -83,7 +84,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                   <TableCell>{p.dueDate ? formatDate(p.dueDate) : "—"}</TableCell>
                   <TableCell>
                     <Badge variant={p.status === "ACTIVE" ? "default" : "secondary"}>
-                      {p.status.replace("_", " ")}
+                      {humanize(p.status)}
                     </Badge>
                   </TableCell>
                 </TableRow>

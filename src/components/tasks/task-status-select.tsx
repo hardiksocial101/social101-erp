@@ -4,8 +4,9 @@ import { useState, useTransition } from "react";
 import { updateTaskStatus } from "@/app/actions/tasks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TaskStatus } from "@/lib/validations/task";
+import { humanize } from "@/lib/utils";
 
-const items = Object.fromEntries(TaskStatus.map((s) => [s, s.replace("_", " ")]));
+const items = Object.fromEntries(TaskStatus.map((s) => [s, humanize(s)]));
 
 export function TaskStatusSelect({ taskId, status, disabled }: { taskId: string; status: string; disabled?: boolean }) {
   const [value, setValue] = useState(status);
@@ -35,7 +36,7 @@ export function TaskStatusSelect({ taskId, status, disabled }: { taskId: string;
         <SelectContent>
           {TaskStatus.map((s) => (
             <SelectItem key={s} value={s}>
-              {s.replace("_", " ")}
+              {humanize(s)}
             </SelectItem>
           ))}
         </SelectContent>

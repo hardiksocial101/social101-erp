@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { EmploymentType, EmployeeStatus, UserRole, type EmployeeFormValues } from "@/lib/validations/employee";
 import type { EmployeeFormState } from "@/app/actions/employees";
+import { humanize } from "@/lib/utils";
 
 type Option = { id: string; label: string };
 
@@ -33,8 +34,8 @@ export function EmployeeForm({
 
   const departmentItems = Object.fromEntries(departments.map((d) => [d.id, d.label]));
   const managerItems = { none: "No manager", ...Object.fromEntries(managers.map((m) => [m.id, m.label])) };
-  const employmentTypeItems = Object.fromEntries(EmploymentType.map((t) => [t, t.replace("_", " ")]));
-  const statusItems = Object.fromEntries(EmployeeStatus.map((s) => [s, s.replace("_", " ")]));
+  const employmentTypeItems = Object.fromEntries(EmploymentType.map((t) => [t, humanize(t)]));
+  const statusItems = Object.fromEntries(EmployeeStatus.map((s) => [s, humanize(s)]));
   const roleItems = Object.fromEntries(UserRole.map((r) => [r, r]));
 
   return (
@@ -113,7 +114,7 @@ export function EmployeeForm({
           <SelectContent>
             {EmploymentType.map((t) => (
               <SelectItem key={t} value={t}>
-                {t.replace("_", " ")}
+                {humanize(t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -128,7 +129,7 @@ export function EmployeeForm({
           <SelectContent>
             {EmployeeStatus.map((s) => (
               <SelectItem key={s} value={s}>
-                {s.replace("_", " ")}
+                {humanize(s)}
               </SelectItem>
             ))}
           </SelectContent>

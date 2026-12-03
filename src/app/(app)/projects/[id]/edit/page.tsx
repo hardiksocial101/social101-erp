@@ -23,7 +23,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-neutral-900">Edit {project.name}</h1>
+      <h1 className="page-title">Edit {project.name}</h1>
       <ProjectForm
         action={updateProject.bind(null, id)}
         clients={clients.map((c) => ({ id: c.id, label: c.name }))}
