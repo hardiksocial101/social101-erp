@@ -1,12 +1,14 @@
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { dateOnly } from "../src/lib/date";
+import { createDbAdapter } from "../src/lib/db-adapter";
+import { DEPARTMENTS, LEAVE_TYPES } from "../src/lib/reference-data";
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL ?? "file:./dev.db",
-});
-const prisma = new PrismaClient({ adapter });
+// Demo accounts share a public password: this must never run against the live database.
+if (process.env.DATABASE_URL?.startsWith("mysql:")) {
+  throw new Error("The demo seed is for local development only.");
+}
+const prisma = new PrismaClient({ adapter: createDbAdapter() });
 
 const YEAR = 2026;
 const DEMO_PASSWORD = "password123";
@@ -24,11 +26,7 @@ async function main() {
   });
 
   const leaveTypes = await Promise.all(
-    [
-      { name: "Casual Leave", code: "CL", defaultDaysPerYear: 12, isPaid: true },
-      { name: "Sick Leave", code: "SL", defaultDaysPerYear: 8, isPaid: true },
-      { name: "Earned Leave", code: "EL", defaultDaysPerYear: 15, isPaid: true },
-    ].map((lt) =>
+    LEAVE_TYPES.map((lt) =>
       prisma.leaveType.upsert({
         where: { code: lt.code },
         update: {},
@@ -56,16 +54,8 @@ async function main() {
     )
   );
 
-  const departmentNames = [
-    "Client Servicing",
-    "Creative & Design",
-    "Content",
-    "Performance Marketing",
-    "Social Media",
-    "HR & Admin",
-  ];
   const departments: Record<string, { id: string }> = {};
-  for (const name of departmentNames) {
+  for (const name of DEPARTMENTS) {
     departments[name] = await prisma.department.upsert({
       where: { name },
       update: {},

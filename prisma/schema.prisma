@@ -1,7 +1,8 @@
 // Prisma schema — Marketing Agency HRMS
 // Datasource URL is configured in prisma.config.ts (DATABASE_URL env var).
-// Dev uses SQLite for zero-install local setup; swap provider to "postgresql"
-// for production (models below intentionally avoid SQLite-only features).
+// Dev uses SQLite for zero-install local setup. The live server uses MySQL: its schema is
+// generated from this file by scripts/make-mysql-schema.mjs. After changing models, add a
+// migration under both prisma/migrations and prisma/mysql/migrations.
 
 generator client {
   provider = "prisma-client"
@@ -408,6 +409,13 @@ model Payslip {
 }
 
 // ---------- Cross-cutting ----------
+
+// Counts recent sign-in attempts so passwords cannot be guessed endlessly.
+model LoginThrottle {
+  key         String   @id
+  attempts    Int      @default(0)
+  windowStart DateTime @default(now())
+}
 
 model Notification {
   id     String @id @default(cuid())

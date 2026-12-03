@@ -46,3 +46,6 @@ next-env.d.ts
 # local SQLite dev database
 /dev.db
 /dev.db-journal
+
+# upload files for the live server
+/deploy/

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decrypt } from "@/lib/session";
 
-const publicRoutes = ["/login"];
+const publicRoutes = ["/login", "/setup"];
 
 export default async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;

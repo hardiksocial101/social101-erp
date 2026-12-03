@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { countLeaveDays } from "@/lib/leave";
+import { ensureLeaveBalances } from "@/lib/leave-balances";
 import { LeaveRequestSchema } from "@/lib/validations/leave";
 
 export type LeaveActionState = { error?: string } | undefined;
@@ -30,6 +31,7 @@ export async function requestLeave(_state: LeaveActionState, formData: FormData)
   }
 
   const year = start.getUTCFullYear();
+  await ensureLeaveBalances(session.employeeId, year);
   const balance = await prisma.leaveBalance.findUnique({
     where: { employeeId_leaveTypeId_year: { employeeId: session.employeeId, leaveTypeId, year } },
   });

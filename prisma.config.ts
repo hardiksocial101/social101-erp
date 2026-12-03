@@ -3,10 +3,14 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+// SQLite locally, MySQL on the live server. Each keeps its own migration history.
+const isMysql = process.env["DATABASE_URL"]?.startsWith("mysql:");
+const root = isMysql ? "prisma/mysql" : "prisma";
+
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema: `${root}/schema.prisma`,
   migrations: {
-    path: "prisma/migrations",
+    path: `${root}/migrations`,
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
