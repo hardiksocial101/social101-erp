@@ -5,7 +5,7 @@ import { ScoreParts } from "@/components/agency/scorecard";
 import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { grade, periodOptions, periodRange, scorecards, type Part } from "@/lib/appraisal";
+import { grade, periodOptions, periodRange, scorecards, THANKS_PER_WEEK, thanksWeekStart, type Part } from "@/lib/appraisal";
 import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/date";
 import { peopleOptions } from "@/lib/pickers";
@@ -33,6 +33,9 @@ export default async function AppraisalsPage({ searchParams }: { searchParams: P
     prisma.kudos.findMany({ where: { toId: session.employeeId }, include: { from: true }, orderBy: { createdAt: "desc" }, take: 8 }),
     peopleOptions(),
   ]);
+  const given = await prisma.kudos.findMany({ where: { fromId: session.employeeId, createdAt: { gte: thanksWeekStart() } }, include: { to: true }, orderBy: { createdAt: "asc" } });
+  const left = Math.max(THANKS_PER_WEEK - given.length, 0);
+  const thanked = new Set(given.map((k) => k.toId));
 
   return (
     <div className="space-y-6">
@@ -61,11 +64,17 @@ export default async function AppraisalsPage({ searchParams }: { searchParams: P
         <div className="space-y-4">
           <Card>
             <CardHeader><CardTitle>Thank someone who helped you</CardTitle></CardHeader>
-            <CardContent>
-              <ActionForm action={giveThanks} submit="Send thank-you" fields={[
-                { name: "toId", label: "Colleague", type: "select", options: people.filter((p) => p.id !== session.employeeId).map((p) => [p.id, p.label]), wide: true },
-                { name: "reason", label: "What did they help with?", required: true, wide: true },
-              ]} />
+            <CardContent className="space-y-3">
+              <p className="text-sm text-neutral-500">
+                {left > 0 ? `${left} of ${THANKS_PER_WEEK} left this week.` : `You've used both for this week. You get new ones on Monday.`}
+                {given.length > 0 && ` Thanked: ${given.map((k) => k.to.firstName).join(", ")}.`}
+              </p>
+              {left > 0 && (
+                <ActionForm action={giveThanks} submit="Send thank-you" resetKey={given.length} fields={[
+                  { name: "toId", label: "Colleague", type: "select", options: people.filter((p) => p.id !== session.employeeId && !thanked.has(p.id)).map((p) => [p.id, p.label]), wide: true },
+                  { name: "reason", label: "What did they help with?", required: true, wide: true },
+                ]} />
+              )}
             </CardContent>
           </Card>
           <Card>

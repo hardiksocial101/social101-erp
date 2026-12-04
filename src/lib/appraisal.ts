@@ -8,9 +8,17 @@ import { prisma } from "@/lib/prisma";
 import { scoreDay } from "@/lib/productivity";
 import type { RatingKey } from "@/lib/ratings";
 import { getSettings } from "@/lib/settings";
-import { isWorkday } from "@/lib/week";
+import { getWeekRange, isWorkday } from "@/lib/week";
 
 const IST = 5.5 * 3600_000;
+/** How many thank-yous one person may give from Monday to Sunday. */
+export const THANKS_PER_WEEK = 2;
+
+/** The moment the current week began: Monday, midnight in India. */
+export function thanksWeekStart() {
+  return new Date(getWeekRange(new Date()).start.getTime() - IST);
+}
+
 /** Monthly counts that earn full marks. */
 const THANKS_FOR_FULL = 3;
 const IDEA_POINTS_FOR_FULL = 4;
@@ -136,7 +144,7 @@ export async function scorecards(periodKey: string, employeeIds: string[]) {
       });
 
       // Thanks from colleagues: one per person per week counts, so a flurry from one friend doesn't.
-      const counted = new Set(thanks.filter((k) => k.toId === id).map((k) => `${k.fromId}:${Math.floor(k.createdAt.getTime() / (7 * 86_400_000))}`)).size;
+      const counted = new Set(thanks.filter((k) => k.toId === id).map((k) => `${k.fromId}:${getWeekRange(k.createdAt).start.getTime()}`)).size;
       const own = ideas.filter((i) => i.authorId === id);
       const used = own.filter((i) => i.status === "PLANNED").length;
       const points = own.length + used * 2;

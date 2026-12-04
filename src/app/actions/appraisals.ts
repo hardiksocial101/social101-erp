@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { periodRange, scorecards } from "@/lib/appraisal";
+import { periodRange, scorecards, THANKS_PER_WEEK, thanksWeekStart } from "@/lib/appraisal";
 import { requireRole, verifySession } from "@/lib/dal";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
@@ -17,9 +17,24 @@ export async function giveThanks(_s: State, formData: FormData): Promise<State> 
   if (toId === session.employeeId) return { error: "Pick a colleague." };
   const to = await prisma.employee.findFirst({ where: { id: toId, status: { not: "EXITED" } } });
   if (!to) return { error: "Pick a colleague." };
-  const recent = await prisma.kudos.findFirst({ where: { fromId: session.employeeId, toId, createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) } } });
-  if (recent) return { error: `You've already thanked ${to.firstName} this week.` };
-  await prisma.kudos.create({ data: { fromId: session.employeeId, toId, reason } });
+  // Checked and saved together, so two quick sends can't slip past the weekly limit.
+  let problem: string | null;
+  try {
+    problem = await prisma.$transaction(
+      async (tx) => {
+        const given = await tx.kudos.findMany({ where: { fromId: session.employeeId, createdAt: { gte: thanksWeekStart() } }, select: { toId: true } });
+        if (given.length >= THANKS_PER_WEEK) return `You've given your ${THANKS_PER_WEEK} thank-yous for this week. You get new ones on Monday.`;
+        if (given.some((k) => k.toId === toId)) return `You've already thanked ${to.firstName} this week.`;
+        await tx.kudos.create({ data: { fromId: session.employeeId, toId, reason } });
+        return null;
+      },
+      { isolationLevel: "Serializable" }
+    );
+  } catch (error) {
+    console.error("Thank-you not saved:", error instanceof Error ? error.message : error);
+    return { error: "That didn't save. Please try again." };
+  }
+  if (problem) return { error: problem };
   await notify([toId], { type: "THANKS", title: `${session.name} thanked you`, body: reason, link: "/appraisals" });
   revalidatePath("/appraisals");
   return { ok: true, message: `Thank-you sent to ${to.firstName}.` };
