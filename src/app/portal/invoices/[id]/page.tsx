@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +37,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
         <h1 className="page-title">Invoice {invoice.number}</h1>
         <p className="text-sm text-neutral-500">{formatDate(invoice.date)} · {rupees(invoice.amount)} · paid {rupees(paid)} · balance {rupees(invoice.amount - paid)}</p>
         {invoice.note && <p className="mt-1 text-sm">{invoice.note}</p>}
-        {invoice.fileName && <a href={`/api/invoices/${invoice.id}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary hover:underline">Open the invoice PDF</a>}
+        {invoice.fileName && <FileLink href={`/api/invoices/${invoice.id}`} mime="application/pdf" name={invoice.fileName} className="text-sm font-semibold text-primary hover:underline">View the invoice</FileLink>}
       </div>
       <Card>
         <CardHeader><CardTitle>Work from {formatDate(invoice.periodStart)} to {formatDate(invoice.periodEnd)}</CardTitle></CardHeader>

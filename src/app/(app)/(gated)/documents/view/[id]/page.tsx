@@ -1,3 +1,6 @@
+import { viewOf } from "@/lib/media";
+import { MediaFrame } from "@/components/viewer/media-frame";
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
@@ -6,7 +9,6 @@ import { PrintButton } from "@/components/payroll/buttons";
 import { Card, CardContent } from "@/components/ui/card";
 import { verifySession } from "@/lib/dal";
 import { formatDateTime } from "@/lib/date";
-import { youtubeEmbed } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 
@@ -17,7 +19,7 @@ export default async function IssuedDocumentPage({ params }: { params: Promise<{
     where: { id },
     include: {
       employee: true,
-      document: { select: { id: true, category: true, description: true, videoUrl: true, fileName: true, requiresAck: true } },
+      document: { select: { id: true, category: true, description: true, videoUrl: true, fileName: true, mimeType: true, requiresAck: true } },
     },
   });
   const isHr = session.role === "ADMIN" || session.role === "HR";
@@ -26,7 +28,7 @@ export default async function IssuedDocumentPage({ params }: { params: Promise<{
   if (!issue || (!isHr && (!own || issue.revokedAt))) notFound();
 
   const { document } = issue;
-  const embed = youtubeEmbed(document.videoUrl);
+  const video = document.videoUrl ? viewOf(document.videoUrl) : null;
   const letter = document.category === "LETTER";
   const settings = letter ? await getSettings() : null;
 
@@ -51,17 +53,17 @@ export default async function IssuedDocumentPage({ params }: { params: Promise<{
               {document.description && <p className="mt-1 text-sm text-neutral-500">{document.description}</p>}
             </div>
           )}
-          {embed && (
-            <iframe src={embed} title={issue.title} allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded-xl border print:hidden" />
+          {video && (
+            <div className="aspect-video w-full overflow-hidden rounded-xl border print:hidden"><MediaFrame view={video} title={issue.title} /></div>
           )}
-          {document.videoUrl && !embed && (
+          {document.videoUrl && !video && (
             <a href={document.videoUrl} target="_blank" rel="noreferrer noopener" className="block font-semibold break-all text-primary hover:underline">Watch the video</a>
           )}
           {issue.renderedBody && <div className="text-sm leading-relaxed break-words whitespace-pre-wrap">{issue.renderedBody}</div>}
           {document.fileName && (
-            <a href={`/api/documents/${document.id}/file`} target="_blank" rel="noreferrer" className="block font-semibold text-primary hover:underline print:hidden">
+            <FileLink href={`/api/documents/${document.id}/file`} mime={document.mimeType} name={document.fileName} className="block font-semibold text-primary hover:underline print:hidden">
               Open {document.fileName}
-            </a>
+            </FileLink>
           )}
           {issue.acknowledgedAt && (
             <p className="border-t pt-3 text-xs text-neutral-500">

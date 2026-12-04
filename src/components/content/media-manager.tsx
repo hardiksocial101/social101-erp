@@ -1,5 +1,6 @@
 "use client";
 
+import { FileLink } from "@/components/viewer/file-link";
 import { useActionState, useTransition } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { addImage, removeImage } from "@/app/actions/content";
@@ -17,11 +18,11 @@ export function MediaManager({ postId, media, editable }: { postId: string; medi
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {media.map((m) => (
             <li key={m.id} className="group relative overflow-hidden rounded-xl border bg-muted">
-              <a href={`/api/media/${m.id}`} target="_blank" rel="noreferrer">
+              <FileLink href={`/api/media/${m.id}`} mime="image/*" name={m.fileName} className="block">
                 {/* Private images: served through an access check, so the Next image optimiser is not used. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/media/${m.id}`} alt={m.fileName} className="aspect-square w-full object-cover" />
-              </a>
+              </FileLink>
               {editable && (
                 <button
                   type="button"

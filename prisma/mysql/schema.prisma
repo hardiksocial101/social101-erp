@@ -59,6 +59,7 @@ model CompanySettings {
   weightClientRating  Int       @default(30)
   weightTeamwork      Int       @default(10)
   weightIdeas         Int       @default(10)
+  daysListVersion     Int       @default(0) // which standard festival and days list has been loaded
 }
 
 model User {
@@ -1222,12 +1223,13 @@ model TicketMessage {
 }
 
 model Festival {
-  id    String   @id @default(cuid())
-  date  DateTime
-  name  String
-  kind  String   @default("FESTIVAL") // FESTIVAL | NATIONAL | OBSERVANCE
-  note  String? @db.Text
-  check Boolean  @default(false) // date follows the lunar calendar and should be confirmed
+  id      String   @id @default(cuid())
+  date    DateTime
+  name    String
+  kind    String   @default("FESTIVAL") // FESTIVAL | NATIONAL | OBSERVANCE
+  note    String? @db.Text
+  check   Boolean  @default(false) // date follows the lunar calendar and should be confirmed
+  sectors String? // ",FOOD,BEAUTY," — which kinds of brand it suits
 
   @@unique([date, name])
 }

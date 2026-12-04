@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { removeShootCost } from "@/app/actions/shoots";
@@ -47,7 +48,7 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
               <p className="text-neutral-500">{s.location || "Location not set"}</p>
               {s.crew.length > 0 && <p>Crew: {s.crew.map((c) => `${c.employee.firstName} ${c.employee.lastName}`).join(", ")}</p>}
               <p className="border-t pt-2 break-words whitespace-pre-wrap">{s.brief || "No brief written."}</p>
-              {s.driveUrl && <a href={s.driveUrl} target="_blank" rel="noreferrer noopener" className="block font-semibold text-primary hover:underline">Footage folder</a>}
+              {s.driveUrl && <FileLink href={s.driveUrl} name="Footage" className="block font-semibold text-primary hover:underline">Footage folder</FileLink>}
             </CardContent>
           </Card>
           {seesCosts && (

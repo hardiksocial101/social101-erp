@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
@@ -31,7 +32,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
     // Only posts that have been sent to the client at least once.
     where: { clientId: link.clientId, version: { gt: 0 } },
     include: {
-      media: { select: { id: true, fileName: true }, orderBy: { createdAt: "asc" } },
+      media: { select: { id: true, fileName: true, mimeType: true }, orderBy: { createdAt: "asc" } },
       activity: { where: { internal: false }, include: { author: true }, orderBy: { createdAt: "asc" } },
     },
     orderBy: [{ scheduledFor: "asc" }, { scheduledTime: "asc" }],
@@ -82,10 +83,10 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
                 <ul className={`grid gap-2 ${p.media.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
                   {p.media.map((m) => (
                     <li key={m.id}>
-                      <a href={`/api/media/${m.id}?t=${token}`} target="_blank" rel="noreferrer">
+                      <FileLink href={`/api/media/${m.id}?t=${token}`} mime={m.mimeType} name={m.fileName} className="block">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={`/api/media/${m.id}?t=${token}`} alt={m.fileName} className="w-full rounded-xl border object-cover" />
-                      </a>
+                      </FileLink>
                     </li>
                   ))}
                 </ul>
@@ -93,9 +94,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
 
               {p.caption && <p className="text-sm break-words whitespace-pre-wrap">{p.caption}</p>}
               {p.assetUrl && (
-                <a href={p.assetUrl} target="_blank" rel="noreferrer noopener" className="block text-sm font-semibold break-all text-primary hover:underline">
+                <FileLink href={p.assetUrl} name={p.title} className="block text-sm font-semibold break-all text-primary hover:underline">
                   Open video or design file
-                </a>
+                </FileLink>
               )}
 
               {p.activity.length > 0 && (
@@ -116,9 +117,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
                 />
               )}
               {p.status === "PUBLISHED" && p.publishedUrl && (
-                <a href={p.publishedUrl} target="_blank" rel="noreferrer noopener" className="block text-sm font-semibold text-primary hover:underline">
+                <FileLink href={p.publishedUrl} name={p.title} className="block text-sm font-semibold text-primary hover:underline">
                   View live post
-                </a>
+                </FileLink>
               )}
             </CardContent>
           </Card>
@@ -171,9 +172,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
                 </h3>
                 <p className="break-words whitespace-pre-wrap">{r.summary}</p>
                 {r.url && (
-                  <a href={r.url} target="_blank" rel="noreferrer noopener" className="block font-semibold text-primary hover:underline">
+                  <FileLink href={r.url} name="Report" className="block font-semibold text-primary hover:underline">
                     Open the full report
-                  </a>
+                  </FileLink>
                 )}
                 {r.feedbackAt ? (
                   <p className="border-t pt-3 text-neutral-500">

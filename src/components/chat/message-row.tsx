@@ -1,5 +1,6 @@
 "use client";
 
+import { FileLink } from "@/components/viewer/file-link";
 import { useState } from "react";
 import { FileText, MessageSquare, Pencil, Pin, SmilePlus, Trash2 } from "lucide-react";
 import { MessageText } from "@/components/chat/message-text";
@@ -109,18 +110,28 @@ export function MessageRow({
         )}
 
         {m.files.map((f) =>
-          f.mimeType.startsWith("image/") ? (
-            <a key={f.id} href={`/api/chat/files/${f.id}`} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
-              {/* Private file behind an access check, so the Next image optimiser is not used. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/chat/files/${f.id}`} alt={f.name} className="max-h-64 max-w-full rounded-xl border" />
-            </a>
+          f.mimeType.startsWith("video/") ? (
+            <video key={f.id} src={`/api/chat/files/${f.id}`} controls playsInline preload="metadata" aria-label={f.name} className="mt-1 max-h-72 w-full max-w-md rounded-xl border bg-black" />
           ) : (
-            <a key={f.id} href={`/api/chat/files/${f.id}`} target="_blank" rel="noreferrer" className="mt-1 flex w-fit max-w-full items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm hover:bg-accent">
-              <FileText className="size-4 shrink-0 text-primary" />
-              <span className="truncate font-medium">{f.name}</span>
-              <span className="text-xs text-neutral-500">{Math.max(1, Math.round(f.size / 1024))} KB</span>
-            </a>
+            <FileLink
+              key={f.id}
+              href={`/api/chat/files/${f.id}`}
+              mime={f.mimeType}
+              name={f.name}
+              className={f.mimeType.startsWith("image/") ? "mt-1 block w-fit" : "mt-1 flex w-fit max-w-full items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm hover:bg-accent"}
+            >
+              {f.mimeType.startsWith("image/") ? (
+                // Private file behind an access check, so the Next image optimiser is not used.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/api/chat/files/${f.id}`} alt={f.name} className="max-h-64 max-w-full rounded-xl border" />
+              ) : (
+                <>
+                  <FileText className="size-4 shrink-0 text-primary" />
+                  <span className="truncate font-medium">{f.name}</span>
+                  <span className="text-xs text-neutral-500">{Math.max(1, Math.round(f.size / 1024))} KB</span>
+                </>
+              )}
+            </FileLink>
           )
         )}
 

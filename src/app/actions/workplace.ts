@@ -1,6 +1,6 @@
 "use server";
 
-// Reminders, reimbursement claims, support tickets, ideas and the festival list.
+// Reminders, reimbursement claims, support tickets and ideas.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,7 +8,6 @@ import { CLAIM_CATEGORIES } from "@/lib/claims";
 import { clientAccess } from "@/lib/client-access";
 import { requireRole, verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/date";
-import { STARTER_FESTIVALS } from "@/lib/festivals";
 import { field, readForm } from "@/lib/forms";
 import { sniffImageType } from "@/lib/images";
 import { fromIstInput } from "@/lib/ist";
@@ -193,37 +192,3 @@ export async function planIdea(ideaId: string, formData: FormData) {
   redirect(`/content/${post.id}`);
 }
 
-// ----- Festivals -----
-
-export async function loadFestivals() {
-  await verifySession();
-  for (const [date, name, kind, check] of STARTER_FESTIVALS) {
-    const key = { date: new Date(date), name };
-    await prisma.festival.upsert({ where: { date_name: key }, update: {}, create: { ...key, kind, check: Boolean(check) } });
-  }
-  revalidatePath("/festivals");
-  revalidatePath("/content");
-}
-
-export async function addFestival(_s: State, formData: FormData): Promise<State> {
-  await verifySession();
-  const v = readForm({ name: field.required(120, "Name it."), date: field.date, kind: z.enum(["FESTIVAL", "NATIONAL", "OBSERVANCE"]), note: field.text(500) }, formData);
-  if (!v.ok) return { error: v.error };
-  const key = { date: new Date(v.data.date), name: v.data.name };
-  await prisma.festival.upsert({ where: { date_name: key }, update: { kind: v.data.kind, note: v.data.note || null, check: false }, create: { ...key, kind: v.data.kind, note: v.data.note || null } });
-  revalidatePath("/festivals");
-  revalidatePath("/content");
-  return { ok: true };
-}
-
-export async function confirmFestival(id: string) {
-  await verifySession();
-  await prisma.festival.updateMany({ where: { id }, data: { check: false } });
-  revalidatePath("/festivals");
-}
-
-export async function removeFestival(id: string) {
-  await requireRole(["ADMIN", "HR", "MANAGER"]);
-  await prisma.festival.deleteMany({ where: { id } });
-  revalidatePath("/festivals");
-}

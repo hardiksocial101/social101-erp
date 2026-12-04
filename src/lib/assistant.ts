@@ -4,6 +4,7 @@ import { JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/agency";
 import { monthKey } from "@/lib/content";
 import { dateOnly, formatDate, formatDateTime } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
+import { ensureDaysList } from "@/lib/days";
 import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -29,6 +30,7 @@ export async function assistantData(session: SessionPayload) {
   const hr = session.role === "ADMIN" || session.role === "HR";
   const clientIds = (await workClients(session)).map((c) => c.id);
   const settings = await getSettings();
+  await ensureDaysList();
 
   const [employee, people, tasks, reminders, events, balances, holidays, festivals, documents, clients, progress, ideas] = await Promise.all([
     prisma.employee.findUniqueOrThrow({ where: { id: me }, include: { department: true, manager: true } }),
@@ -79,7 +81,7 @@ export async function assistantData(session: SessionPayload) {
     section("My upcoming meetings", events.map((e) => `- ${e.title}, ${formatDateTime(e.startsAt)}`)),
     section("My leave left this year", balances.map((b) => `- ${b.leaveType.name}: ${b.allocated + b.carriedOver - b.used} days`)),
     section("Upcoming holidays", holidays.map((h) => `- ${formatDate(h.date)} ${h.name}`)),
-    section("Festivals and observances, next 90 days", festivals.map((f) => `- ${formatDate(f.date)} ${f.name}${f.check ? " (date to be confirmed)" : ""}`)),
+    section("Festivals and special days, next 90 days", festivals.map((f) => `- ${formatDate(f.date)} ${f.name}${f.check ? " (date to be confirmed)" : ""}`)),
     section("People", people.map((p) => `- ${name(p)}: ${p.designation}${p.department ? `, ${p.department.name}` : ""}`)),
     ...clients.map((c) =>
       section(`Client: ${c.name}`, [

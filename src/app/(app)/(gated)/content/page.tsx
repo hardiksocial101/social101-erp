@@ -16,6 +16,8 @@ import {
 } from "@/lib/content";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
+import { ensureDaysList } from "@/lib/days";
+import { onCalendar, sectorsForIndustry } from "@/lib/festivals";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +38,11 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const clientFilter = params.client || undefined;
   const byClient = clientFilter ? { clientId: clientFilter } : {};
 
-  const festivals = await prisma.festival.findMany({ where: { date: { gte: start, lt: end } }, orderBy: { date: "asc" } });
+  await ensureDaysList();
+  const chosen = clientFilter ? await prisma.client.findUnique({ where: { id: clientFilter }, select: { industry: true } }) : null;
+  // Festivals and national days, plus the special days that suit the client being viewed.
+  const festivals = (await prisma.festival.findMany({ where: { date: { gte: start, lt: end } }, orderBy: [{ date: "asc" }, { name: "asc" }] }))
+    .filter((f) => onCalendar(f, chosen ? sectorsForIndustry(chosen.industry) : undefined));
   const [clients, posts, waiting] = await Promise.all([
     prisma.client.findMany({ where: { status: { not: "CHURNED" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.socialPost.findMany({
@@ -195,7 +201,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {!status && (
         <p className="text-xs text-neutral-500">
           {festivals.length > 0 && <>This month: {festivals.map((f) => `${f.date.getUTCDate()} ${f.name}${f.check ? " (confirm)" : ""}`).join(" · ")}. </>}
-          <Link href="/festivals" className="font-semibold text-primary hover:underline">Festival calendar</Link> ·{" "}
+          <Link href={`/festivals?month=${month}${clientFilter ? `&client=${clientFilter}` : ""}`} className="font-semibold text-primary hover:underline">All festivals &amp; days</Link> ·{" "}
           <Link href={clientFilter ? `/ideas?client=${clientFilter}` : "/ideas"} className="font-semibold text-primary hover:underline">Ideaboard</Link>
         </p>
       )}

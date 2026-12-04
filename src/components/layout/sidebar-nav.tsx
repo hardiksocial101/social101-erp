@@ -62,7 +62,7 @@ const navGroups = [
       { href: "/shoots", label: "Shoots", icon: Camera },
       { href: "/ads", label: "Ads desk", icon: Megaphone },
       { href: "/ideas", label: "Ideaboard", icon: Lightbulb },
-      { href: "/festivals", label: "Festivals", icon: Sparkles },
+      { href: "/festivals", label: "Festivals & days", icon: Sparkles },
       { href: "/client-reports", label: "Client reports", icon: Send },
     ],
   },

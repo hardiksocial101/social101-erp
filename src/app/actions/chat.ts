@@ -6,14 +6,14 @@ import { accessibleChannel, joinChannel, messageInclude, toView } from "@/lib/ch
 import { MAX_CHAT_FILE_BYTES, MAX_MESSAGE_LENGTH, REACTIONS } from "@/lib/chat-types";
 import { verifySession } from "@/lib/dal";
 import { sniffDocumentType } from "@/lib/documents";
-import { sniffImageType } from "@/lib/images";
+import { sniffImageType, sniffVideoType } from "@/lib/images";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 
 export type ChatActionState = { error?: string } | undefined;
 
 function chatFileType(bytes: Uint8Array, name: string) {
-  return sniffImageType(bytes) ?? sniffDocumentType(bytes, name);
+  return sniffImageType(bytes) ?? sniffVideoType(bytes) ?? sniffDocumentType(bytes, name);
 }
 
 /** A new message or thread reply, optionally with one file. */

@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import { notFound } from "next/navigation";
 import { addBrandAsset, saveBrandKit } from "@/app/actions/growth";
 import { ActionForm } from "@/components/agency/action-form";
@@ -37,18 +38,18 @@ export default async function BrandPage({ params }: { params: Promise<{ id: stri
           {notes.map(([label, value]) => (
             <div key={label}><p className="font-semibold">{label}</p><p className="break-words whitespace-pre-wrap text-neutral-600">{value}</p></div>
           ))}
-          {kit?.assetsUrl && <a href={kit.assetsUrl} target="_blank" rel="noreferrer noopener" className="block font-semibold text-primary hover:underline">Brand folder in Drive</a>}
+          {kit?.assetsUrl && <FileLink href={kit.assetsUrl} name="Brand assets" className="block font-semibold text-primary hover:underline">Brand folder in Drive</FileLink>}
           {assets.length > 0 && (
             <ul className="flex flex-wrap gap-3">
               {assets.map((f) => (
                 <li key={f.id}>
-                  <a href={`/api/brand/${f.id}`} target="_blank" rel="noreferrer" className="flex w-32 flex-col items-center gap-1 rounded-xl border p-2 hover:bg-accent">
+                  <FileLink href={`/api/brand/${f.id}`} mime={f.mimeType} name={f.name} className="flex w-32 flex-col items-center gap-1 rounded-xl border p-2 hover:bg-accent">
                     {f.mimeType.startsWith("image/") && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={`/api/brand/${f.id}`} alt="" className="h-16 w-full object-contain" />
                     )}
                     <span className="w-full truncate text-center text-xs">{f.name}</span>
-                  </a>
+                  </FileLink>
                 </li>
               ))}
             </ul>

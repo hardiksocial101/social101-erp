@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteCandidate, updateCandidate } from "@/app/actions/hiring";
@@ -14,7 +15,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
   await requireRole(["ADMIN", "HR"]);
   const c = await prisma.candidate.findUnique({
     where: { id: (await params).id },
-    select: { id: true, name: true, email: true, phone: true, portfolioUrl: true, message: true, resumeName: true, stage: true, rating: true, notes: true, createdAt: true, job: true },
+    select: { id: true, name: true, email: true, phone: true, portfolioUrl: true, message: true, resumeName: true, resumeMime: true, stage: true, rating: true, notes: true, createdAt: true, job: true },
   });
   if (!c) notFound();
   return (
@@ -26,8 +27,8 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
       </div>
       <Card>
         <CardContent className="space-y-3 text-sm">
-          {c.resumeName && <a href={`/api/resumes/${c.id}`} target="_blank" rel="noreferrer" className="block font-semibold text-primary hover:underline">Resume: {c.resumeName}</a>}
-          {c.portfolioUrl && <a href={c.portfolioUrl} target="_blank" rel="noreferrer noopener" className="block break-all font-semibold text-primary hover:underline">Portfolio</a>}
+          {c.resumeName && <FileLink href={`/api/resumes/${c.id}`} mime={c.resumeMime} name={c.resumeName} className="block font-semibold text-primary hover:underline">Resume: {c.resumeName}</FileLink>}
+          {c.portfolioUrl && <FileLink href={c.portfolioUrl} name="Portfolio" className="block break-all font-semibold text-primary hover:underline">Portfolio</FileLink>}
           <p className="break-words whitespace-pre-wrap">{c.message || "No message."}</p>
           {c.stage === "HIRED" && <Button variant="outline" nativeButton={false} render={<Link href="/employees/new">Create their employee record</Link>} />}
         </CardContent>

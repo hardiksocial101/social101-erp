@@ -1,9 +1,10 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { PrintButton } from "@/components/payroll/buttons";
 import { AdjustForm } from "@/components/payroll/forms";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { verifySession } from "@/lib/dal";
 import { monthLabel, rupees, type Breakdown, type Line } from "@/lib/payroll";
@@ -47,7 +48,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
           Back to payroll
         </Link>
         <div className="flex gap-2">
-          <Button variant="outline" nativeButton={false} render={<a href={`/api/payslips/${slip.id}/pdf`}>Download PDF</a>} />
+          <FileLink href={`/api/payslips/${slip.id}/pdf`} mime="application/pdf" name="Payslip" className={buttonVariants({ variant: "outline" })}>View PDF</FileLink>
           <PrintButton />
         </div>
       </div>

@@ -192,7 +192,7 @@ export function Composer({
           </p>
         )}
         <div className="flex items-center gap-1 px-2 pb-2">
-          <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,.pdf,.docx,.xlsx,.pptx" onChange={(e) => choose(e.target.files?.[0] ?? null)} />
+          <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.pdf,.docx,.xlsx,.pptx" onChange={(e) => choose(e.target.files?.[0] ?? null)} />
           <button type="button" aria-label="Attach a file" title="Attach a file" onClick={() => picker.current?.click()} className="grid size-8 cursor-pointer place-items-center rounded-full text-neutral-500 hover:bg-muted">
             <Paperclip className="size-4" />
           </button>

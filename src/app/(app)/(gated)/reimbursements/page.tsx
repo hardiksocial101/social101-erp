@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import { decideClaim, submitClaim, withdrawClaim } from "@/app/actions/workplace";
 import { ActionForm } from "@/components/agency/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,7 @@ import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
-const select = { id: true, employeeId: true, category: true, amount: true, spentOn: true, description: true, status: true, decisionNote: true, receiptName: true, employee: true, client: { select: { name: true } } } as const;
+const select = { id: true, employeeId: true, category: true, amount: true, spentOn: true, description: true, status: true, decisionNote: true, receiptName: true, receiptMime: true, employee: true, client: { select: { name: true } } } as const;
 
 export default async function ReimbursementsPage() {
   const session = await verifySession();
@@ -29,7 +30,7 @@ export default async function ReimbursementsPage() {
       <p className="font-semibold">{rupees(c.amount)} · {humanize(c.category)}</p>
       <p className="text-xs text-neutral-500">{formatDate(c.spentOn)}{c.client && ` · ${c.client.name}`}</p>
       <p className="break-words text-neutral-700">{c.description}</p>
-      {c.receiptName && <a href={`/api/receipts/${c.id}`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary hover:underline">View receipt</a>}
+      {c.receiptName && <FileLink href={`/api/receipts/${c.id}`} mime={c.receiptMime} name={c.receiptName} className="text-xs font-semibold text-primary hover:underline">View receipt</FileLink>}
       {c.decisionNote && <p className="text-xs text-neutral-500">HR: {c.decisionNote}</p>}
     </div>
   );

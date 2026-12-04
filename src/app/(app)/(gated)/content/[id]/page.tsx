@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updatePost, type PostStep } from "@/app/actions/content";
@@ -108,9 +109,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 <div className="space-y-3 text-sm">
                   <p className="break-words whitespace-pre-wrap">{post.caption || "No caption."}</p>
                   {post.assetUrl && (
-                    <a href={post.assetUrl} target="_blank" rel="noreferrer noopener" className="block font-semibold break-all text-primary hover:underline">
+                    <FileLink href={post.assetUrl} name={post.title} className="block font-semibold break-all text-primary hover:underline">
                       Open linked file
-                    </a>
+                    </FileLink>
                   )}
                   {!EDITABLE_STATUSES.includes(status) && (
                     <p className="text-xs text-neutral-500">Locked, so the client approves exactly what you see here.</p>
@@ -138,9 +139,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 {post.publishedAt && <Row label="Published" value={formatDateTime(post.publishedAt)} />}
               </dl>
               {post.publishedUrl && (
-                <a href={post.publishedUrl} target="_blank" rel="noreferrer noopener" className="block text-sm font-semibold text-primary hover:underline">
+                <FileLink href={post.publishedUrl} name={post.title} className="block text-sm font-semibold text-primary hover:underline">
                   View live post
-                </a>
+                </FileLink>
               )}
               <WorkflowPanel
                 postId={post.id}

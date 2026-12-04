@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { FolderOpen } from "lucide-react";
 import { ProgressList } from "@/components/agency/progress-list";
@@ -82,9 +83,9 @@ export async function ClientHub({ session, clientId }: { session: SessionPayload
           <ul className="space-y-1">
             {folders.map((f) => (
               <li key={f.label + f.url}>
-                <a href={f.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 font-semibold text-primary hover:underline">
+                <FileLink href={f.url} name={f.label} className="inline-flex items-center gap-2 font-semibold text-primary hover:underline">
                   <FolderOpen className="size-4" /> {f.label}
-                </a>
+                </FileLink>
               </li>
             ))}
           </ul>

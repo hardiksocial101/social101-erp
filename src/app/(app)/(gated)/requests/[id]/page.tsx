@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NoteForm, RequestSteps } from "@/components/agency/work-forms";
@@ -46,8 +47,8 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <CardContent className="space-y-3 text-sm">
             <p className="break-words whitespace-pre-wrap">{r.brief || "No brief written."}</p>
             <p className="text-neutral-500">From {r.requestedBy.firstName} {r.requestedBy.lastName} to {r.assignee.firstName} {r.assignee.lastName}</p>
-            {r.referenceUrl && <a href={r.referenceUrl} target="_blank" rel="noreferrer noopener" className="block font-semibold text-primary hover:underline">Reference</a>}
-            {r.deliveryUrl && <a href={r.deliveryUrl} target="_blank" rel="noreferrer noopener" className="block font-semibold text-primary hover:underline">Open the finished work</a>}
+            {r.referenceUrl && <FileLink href={r.referenceUrl} name="Reference" className="block font-semibold text-primary hover:underline">Reference</FileLink>}
+            {r.deliveryUrl && <FileLink href={r.deliveryUrl} name="Finished work" className="block font-semibold text-primary hover:underline">Open the finished work</FileLink>}
           </CardContent>
         </Card>
         <div className="space-y-6">

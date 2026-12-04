@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import { notFound } from "next/navigation";
 import { addKeyword, addSeoItem, moveSeoItem, recordRank } from "@/app/actions/growth";
 import { ActionForm } from "@/components/agency/action-form";
@@ -74,7 +75,7 @@ export default async function SeoPage({ params }: { params: Promise<{ id: string
                   <p className={i.status === "DONE" ? "text-neutral-500 line-through" : "font-medium"}>{i.title}</p>
                   <p className="text-xs text-neutral-500">
                     {humanize(i.type)} · {i.month}
-                    {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" className="ml-2 text-primary hover:underline">Link</a>}
+                    {i.url && <FileLink href={i.url} name={i.title} className="ml-2 text-primary hover:underline">Link</FileLink>}
                   </p>
                 </div>
                 {a.canWork && (

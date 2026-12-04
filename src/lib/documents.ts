@@ -58,11 +58,6 @@ export function sniffDocumentType(bytes: Uint8Array, fileName: string) {
   return null;
 }
 
-export function youtubeEmbed(url: string | null) {
-  const id = url?.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/)?.[1];
-  return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
-}
-
 export const JOINING_LETTER = `{{today}}
 
 Dear {{firstName}},

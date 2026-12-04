@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import { Fragment } from "react";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -44,7 +45,7 @@ function inline(text: string, names: string[]) {
     const key = match.index;
     const inner = whole.slice(1, -1);
     if (code) out.push(<code key={key} className="rounded border bg-muted px-1 font-mono text-[0.85em] text-accent-foreground">{inner}</code>);
-    else if (link) out.push(<a key={key} href={link} target="_blank" rel="noreferrer noopener" className="font-medium [overflow-wrap:anywhere] text-primary underline">{link}</a>);
+    else if (link) out.push(<FileLink key={key} href={link} name={link} className="font-medium [overflow-wrap:anywhere] text-primary underline">{link}</FileLink>);
     else if (mention) out.push(<span key={key} className="rounded bg-accent px-1 font-semibold text-accent-foreground">{mention}</span>);
     else if (bold) out.push(<strong key={key}>{inner}</strong>);
     else if (italic) out.push(<em key={key}>{inner}</em>);

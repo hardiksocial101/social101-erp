@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { revokeIssue, setArchived, updateDocument } from "@/app/actions/documents";
@@ -14,7 +15,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const document = await prisma.document.findUnique({
     where: { id },
     select: {
-      id: true, title: true, category: true, description: true, body: true, videoUrl: true, requiresAck: true, forNewStaff: true, fileName: true, archivedAt: true,
+      id: true, title: true, category: true, description: true, body: true, videoUrl: true, requiresAck: true, forNewStaff: true, fileName: true, mimeType: true, archivedAt: true,
       issues: { where: { revokedAt: null }, include: { employee: true }, orderBy: { issuedAt: "desc" } },
     },
   });
@@ -28,9 +29,9 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           <Link href="/documents" className="eyebrow hover:underline">Documents</Link>
           <h1 className="page-title mt-1 break-words">{document.title}</h1>
           {document.fileName && (
-            <a href={`/api/documents/${document.id}/file`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary hover:underline">
+            <FileLink href={`/api/documents/${document.id}/file`} mime={document.mimeType} name={document.fileName} className="text-sm font-semibold text-primary hover:underline">
               Open {document.fileName}
-            </a>
+            </FileLink>
           )}
         </div>
         <form action={setArchived.bind(null, document.id, !document.archivedAt)}>

@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import { notFound } from "next/navigation";
 import { addInvoice, addPayment, addPortalUser, importLedger, removeInvoice, removePayment, resetPortalPassword, setPortalUserActive } from "@/app/actions/billing";
 import { ActionForm } from "@/components/agency/action-form";
@@ -52,7 +53,7 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="font-semibold">
                     {i.number} · {rupees(i.amount)}
-                    {i.fileName && <a href={`/api/invoices/${i.id}`} target="_blank" rel="noreferrer" className="ml-2 text-xs text-primary hover:underline">PDF</a>}
+                    {i.fileName && <FileLink href={`/api/invoices/${i.id}`} mime="application/pdf" name={i.fileName} className="ml-2 text-xs text-primary hover:underline">PDF</FileLink>}
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="text-xs text-neutral-500">{formatDate(i.date)} · due {formatDate(i.dueDate)}</span>

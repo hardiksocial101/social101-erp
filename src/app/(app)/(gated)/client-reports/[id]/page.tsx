@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/viewer/file-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReviewReportForm } from "@/components/agency/work-forms";
@@ -26,7 +27,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       <Card>
         <CardContent className="space-y-3 text-sm">
           <p className="break-words whitespace-pre-wrap">{r.summary}</p>
-          {r.url && <a href={r.url} target="_blank" rel="noreferrer noopener" className="block font-semibold text-primary hover:underline">Open the full report</a>}
+          {r.url && <FileLink href={r.url} name="Report" className="block font-semibold text-primary hover:underline">Open the full report</FileLink>}
           {r.sharedAt && <p className="border-t pt-2 text-neutral-500">Shared {formatDateTime(r.sharedAt)}. The client sees it on their review link.</p>}
           {r.status === "RETURNED" && <p className="border-t pt-2 text-destructive">Returned: {r.reviewNote}. Submit it again from New report.</p>}
         </CardContent>

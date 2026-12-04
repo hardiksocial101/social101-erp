@@ -1,3 +1,4 @@
+import { fileResponse } from "@/lib/file-response";
 import { NextRequest } from "next/server";
 import { currentAccount } from "@/lib/account";
 import { CLIENT_VISIBLE_STATUSES, type PostStatus } from "@/lib/content";
@@ -26,13 +27,5 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // One answer for "missing" and "not yours", so ids can't be probed.
   if (!media || !allowed) return new Response("Not found", { status: 404 });
 
-  return new Response(new Uint8Array(media.data), {
-    headers: {
-      "Content-Type": media.mimeType,
-      "Content-Length": String(media.size),
-      "Content-Disposition": "inline",
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  return fileResponse(request, media.data, { mime: media.mimeType, name: media.fileName, cache: "private, max-age=300" });
 }

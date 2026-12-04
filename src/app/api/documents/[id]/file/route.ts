@@ -1,9 +1,10 @@
+import { fileResponse } from "@/lib/file-response";
 import { NextRequest } from "next/server";
 import { apiAccount } from "@/lib/chat";
 import { prisma } from "@/lib/prisma";
 
 // Attached files go to HR, and to employees who have been issued the document.
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const account = await apiAccount();
   if (!account) return new Response("Sign in first", { status: 401 });
 
@@ -14,13 +15,5 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   });
   if (!document?.fileData || !document.mimeType) return new Response("Not found", { status: 404 });
 
-  const inline = document.mimeType === "application/pdf" || document.mimeType.startsWith("image/");
-  return new Response(new Uint8Array(document.fileData), {
-    headers: {
-      "Content-Type": document.mimeType,
-      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(document.fileName ?? "document")}`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return fileResponse(request, document.fileData, { mime: document.mimeType, name: document.fileName ?? "document" });
 }
