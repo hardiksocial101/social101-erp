@@ -4,6 +4,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const COLUMN_TYPES = {
   "CompanySettings.moduleAccess": "Text",
+  "ClientReport.data": "MediumText",
+  "MetaAsset.totals": "Text",
+  "MetaAsset.syncError": "Text",
+  "IgMedia.caption": "Text",
+  "IgMedia.permalink": "Text",
   "Task.tags": "Text",
   "SalaryStructure.sealed": "Text",
   "Payslip.sealed": "Text",

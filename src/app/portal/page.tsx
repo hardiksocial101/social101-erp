@@ -9,6 +9,7 @@ import { humanize } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AREA_LABEL } from "@/lib/agency";
 import { invoiceState } from "@/lib/billing";
 import { dateOnly, formatDate } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
@@ -33,6 +34,7 @@ export default async function PortalPage() {
     }),
     prisma.ledgerEntry.findMany({ where: { clientId }, orderBy: [{ date: "asc" }, { position: "asc" }] }),
   ]);
+  const reports = await prisma.clientReport.findMany({ where: { clientId, status: "SHARED" }, select: { id: true, cadence: true, area: true, periodStart: true }, orderBy: { periodStart: "desc" }, take: 12 });
   const today = dateOnly();
   const rows = invoices.map((i) => {
     const paid = i.payments.reduce((t, p) => t + p.amount, 0);
@@ -62,6 +64,22 @@ export default async function PortalPage() {
           <Card key={label}><CardContent><p className="text-sm text-neutral-500">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{rupees(Number(value))}</p></CardContent></Card>
         ))}
       </div>
+
+      {reports.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Reports</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="divide-y text-sm">
+              {reports.map((r) => (
+                <li key={r.id} className="py-2">
+                  <Link href={`/portal/reports/${r.id}`} className="font-semibold hover:underline">{humanize(r.cadence)} {AREA_LABEL[r.area].toLowerCase()} report</Link>
+                  <span className="text-neutral-500"> · from {formatDate(r.periodStart)}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader><CardTitle>Invoices</CardTitle></CardHeader>

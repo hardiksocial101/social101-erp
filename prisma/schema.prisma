@@ -254,6 +254,7 @@ model Client {
   keywords    SeoKeyword[]
   seoItems    SeoItem[]
   campaigns   AdCampaign[]
+  metaAssets  MetaAsset[]
   invoices    ClientInvoice[]
   ledger      LedgerEntry[]
   portalUsers ClientUser[]
@@ -985,6 +986,7 @@ model ClientReport {
   periodStart DateTime // Monday of the week, or first of the month
   summary     String
   url         String?
+  data        String? // the Meta numbers as they stood when the report was made
   status      String    @default("REVIEW") // REVIEW | SHARED | RETURNED
   reviewNote  String?
   sharedAt    DateTime?
@@ -1101,6 +1103,94 @@ model AdResult {
   leads       Int        @default(0)
 
   @@id([campaignId, date])
+}
+
+// ---------- Meta ads and Instagram ----------
+
+// An ad account or Instagram account in Meta, linked by an admin to the client it belongs to.
+model MetaAsset {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  kind          String // AD_ACCOUNT | INSTAGRAM
+  externalId    String
+  name          String
+  currency      String? // ad accounts
+  followers     Int? // Instagram
+  totals        String? // Instagram: the last 28 days and the 28 before, as JSON
+  syncedAt      DateTime?
+  syncStartedAt DateTime? // set while numbers are being fetched
+  syncError     String?
+  createdAt     DateTime  @default(now())
+
+  campaigns MetaCampaign[]
+  adDays    MetaAdDay[]
+  igDays    IgDay[]
+  media     IgMedia[]
+
+  @@unique([kind, externalId])
+  @@index([clientId])
+}
+
+model MetaCampaign {
+  assetId        String
+  asset          MetaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  externalId     String
+  name           String
+  objective      String?
+  status         String?
+  dailyBudget    Float?
+  lifetimeBudget Float?
+
+  @@id([assetId, externalId])
+}
+
+model MetaAdDay {
+  assetId       String
+  asset         MetaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  campaignId    String // the campaign's id in Meta
+  date          DateTime
+  spend         Float
+  impressions   Int       @default(0)
+  clicks        Int       @default(0)
+  linkClicks    Int       @default(0)
+  leads         Int       @default(0)
+  conversations Int       @default(0)
+  purchases     Int       @default(0)
+  purchaseValue Float     @default(0)
+
+  @@id([assetId, campaignId, date])
+  @@index([assetId, date])
+}
+
+model IgDay {
+  assetId   String
+  asset     MetaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  date      DateTime
+  followers Int?
+  reach     Int?
+
+  @@id([assetId, date])
+}
+
+model IgMedia {
+  assetId      String
+  asset        MetaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  externalId   String
+  type         String // FEED | REELS | STORY ...
+  caption      String?
+  permalink    String?
+  postedAt     DateTime
+  likes        Int       @default(0)
+  comments     Int       @default(0)
+  views        Int?
+  reach        Int?
+  saves        Int?
+  shares       Int?
+  interactions Int?
+
+  @@id([assetId, externalId])
+  @@index([assetId, postedAt])
 }
 
 // ---------- Client billing and portal ----------

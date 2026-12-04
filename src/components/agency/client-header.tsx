@@ -16,6 +16,7 @@ const TABS = [
   ["/web", "Websites", "clients"],
   ["/seo", "SEO", "clients"],
   ["/ads", "Ads", "ads"],
+  ["/instagram", "Instagram", "content"],
   ["/billing", "Billing", "finance"],
   ["/logins", "Logins", "clients"],
 ] as const satisfies readonly (readonly [string, string, ModuleKey])[];

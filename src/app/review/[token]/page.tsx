@@ -6,12 +6,14 @@ import { ActivityList } from "@/components/content/activity-list";
 import { ReviewResponse } from "@/components/content/review-post";
 import { StatusChip } from "@/components/content/status-chip";
 import { ClientFeedbackForm } from "@/components/agency/work-forms";
+import { ReportFigures } from "@/components/meta/report-view";
 import { ClientSupportForm, RatingForm } from "@/components/portal/voice-forms";
 import { ratingFieldsFor } from "@/lib/ratings";
 import { AREA_LABEL } from "@/lib/agency";
 import { Card, CardContent } from "@/components/ui/card";
 import { CLIENT_VISIBLE_STATUSES, isReviewOverdue, parsePlatforms, PLATFORM_LABEL, type PostStatus } from "@/lib/content";
 import { formatDate, formatDateTime } from "@/lib/date";
+import { readSnapshot } from "@/lib/meta/report-types";
 import { prisma } from "@/lib/prisma";
 import { activeReviewLink } from "@/lib/review-link";
 import { humanize } from "@/lib/utils";
@@ -184,6 +186,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
                   {humanize(r.cadence)} {AREA_LABEL[r.area].toLowerCase()} report · from {formatDate(r.periodStart)}
                 </h3>
                 <p className="break-words whitespace-pre-wrap">{r.summary}</p>
+                {readSnapshot(r.data) && (
+                  <details className="rounded-xl border p-3">
+                    <summary className="cursor-pointer font-semibold text-primary">See the figures</summary>
+                    <div className="mt-4"><ReportFigures snapshot={readSnapshot(r.data)!} /></div>
+                  </details>
+                )}
                 {r.url && (
                   <FileLink href={r.url} name="Report" className="block font-semibold text-primary hover:underline">
                     Open the full report
