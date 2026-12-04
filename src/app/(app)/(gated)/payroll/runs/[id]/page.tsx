@@ -82,7 +82,12 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           </TableBody>
         </Table>
       </div>
-      {run.status === "DRAFT" && <p className="text-xs text-neutral-500">Open a name to change unpaid days, add a bonus or enter other deductions.</p>}
+      {run.status === "DRAFT" && (
+        <p className="text-xs text-neutral-500">
+          Open a name to change unpaid days, add a bonus or enter other deductions. Net pay includes approved reimbursements; if claims were
+          approved or changed since this run was prepared, press Recalculate before finalising.
+        </p>
+      )}
     </div>
   );
 }

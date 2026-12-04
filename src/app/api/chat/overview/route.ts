@@ -1,5 +1,6 @@
 import { apiAccount, chatOverview } from "@/lib/chat";
 import { prisma } from "@/lib/prisma";
+import { fireDueReminders } from "@/lib/reminder-alerts";
 
 export async function GET() {
   const account = await apiAccount();
@@ -10,6 +11,7 @@ export async function GET() {
     where: { id: account.employeeId, OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(Date.now() - 45_000) } }] },
     data: { lastSeenAt: new Date() },
   });
+  await fireDueReminders(account.employeeId);
   const [channels, notifications] = await Promise.all([
     chatOverview(account.employeeId),
     prisma.notification.count({ where: { userId: account.userId, read: false } }),

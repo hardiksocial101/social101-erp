@@ -13,11 +13,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const run = await prisma.payrollRun.findUnique({ where: { id }, include: { payslips: true } });
   if (!run) return new Response("Not found", { status: 404 });
 
-  const header = ["Employee code", "Name", "Unpaid days", "Gross", "PF", "ESI", "Professional tax", "TDS", "Other", "Net pay"];
+  const header = ["Employee code", "Name", "Unpaid days", "Gross", "PF", "ESI", "Professional tax", "TDS", "Other", "Reimbursements", "Net pay"];
   const rows = run.payslips.map((p) => {
     const d = JSON.parse(p.breakdown) as Breakdown;
     const of = (label: string) => d.deductionLines.find((l) => l.label === label)?.amount ?? 0;
-    return [d.employee.code, d.employee.name, p.lopDays, p.grossPay, of("Provident fund"), of("ESI"), of("Professional tax"), of("TDS (income tax)"), of("Other deductions"), p.netPay];
+    return [d.employee.code, d.employee.name, p.lopDays, p.grossPay, of("Provident fund"), of("ESI"), of("Professional tax"), of("TDS (income tax)"), of("Other deductions"), p.reimbursements, p.netPay];
   });
   const body = "﻿" + [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 

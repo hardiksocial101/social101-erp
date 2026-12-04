@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TagFields } from "@/components/tasks/tag-fields";
 import { TaskPriority } from "@/lib/validations/task";
 import { humanize } from "@/lib/utils";
 
@@ -17,7 +18,7 @@ export function TaskEditForm({
 }: {
   taskId: string;
   members: { id: string; label: string }[];
-  defaults: { title: string; description: string; priority: string; dueDate: string; assigneeIds: string[] };
+  defaults: { title: string; description: string; priority: string; dueDate: string; assigneeIds: string[]; nature: string; jobRole: string; tags: string };
 }) {
   const [state, formAction, pending] = useActionState(updateTaskDetails.bind(null, taskId), undefined);
   const priorityItems = Object.fromEntries(TaskPriority.map((p) => [p, humanize(p)]));
@@ -32,6 +33,7 @@ export function TaskEditForm({
         <Label htmlFor="description">Description</Label>
         <Textarea id="description" name="description" defaultValue={defaults.description} rows={3} />
       </div>
+      <TagFields nature={defaults.nature} jobRole={defaults.jobRole} tags={defaults.tags} />
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label htmlFor="priority">Priority</Label>

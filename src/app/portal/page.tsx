@@ -3,6 +3,9 @@ import Link from "next/link";
 import { portalLogout } from "@/app/actions/portal";
 import { Logo } from "@/components/brand/logo";
 import { LedgerTable } from "@/components/portal/ledger-table";
+import { ClientSupportForm, RatingForm } from "@/components/portal/voice-forms";
+import { ratingFieldsFor } from "@/lib/ratings";
+import { humanize } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +21,10 @@ export default async function PortalPage() {
   const user = await requireClientUser();
   // Every query is limited to the signed-in account's own client.
   const clientId = user.clientId;
+  const [tickets, services] = await Promise.all([
+    prisma.ticket.findMany({ where: { clientId }, select: { id: true, subject: true, status: true }, orderBy: { updatedAt: "desc" }, take: 20 }),
+    prisma.clientService.findMany({ where: { clientId }, select: { service: true } }),
+  ]);
   const [invoices, ledger] = await Promise.all([
     prisma.clientInvoice.findMany({
       where: { clientId },
@@ -91,6 +98,28 @@ export default async function PortalPage() {
               ))}
             </ul>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>How was last week?</CardTitle></CardHeader>
+        <CardContent><RatingForm token={null} fields={ratingFieldsFor(services.map((s) => s.service)).map(({ key, label }) => ({ key, label }))} /></CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Support and complaints</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          {tickets.length > 0 && (
+            <ul className="divide-y text-sm">
+              {tickets.map((t) => (
+                <li key={t.id} className="flex justify-between gap-3 py-2">
+                  <Link href={`/portal/support/${t.id}`} className="font-medium hover:underline">{t.subject}</Link>
+                  <span className="text-neutral-500">{humanize(t.status)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ClientSupportForm key={tickets.length} token={null} />
         </CardContent>
       </Card>
 

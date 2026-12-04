@@ -134,7 +134,7 @@ export async function adjustPayslip(payslipId: string, _state: PayrollState, for
       lopDays: pay.lopDays,
       grossPay: pay.grossPay,
       deductions: pay.deductions,
-      netPay: pay.netPay,
+      netPay: pay.netPay + slip.reimbursements,
       breakdown: JSON.stringify({ ...breakdown, earnings: pay.earnings, deductionLines: pay.deductionLines, employer: pay.employer }),
     },
   });
@@ -150,8 +150,28 @@ export async function setRunStatus(runId: string, to: "FINAL" | "PAID" | "DRAFT"
   if (!from) return;
   // Reopening a finalised month is for admins only.
   if (to === "DRAFT" && session.role !== "ADMIN") return;
+  const slips = await prisma.payslip.findMany({ where: { payrollRunId: runId } });
+  const claimsOf = (s: (typeof slips)[number]) => (JSON.parse(s.breakdown) as Breakdown).claims ?? [];
+  if (to === "FINAL") {
+    // Every claim on a payslip must still be approved and unpaid, or the figures are out of date.
+    const ids = slips.flatMap((s) => claimsOf(s).map((c) => c.id));
+    const still = await prisma.reimbursement.count({ where: { id: { in: ids }, status: "APPROVED", payslipId: null } });
+    if (still !== ids.length) return;
+  }
+
   const result = await prisma.payrollRun.updateMany({ where: { id: runId, status: from }, data: { status: to } });
   if (result.count === 0) return;
+
+  const slipIds = slips.map((s) => s.id);
+  if (to === "FINAL") {
+    for (const s of slips) {
+      await prisma.reimbursement.updateMany({ where: { id: { in: claimsOf(s).map((c) => c.id) } }, data: { payslipId: s.id } });
+    }
+  } else if (to === "DRAFT") {
+    await prisma.reimbursement.updateMany({ where: { payslipId: { in: slipIds } }, data: { payslipId: null, status: "APPROVED" } });
+  } else if (to === "PAID") {
+    await prisma.reimbursement.updateMany({ where: { payslipId: { in: slipIds } }, data: { status: "PAID" } });
+  }
 
   if (to === "FINAL") {
     const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId }, include: { payslips: true } });

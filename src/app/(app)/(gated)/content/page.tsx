@@ -36,6 +36,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const clientFilter = params.client || undefined;
   const byClient = clientFilter ? { clientId: clientFilter } : {};
 
+  const festivals = await prisma.festival.findMany({ where: { date: { gte: start, lt: end } }, orderBy: { date: "asc" } });
   const [clients, posts, waiting] = await Promise.all([
     prisma.client.findMany({ where: { status: { not: "CHURNED" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.socialPost.findMany({
@@ -166,6 +167,11 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
                           <Plus className="size-3.5" />
                         </Link>
                       </div>
+                      {festivals.filter((f) => f.date.getTime() === date.getTime()).map((f) => (
+                        <p key={f.id} title={f.check ? `${f.name} (confirm date)` : f.name} className="mb-1 truncate rounded-md bg-[#fbf0d9] px-1.5 text-[0.65rem] font-semibold text-warning">
+                          {f.name}{f.check && " ?"}
+                        </p>
+                      ))}
                       <div className="space-y-1">
                         {dayPosts.map((p) => (
                           <Link key={p.id} href={`/content/${p.id}`} title={`${p.title} · ${STATUS_META[p.status as PostStatus]?.label}`} className="block rounded-lg bg-muted px-2 py-1.5 transition-colors hover:bg-accent">
@@ -184,6 +190,14 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
             })}
           </div>
         </div>
+      )}
+
+      {!status && (
+        <p className="text-xs text-neutral-500">
+          {festivals.length > 0 && <>This month: {festivals.map((f) => `${f.date.getUTCDate()} ${f.name}${f.check ? " (confirm)" : ""}`).join(" · ")}. </>}
+          <Link href="/festivals" className="font-semibold text-primary hover:underline">Festival calendar</Link> ·{" "}
+          <Link href={clientFilter ? `/ideas?client=${clientFilter}` : "/ideas"} className="font-semibold text-primary hover:underline">Ideaboard</Link>
+        </p>
       )}
 
       {/* List view: always on small screens, and for status filters. */}

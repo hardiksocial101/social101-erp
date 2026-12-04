@@ -48,6 +48,7 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     weeklyReportPenalty: penalty,
     hrCanRunPayroll: on("hrCanRunPayroll"),
     requireTwoStep: on("requireTwoStep"),
+    minDailyTodos: Math.min(Math.max(Math.round(Number(formData.get("minDailyTodos")) || 4), 1), 20),
     // Turning the penalty back on must not punish weeks that passed while it was off.
     ...(penalty && !current.weeklyReportPenalty && { weeklyPenaltyFrom: new Date() }),
   });

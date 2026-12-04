@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CommentForm } from "@/components/tasks/comment-form";
 import { TaskEditForm } from "@/components/tasks/task-edit-form";
+import { tagList } from "@/lib/work-tags";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
@@ -62,6 +63,9 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                 title: task.title,
                 description: task.description ?? "",
                 priority: task.priority,
+                nature: task.nature ?? "",
+                jobRole: task.jobRole ?? "",
+                tags: tagList(task.tags).join(", "),
                 dueDate: task.dueDate?.toISOString().slice(0, 10) ?? "",
                 assigneeIds,
               }}

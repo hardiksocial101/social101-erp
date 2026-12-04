@@ -51,10 +51,14 @@ const RULES = [
   { name: "requireTwoStep", label: "Require two-step sign-in for everyone", help: "Off: each person chooses under My account. On: anyone without it, including you, is signed out and sets it up at next sign-in." },
 ] as const;
 
-export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> }) {
+export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> & { minDailyTodos: number } }) {
   const [state, action, pending] = useActionState(saveWorkRules, undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Label htmlFor="minDailyTodos">Minimum to-dos each day</Label>
+        <Input id="minDailyTodos" name="minDailyTodos" type="number" min={1} max={20} required defaultValue={values.minDailyTodos} className="w-24" />
+      </div>
       {RULES.map((r) => (
         <label key={r.name} className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-primary/40 has-checked:bg-accent">
           <input type="checkbox" name={r.name} defaultChecked={values[r.name]} className="mt-0.5 size-4 accent-[#c4531a]" />

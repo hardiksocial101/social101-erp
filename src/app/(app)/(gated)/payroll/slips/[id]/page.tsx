@@ -25,8 +25,8 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
     <div>
       <h2 className="mb-2 text-sm font-semibold">{title}</h2>
       <dl className="space-y-1.5 text-sm">
-        {lines.map((l) => (
-          <div key={l.label} className="flex justify-between gap-3">
+        {lines.map((l, i) => (
+          <div key={`${l.label}-${i}`} className="flex justify-between gap-3">
             <dt className="text-neutral-500">{l.label}</dt>
             <dd className="tabular-nums">{rupees(l.amount)}</dd>
           </div>
@@ -76,6 +76,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
             {table("Earnings", detail.earnings, slip.grossPay)}
             {table("Deductions", detail.deductionLines, slip.deductions)}
           </div>
+          {detail.claims && detail.claims.length > 0 && table("Reimbursements (not taxed)", detail.claims, slip.reimbursements)}
           <div className="flex items-center justify-between rounded-2xl bg-accent p-4">
             <span className="font-semibold">Net pay</span>
             <span className="text-2xl font-bold tabular-nums">{rupees(slip.netPay)}</span>

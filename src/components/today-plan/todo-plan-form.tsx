@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils";
 
 export function TodoPlanForm({ plan, stay = false }: { plan: TodayPlanData; stay?: boolean }) {
   const [state, formAction, pending] = useActionState(submitTodoList, undefined);
-  const [rows, setRows] = useState<number[]>(plan.notes.length ? plan.notes.map((_, i) => i) : [0]);
+  const preselected = plan.tasks.filter((t) => t.selected).length + plan.keptTaskIds.length;
+  const blankRows = Math.max(plan.minimum - preselected, 1);
+  const [rows, setRows] = useState<number[]>(Array.from({ length: Math.max(plan.notes.length, blankRows) }, (_, i) => i));
 
   return (
     // onReset keeps what was typed when something needs fixing.
@@ -39,7 +41,9 @@ export function TodoPlanForm({ plan, stay = false }: { plan: TodayPlanData; stay
       )}
 
       <fieldset className="space-y-3">
-        <legend className="mb-2 text-sm font-semibold">{plan.tasks.length ? "Anything else" : "Your to-dos"}</legend>
+        <legend className="mb-2 text-sm font-semibold">
+          {plan.tasks.length ? "Anything else" : "Your to-dos"} <span className="font-normal text-neutral-500">· at least {plan.minimum} in total</span>
+        </legend>
         {rows.map((rowId, index) => (
           <div key={rowId} className="space-y-1.5">
             <div className="flex items-center gap-2">

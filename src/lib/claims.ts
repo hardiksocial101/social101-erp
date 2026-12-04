@@ -1,0 +1,1 @@
+export const CLAIM_CATEGORIES = ["TRAVEL", "FOOD", "SOFTWARE", "EQUIPMENT", "CLIENT_EXPENSE", "OTHER"] as const;

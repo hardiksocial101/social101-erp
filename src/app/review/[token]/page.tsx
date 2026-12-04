@@ -5,6 +5,8 @@ import { ActivityList } from "@/components/content/activity-list";
 import { ReviewResponse } from "@/components/content/review-post";
 import { StatusChip } from "@/components/content/status-chip";
 import { ClientFeedbackForm } from "@/components/agency/work-forms";
+import { ClientSupportForm, RatingForm } from "@/components/portal/voice-forms";
+import { ratingFieldsFor } from "@/lib/ratings";
 import { AREA_LABEL } from "@/lib/agency";
 import { Card, CardContent } from "@/components/ui/card";
 import { CLIENT_VISIBLE_STATUSES, isReviewOverdue, parsePlatforms, PLATFORM_LABEL, type PostStatus } from "@/lib/content";
@@ -40,6 +42,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
     orderBy: [{ periodStart: "desc" }],
     take: 6,
   });
+
+  const services = await prisma.clientService.findMany({ where: { clientId: link.clientId }, select: { service: true } });
 
   const visible = posts.filter((p) => CLIENT_VISIBLE_STATUSES.includes(p.status as PostStatus));
   const waiting = visible.filter((p) => p.status === "CLIENT_REVIEW");
@@ -183,6 +187,15 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
           ))}
         </section>
       )}
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">How was last week?</h2>
+        <Card><CardContent><RatingForm token={token} fields={ratingFieldsFor(services.map((s) => s.service)).map(({ key, label }) => ({ key, label }))} /></CardContent></Card>
+        <details className="rounded-2xl border bg-card p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-primary">Raise a request or complaint</summary>
+          <div className="mt-3"><ClientSupportForm token={token} /></div>
+        </details>
+      </section>
 
       <p className="border-t pt-6 text-xs text-neutral-500">
         This is a private link for {link.client.name}. Anyone who has it can view and respond, so please share it only with

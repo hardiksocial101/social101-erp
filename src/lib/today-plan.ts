@@ -3,6 +3,7 @@ import "server-only";
 import { dateOnly, formatDate } from "@/lib/date";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { getSettings } from "@/lib/settings";
 import type { SessionPayload } from "@/lib/session";
 import { dueBucket } from "@/lib/tasks";
 
@@ -54,6 +55,7 @@ export async function loadTodayPlan(session: SessionPayload) {
   const hidden = [...planned].filter((id) => !choices.some((c) => c.id === id)) as string[];
 
   return {
+    minimum: Math.max((await getSettings()).minDailyTodos, 1),
     submitted: Boolean(list?.submittedAt),
     tasks: choices,
     keptTaskIds: hidden,

@@ -95,12 +95,18 @@ export async function buildPayslip(
     otherDeduction: keep?.otherDeduction ?? 0,
   };
   const pay = computePay(salary, rules, days, adjust);
+  // Approved claims not yet paid. They are money owed back, so no deductions apply to them.
+  const claims = (
+    await prisma.reimbursement.findMany({ where: { employeeId: employee.id, status: "APPROVED", payslipId: null }, orderBy: { spentOn: "asc" } })
+  ).map((c) => ({ id: c.id, label: c.description.slice(0, 80), amount: Math.round(c.amount) }));
+  const reimbursements = claims.reduce((t, c) => t + c.amount, 0);
   const breakdown: Breakdown = {
     salary,
     daysInMonth: days,
     earnings: pay.earnings,
     deductionLines: pay.deductionLines,
     employer: pay.employer,
+    claims,
     employee: {
       name: `${employee.firstName} ${employee.lastName}`,
       code: employee.employeeCode,
@@ -108,5 +114,5 @@ export async function buildPayslip(
       department: employee.department?.name ?? "",
     },
   };
-  return { ...adjust, lopDays: pay.lopDays, grossPay: pay.grossPay, deductions: pay.deductions, netPay: pay.netPay, breakdown: JSON.stringify(breakdown) };
+  return { ...adjust, lopDays: pay.lopDays, grossPay: pay.grossPay, deductions: pay.deductions, netPay: pay.netPay + reimbursements, reimbursements, breakdown: JSON.stringify(breakdown) };
 }

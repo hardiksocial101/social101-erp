@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TagFields } from "@/components/tasks/tag-fields";
 import { TaskPriority } from "@/lib/validations/task";
 import { humanize } from "@/lib/utils";
 
@@ -50,6 +51,7 @@ export function NewTaskForm({ projectId, members }: { projectId: string; members
         <Label htmlFor="description">Description (optional)</Label>
         <Textarea id="description" name="description" rows={2} />
       </div>
+      <TagFields />
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-neutral-700">Assign to</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">

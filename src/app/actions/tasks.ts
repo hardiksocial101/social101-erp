@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
+import { normalizeTags } from "@/lib/work-tags";
 import { verifySession } from "@/lib/dal";
 import { canCreateTask, canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
 import { TaskCommentSchema, TaskFormSchema, TaskStatus } from "@/lib/validations/task";
@@ -42,6 +43,9 @@ function parseTaskForm(formData: FormData) {
     description: formData.get("description") ?? "",
     priority: formData.get("priority"),
     dueDate: formData.get("dueDate") ?? "",
+    nature: formData.get("nature") ?? "",
+    jobRole: formData.get("jobRole") ?? "",
+    tags: formData.get("tags") ?? "",
   });
 }
 
@@ -74,6 +78,9 @@ export async function createTask(
       description: validated.data.description || null,
       priority: validated.data.priority,
       dueDate: validated.data.dueDate ? new Date(validated.data.dueDate) : null,
+        nature: validated.data.nature || null,
+        jobRole: validated.data.jobRole || null,
+        tags: normalizeTags(validated.data.tags ?? ""),
       createdById: session.employeeId,
       assignees: { create: assigneeIds.map((employeeId) => ({ employeeId })) },
     },
@@ -135,6 +142,9 @@ export async function updateTaskDetails(
         description: validated.data.description || null,
         priority: validated.data.priority,
         dueDate: validated.data.dueDate ? new Date(validated.data.dueDate) : null,
+        nature: validated.data.nature || null,
+        jobRole: validated.data.jobRole || null,
+        tags: normalizeTags(validated.data.tags ?? ""),
       },
     });
     await tx.taskAssignee.deleteMany({ where: { taskId } });

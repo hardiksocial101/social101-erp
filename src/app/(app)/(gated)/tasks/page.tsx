@@ -37,6 +37,8 @@ export default async function MyTasksPage() {
         <p className="text-sm text-neutral-500">{tasks.length} open tasks assigned to you</p>
       </div>
 
+      <Link href="/tasks/search" className="inline-block text-sm font-semibold text-primary hover:underline">Search all tasks by tag, role, client and more →</Link>
+
       {tasks.length === 0 && <p className="text-sm text-neutral-500">Nothing assigned to you right now.</p>}
 
       {grouped

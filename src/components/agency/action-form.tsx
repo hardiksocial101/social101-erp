@@ -13,7 +13,7 @@ export type FormResult = { error?: string; ok?: boolean; message?: string } | un
 export type FieldSpec = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "email" | "password" | "file" | "textarea" | "select";
+  type?: "text" | "number" | "date" | "datetime-local" | "time" | "email" | "password" | "file" | "textarea" | "select";
   options?: [string, string][]; // value, label
   defaultValue?: string | number;
   required?: boolean;

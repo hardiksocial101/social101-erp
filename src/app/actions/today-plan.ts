@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
+import { getSettings } from "@/lib/settings";
 import { taskProjectsWhere } from "@/lib/today-plan";
 
 export type TodoPlanState = { error?: string } | undefined;
@@ -32,7 +33,10 @@ export async function submitTodoList(_state: TodoPlanState, formData: FormData):
   const targets = formData.getAll("itemProject").map(String);
   const notes = texts.map((text, i) => ({ text, projectId: targets[i] ?? "" })).filter((n) => n.text);
 
-  if (picked.length + notes.length === 0) return { error: "Pick a task or write at least one to-do for today." };
+  const minimum = (await getSettings()).minDailyTodos;
+  if (picked.length + notes.length < Math.max(minimum, 1)) {
+    return { error: `Plan at least ${Math.max(minimum, 1)} things for today. You have ${picked.length + notes.length}.` };
+  }
 
   const allowed = new Set(
     (await prisma.project.findMany({ where: taskProjectsWhere(session), select: { id: true } })).map((p) => p.id)

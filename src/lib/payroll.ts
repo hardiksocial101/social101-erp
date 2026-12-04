@@ -73,6 +73,7 @@ export type Breakdown = {
   deductionLines: Line[];
   employer: Line[];
   employee: { name: string; code: string; designation: string; department: string };
+  claims?: { id: string; label: string; amount: number }[]; // approved reimbursements paid with this salary
 };
 
 export function monthBounds(year: number, month: number) {

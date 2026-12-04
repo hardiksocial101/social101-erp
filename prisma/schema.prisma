@@ -49,6 +49,15 @@ model CompanySettings {
   weeklyPenaltyFrom   DateTime? // weeks starting before this are never penalised
   lastReminderSweep   DateTime?
   requireTwoStep      Boolean   @default(false) // when off, authenticator codes are each person's choice
+  minDailyTodos       Int       @default(4)
+  emailNotifications  Boolean   @default(true) // only sends once a mailbox is configured
+  officeStart         String    @default("10:00") // for punctuality in appraisals
+  graceMinutes        Int       @default(15)
+  weightPunctuality   Int       @default(20)
+  weightProductivity  Int       @default(30)
+  weightClientRating  Int       @default(30)
+  weightTeamwork      Int       @default(10)
+  weightIdeas         Int       @default(10)
 }
 
 model User {
@@ -138,6 +147,24 @@ model Employee {
   documentsIssuedBy  DocumentIssue[]    @relation("DocumentIssuer")
   lastSeenAt         DateTime?
   jobRole            String? // agency function, see src/lib/agency.ts
+  emailNotify        Boolean            @default(true)
+  calendarToken      String?            @unique // private calendar feed
+  reimbursements     Reimbursement[]    @relation("Claimant")
+  claimDecisions     Reimbursement[]    @relation("ClaimDecider")
+  remindersMade      Reminder[]         @relation("ReminderBy")
+  remindersFor       Reminder[]         @relation("ReminderFor")
+  ideas              Idea[]
+  ideaVotes          IdeaVote[]
+  ticketsRaised      Ticket[]           @relation("TicketRaiser")
+  ticketsAssigned    Ticket[]           @relation("TicketAssignee")
+  ticketMessages     TicketMessage[]
+  eventsOwned        CalendarEvent[]    @relation("EventOwner")
+  eventInvites       EventAttendee[]
+  pollVotes          PollVote[]
+  kudosGiven         Kudos[]            @relation("KudosFrom")
+  kudosReceived      Kudos[]            @relation("KudosTo")
+  appraisals         Appraisal[]
+  assistantTurns     AssistantTurn[]
   ledClients         Client[]           @relation("ClientTeamLeader")
   allocations        ClientAllocation[]
   requestsMade       WorkRequest[]      @relation("Requester")
@@ -187,6 +214,12 @@ model Client {
   invoices    ClientInvoice[]
   ledger      LedgerEntry[]
   portalUsers ClientUser[]
+
+  reimbursements Reimbursement[]
+  ideas          Idea[]
+  tickets        Ticket[]
+  kpis           Kpi[]
+  ratings        ClientRating[]
 
   // Onboarding.
   teamLeaderId   String?
@@ -282,6 +315,10 @@ model Task {
   todoItems DailyTodoItem[]
 
   createdAt DateTime @default(now())
+
+  nature  String? // kind of work, see src/lib/work-tags.ts
+  jobRole String? // which team function it needs
+  tags    String? // ",tag,tag," for simple searching
 
   @@index([projectId, status])
   @@index([dueDate])
@@ -507,6 +544,7 @@ model Payslip {
 
   // Entered or adjusted for this month.
   lopDays        Float  @default(0) // unpaid days
+  reimbursements Float  @default(0) // approved claims paid with this salary
   bonus          Float  @default(0)
   tds            Float  @default(0)
   otherDeduction Float  @default(0)
@@ -656,6 +694,8 @@ model ChatMessage {
 
   reactions ChatReaction[]
   files     ChatFile[]
+
+  poll ChatPoll?
 
   @@index([parentId])
   @@index([channelId, createdAt])
@@ -1073,6 +1113,295 @@ model ClientUser {
   createdAt          DateTime  @default(now())
 
   @@index([clientId])
+}
+
+// ---------- Claims, reminders, ideas, support ----------
+
+model Reimbursement {
+  id           String    @id @default(cuid())
+  employeeId   String
+  employee     Employee  @relation("Claimant", fields: [employeeId], references: [id], onDelete: Cascade)
+  clientId     String?
+  client       Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  category     String
+  amount       Float
+  spentOn      DateTime
+  description  String
+  receiptName  String?
+  receiptMime  String?
+  receiptData  Bytes?
+  status       String    @default("PENDING") // PENDING | APPROVED | REJECTED | PAID
+  decidedById  String?
+  decidedBy    Employee? @relation("ClaimDecider", fields: [decidedById], references: [id])
+  decidedAt    DateTime?
+  decisionNote String?
+  payslipId    String? // the salary it was paid with
+  createdAt    DateTime  @default(now())
+
+  @@index([employeeId, status])
+  @@index([status])
+}
+
+model Reminder {
+  id          String    @id @default(cuid())
+  title       String
+  note        String?
+  dueAt       DateTime
+  createdById String
+  createdBy   Employee  @relation("ReminderBy", fields: [createdById], references: [id], onDelete: Cascade)
+  assigneeId  String
+  assignee    Employee  @relation("ReminderFor", fields: [assigneeId], references: [id], onDelete: Cascade)
+  notifiedAt  DateTime?
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([assigneeId, doneAt, dueAt])
+}
+
+model Idea {
+  id        String     @id @default(cuid())
+  title     String
+  body      String?
+  clientId  String? // empty for company-wide ideas
+  client    Client?    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    Employee   @relation(fields: [authorId], references: [id])
+  status    String     @default("OPEN") // OPEN | PLANNED
+  postId    String? // the calendar post made from it
+  votes     IdeaVote[]
+  createdAt DateTime   @default(now())
+
+  @@index([clientId])
+}
+
+model IdeaVote {
+  ideaId     String
+  idea       Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([ideaId, employeeId])
+}
+
+model Ticket {
+  id         String          @id @default(cuid())
+  subject    String
+  body       String
+  category   String
+  audience   String // HR | CEO | STRATEGIST | TEAM_LEADER
+  status     String          @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED
+  raisedById String? // staff requests
+  raisedBy   Employee?       @relation("TicketRaiser", fields: [raisedById], references: [id])
+  clientId   String? // client requests and complaints
+  client     Client?         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientName String?
+  assigneeId String?
+  assignee   Employee?       @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  messages   TicketMessage[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([status])
+  @@index([raisedById])
+  @@index([clientId])
+}
+
+model TicketMessage {
+  id         String    @id @default(cuid())
+  ticketId   String
+  ticket     Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     Employee? @relation(fields: [authorId], references: [id])
+  clientName String?
+  body       String
+  internal   Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+
+  @@index([ticketId])
+}
+
+model Festival {
+  id    String   @id @default(cuid())
+  date  DateTime
+  name  String
+  kind  String   @default("FESTIVAL") // FESTIVAL | NATIONAL | OBSERVANCE
+  note  String?
+  check Boolean  @default(false) // date follows the lunar calendar and should be confirmed
+
+  @@unique([date, name])
+}
+
+// ---------- Hiring ----------
+
+model JobOpening {
+  id          String      @id @default(cuid())
+  title       String
+  slug        String      @unique
+  team        String?
+  location    String?
+  type        String      @default("FULL_TIME")
+  description String
+  status      String      @default("DRAFT") // DRAFT | OPEN | CLOSED
+  candidates  Candidate[]
+  createdAt   DateTime    @default(now())
+}
+
+model Candidate {
+  id           String     @id @default(cuid())
+  jobId        String
+  job          JobOpening @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  name         String
+  email        String
+  phone        String?
+  portfolioUrl String?
+  message      String?
+  resumeName   String?
+  resumeMime   String?
+  resumeData   Bytes?
+  source       String     @default("CAREERS_PAGE") // CAREERS_PAGE | WEBSITE | MANUAL
+  stage        String     @default("APPLIED") // APPLIED | SCREENING | INTERVIEW | OFFER | HIRED | REJECTED
+  rating       Int?
+  notes        String?
+  createdAt    DateTime   @default(now())
+
+  @@index([jobId, stage])
+}
+
+// ---------- Calendar and meetings ----------
+
+model CalendarEvent {
+  id         String          @id @default(cuid())
+  title      String
+  kind       String          @default("MEETING") // MEETING | WORK | PERSONAL
+  startsAt   DateTime
+  endsAt     DateTime
+  location   String?
+  meetUrl    String?
+  agenda     String?
+  transcript String?
+  summary    String? // meeting notes
+  isPrivate  Boolean         @default(false)
+  ownerId    String
+  owner      Employee        @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  attendees  EventAttendee[]
+  createdAt  DateTime        @default(now())
+
+  @@index([ownerId, startsAt])
+  @@index([startsAt])
+}
+
+model EventAttendee {
+  eventId    String
+  event      CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, employeeId])
+}
+
+model ChatPoll {
+  id        String      @id @default(cuid())
+  messageId String      @unique
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  question  String
+  options   String // JSON list of choices
+  multiple  Boolean     @default(false)
+  closedAt  DateTime?
+  votes     PollVote[]
+}
+
+model PollVote {
+  pollId     String
+  poll       ChatPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  option     Int
+
+  @@id([pollId, employeeId, option])
+}
+
+// ---------- KPIs, ratings and appraisals ----------
+
+model Kpi {
+  id            String     @id @default(cuid())
+  clientId      String? // empty for company KPIs
+  client        Client?    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name          String
+  unit          String?
+  cadence       String     @default("MONTHLY") // WEEKLY | MONTHLY
+  target        Float
+  lowerIsBetter Boolean    @default(false)
+  jobRole       String? // team function answerable for it
+  values        KpiValue[]
+
+  @@index([clientId])
+}
+
+model KpiValue {
+  kpiId       String
+  kpi         Kpi      @relation(fields: [kpiId], references: [id], onDelete: Cascade)
+  periodStart DateTime
+  value       Float
+
+  @@id([kpiId, periodStart])
+}
+
+// A client's weekly scores, 1 to 5, for the services they take.
+model ClientRating {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  weekStart DateTime
+  overall   Int
+  design    Int?
+  content   Int?
+  video     Int?
+  ads       Int?
+  seo       Int?
+  website   Int?
+  comment   String?
+  byName    String
+  createdAt DateTime @default(now())
+
+  @@unique([clientId, weekStart])
+}
+
+model Kudos {
+  id        String   @id @default(cuid())
+  fromId    String
+  from      Employee @relation("KudosFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId      String
+  to        Employee @relation("KudosTo", fields: [toId], references: [id], onDelete: Cascade)
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([toId, createdAt])
+}
+
+model Appraisal {
+  id         String    @id @default(cuid())
+  employeeId String
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  period     String // "2026-Q4" or "2026-12"
+  scores     String // JSON snapshot of the calculation
+  total      Float
+  adjustment Float     @default(0)
+  comments   String?
+  sharedAt   DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([employeeId, period])
+}
+
+model AssistantTurn {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  role       String // user | assistant
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([employeeId, createdAt])
 }
 
 model Notification {
