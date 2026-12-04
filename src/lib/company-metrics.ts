@@ -43,6 +43,11 @@ export async function companyMetrics(month: string, includeMoney: boolean): Prom
     { label: "Client issues raised", value: raised, kind: "count", hint: `${resolved} resolved in the month` },
     { label: "Ideas added", value: ideas, kind: "count", hint: "On the ideaboard" },
   ];
+  const [leadsIn, leadsWon] = await Promise.all([
+    prisma.lead.count({ where: { duplicateOfId: null, isTest: false, createdAt: instants } }),
+    prisma.lead.count({ where: { duplicateOfId: null, isTest: false, wonAt: instants } }),
+  ]);
+  metrics.push({ label: "New leads", value: leadsIn, kind: "count", hint: `${leadsWon} won in the month` });
   if (includeMoney) {
     metrics.push(
       { label: "Billed", value: invoices?._sum.amount ?? 0, kind: "money", hint: "Invoices dated this month" },

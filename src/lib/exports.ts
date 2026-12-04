@@ -3,6 +3,8 @@ import "server-only";
 import { JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/agency";
 import { grade, periodRange, scorecards } from "@/lib/appraisal";
 import { monthKey, monthRange } from "@/lib/content";
+import { seesAllLeads } from "@/lib/crm";
+import { SOURCE_LABEL, STAGE_LABEL } from "@/lib/crm-shared";
 import { dateOnly } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
 import { isFinance, MODE_LABEL, VENDOR_STATUS } from "@/lib/finance";
@@ -177,6 +179,16 @@ export const EXPORTS: Record<string, ExportInfo> = {
     rows: async (_who, { from, to }) => {
       const list = await prisma.leaveRequest.findMany({ where: { startDate: { lte: to }, endDate: { gte: from } }, include: { employee: true, leaveType: true, approver: true }, orderBy: { startDate: "asc" } });
       return [["Code", "Name", "Type", "From", "To", "Days", "Status", "Decided by", "Reason"], ...list.map((l) => [l.employee.employeeCode, full(l.employee), l.leaveType.name, day(l.startDate), day(l.endDate), l.days, l.status, full(l.approver), l.reason])];
+    },
+  },
+  leads: {
+    title: "Leads",
+    description: "Enquiries received in the dates chosen, with source, campaign, stage and value.",
+    filter: "range",
+    allowed: seesAllLeads,
+    rows: async (_who, { from, to }) => {
+      const list = await prisma.lead.findMany({ where: { duplicateOfId: null, createdAt: { gte: new Date(from.getTime() - 5.5 * 3600_000), lt: new Date(to.getTime() + 18.5 * 3600_000) } }, include: { owner: true }, orderBy: { createdAt: "asc" } });
+      return [["Received", "Name", "Company", "Phone", "Email", "City", "Source", "Campaign", "Stage", "Value", "Owner", "First contacted", "Won on", "Why lost", "Test"], ...list.map((l) => [day(dateOnly(l.createdAt)), l.name, l.company ?? "", l.phone ?? "", l.email ?? "", l.city ?? "", SOURCE_LABEL[l.source] ?? l.source, l.campaign ?? l.utmCampaign ?? "", STAGE_LABEL[l.stage], l.value ?? "", full(l.owner), l.firstContactedAt ? day(dateOnly(l.firstContactedAt)) : "", l.wonAt ? day(dateOnly(l.wonAt)) : "", l.lostReason ?? "", l.isTest ? "Yes" : ""])];
     },
   },
   cash: {

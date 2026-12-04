@@ -29,6 +29,8 @@ import {
   UserPlus,
   CalendarClock,
   CalendarOff,
+  ChartColumn,
+  Contact,
   Banknote,
   Download,
   HandCoins,
@@ -100,6 +102,14 @@ const navGroups = [
   },
 ] as const;
 
+const salesGroup = (showSales: boolean) => ({
+  title: "Sales",
+  items: [
+    { href: "/crm", label: "Leads", icon: Contact },
+    ...(showSales ? [{ href: "/crm/reports", label: "Sales reports", icon: ChartColumn }] : []),
+  ],
+});
+
 const moneyGroup = (showFinance: boolean) => ({
   title: "Money",
   items: [
@@ -119,16 +129,16 @@ const adminGroup = {
 const itemClass = "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200";
 const groupTitleClass = "px-3 pb-1.5 text-[0.65rem] font-semibold tracking-[0.18em] text-sidebar-foreground/55 uppercase";
 
-export function SidebarNav({ onNavigate, showAdmin, showFinance }: { onNavigate?: () => void; showAdmin: boolean; showFinance: boolean }) {
+export function SidebarNav({ onNavigate, showAdmin, showFinance, showSales }: { onNavigate?: () => void; showAdmin: boolean; showFinance: boolean; showSales: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
-      {[...navGroups, moneyGroup(showFinance), ...(showAdmin ? [adminGroup] : [])].map((group) => (
+      {[navGroups[0], salesGroup(showSales), ...navGroups.slice(1), moneyGroup(showFinance), ...(showAdmin ? [adminGroup] : [])].map((group) => (
         <div key={group.title ?? "home"} className="flex flex-col gap-0.5">
           {group.title && <p className={groupTitleClass}>{group.title}</p>}
           {group.items.map(({ href, label, icon: Icon }) => {
-            const isActive = pathname === href || pathname.startsWith(`${href}/`);
+            const isActive = pathname === href || (pathname.startsWith(`${href}/`) && !(href === "/crm" && pathname.startsWith("/crm/reports")));
             return (
               <Link
                 key={href}

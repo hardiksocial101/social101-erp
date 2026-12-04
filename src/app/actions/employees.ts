@@ -31,6 +31,7 @@ function parseForm(formData: FormData) {
   });
 }
 
+const SALES_ONLY = "Only an admin can give or remove the sales role, which opens every lead.";
 const ADMIN_ONLY = "Only an admin can create or change admin accounts.";
 // The accountant role opens the cash register, so only an admin hands it out.
 const ACCOUNTANT_ONLY = "Only an admin can give or remove the accountant role.";
@@ -49,6 +50,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
   }
   if (data.role === "ADMIN" && session.role !== "ADMIN") return { error: ADMIN_ONLY };
   if (data.jobRole === "ACCOUNTANT" && session.role !== "ADMIN") return { error: ACCOUNTANT_ONLY };
+  if (data.jobRole === "SALES" && session.role !== "ADMIN") return { error: SALES_ONLY };
 
   const existing = await prisma.user.findUnique({ where: { email: data.email } });
   if (existing) {
@@ -111,6 +113,7 @@ export async function updateEmployee(
   if ((data.jobRole === "ACCOUNTANT") !== (employee.jobRole === "ACCOUNTANT") && session.role !== "ADMIN") return { error: ACCOUNTANT_ONLY };
   // Whoever can set the accountant's password or email could sign in as them.
   if (employee.jobRole === "ACCOUNTANT" && session.role !== "ADMIN" && (data.password || data.email !== employee.user.email)) return { error: "Only an admin can change the accountant's sign-in details." };
+  if ((data.jobRole === "SALES") !== (employee.jobRole === "SALES") && session.role !== "ADMIN") return { error: SALES_ONLY };
   const isSelf = employee.userId === session.userId;
   if (data.password && isSelf) return { error: "Change your own password from My account." };
 

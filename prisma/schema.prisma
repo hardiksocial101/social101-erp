@@ -60,6 +60,7 @@ model CompanySettings {
   weightIdeas         Int       @default(10)
   daysListVersion     Int       @default(0) // which standard festival and days list has been loaded
   birthdayWishes      Boolean   @default(true) // post a wish in #general on the day
+  leadOwnerId         String? // who new enquiries are given to
   lastBirthdaySweep   DateTime?
 }
 
@@ -174,6 +175,8 @@ model Employee {
   vendorRequests     VendorRequest[]    @relation("VendorRequester")
   vendorDecisions    VendorRequest[]    @relation("VendorDecider")
   cashRecorded       CashEntry[]        @relation("CashRecorder")
+  leadsOwned         Lead[]             @relation("LeadOwner")
+  leadActivities     LeadActivity[]
   cashVoided         CashEntry[]        @relation("CashVoider")
   ledClients         Client[]           @relation("ClientTeamLeader")
   allocations        ClientAllocation[]
@@ -232,6 +235,7 @@ model Client {
   ratings        ClientRating[]
   vendorRequests VendorRequest[]
   cashEntries    CashEntry[]
+  leads          Lead[]
 
   // Onboarding.
   teamLeaderId   String?
@@ -1550,4 +1554,73 @@ model CashEntry {
   createdAt       DateTime       @default(now())
 
   @@index([date])
+}
+
+/// A possible client of Social101, from the website, an ad or entered by hand.
+model Lead {
+  id                String         @id @default(cuid())
+  name              String
+  company           String?
+  phone             String?
+  phoneKey          String? // last ten digits, for spotting repeat enquiries
+  email             String?
+  city              String?
+  services          String? // ",SOCIAL_MEDIA,ADS,"
+  budget            String?
+  message           String?
+  source            String         @default("OTHER")
+  campaign          String?
+  adName            String?
+  utmSource         String?
+  utmMedium         String?
+  utmCampaign       String?
+  clickId           String? // gclid or fbclid
+  pageUrl           String?
+  externalId        String?        @unique // the ad platform's own id, so repeats are ignored
+  needsDetails      Boolean        @default(false) // an ad lead whose answers couldn't be fetched yet
+  isTest            Boolean        @default(false)
+  duplicateOfId     String?
+  stage             String         @default("NEW") // NEW | CONTACTED | MEETING | PROPOSAL | NEGOTIATION | WON | LOST
+  value             Float? // expected or agreed value
+  ownerId           String?
+  owner             Employee?      @relation("LeadOwner", fields: [ownerId], references: [id])
+  nextFollowUpAt    DateTime?
+  followUpAlertedAt DateTime?
+  firstContactedAt  DateTime?
+  lastActivityAt    DateTime       @default(now())
+  wonAt             DateTime?
+  lostAt            DateTime?
+  lostReason        String?
+  clientId          String? // the client made from a won lead
+  client            Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  activities        LeadActivity[]
+  createdAt         DateTime       @default(now())
+
+  @@index([stage])
+  @@index([ownerId])
+  @@index([phoneKey])
+  @@index([email])
+  @@index([createdAt])
+}
+
+model LeadActivity {
+  id        String    @id @default(cuid())
+  leadId    String
+  lead      Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  kind      String // NOTE | CALL | WHATSAPP | EMAIL | MEETING | STAGE | ENQUIRY
+  body      String
+  byId      String?
+  by        Employee? @relation(fields: [byId], references: [id])
+  createdAt DateTime  @default(now())
+
+  @@index([leadId, createdAt])
+}
+
+/// What was spent to bring leads in, by month and source.
+model MarketingSpend {
+  month  String // "YYYY-MM"
+  source String
+  amount Float
+
+  @@id([month, source])
 }

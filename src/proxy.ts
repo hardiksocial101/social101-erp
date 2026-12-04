@@ -4,7 +4,7 @@ import { decrypt } from "@/lib/session";
 const publicRoutes = ["/login", "/login/verify", "/login/authenticator", "/login/new-password", "/setup"];
 // Open to everyone, signed in to the staff app or not: client review pages check their own private
 // token, and the client portal has its own separate sign-in.
-const openPrefixes = ["/review/", "/portal", "/careers"];
+const openPrefixes = ["/review/", "/portal", "/careers", "/enquire"];
 
 export default async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
