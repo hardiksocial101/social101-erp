@@ -1,12 +1,14 @@
 import { createPost } from "@/app/actions/content";
 import { PostForm } from "@/components/content/post-form";
 import { Card, CardContent } from "@/components/ui/card";
+import { awayNotes } from "@/lib/availability";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewPostPage({ searchParams }: { searchParams: Promise<{ client?: string; date?: string }> }) {
   await verifySession();
   const { client, date } = await searchParams;
+  const away = await awayNotes();
   const [clients, employees] = await Promise.all([
     prisma.client.findMany({ where: { status: { not: "CHURNED" } }, orderBy: { name: "asc" } }),
     prisma.employee.findMany({ where: { status: { not: "EXITED" } }, orderBy: { firstName: "asc" } }),
@@ -26,7 +28,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
             <PostForm
               action={createPost}
               clients={clients.map((c) => ({ id: c.id, label: c.name }))}
-              employees={employees.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}` }))}
+              employees={employees.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}${away.has(e.id) ? ` · ${away.get(e.id)}` : ""}` }))}
               defaults={{
                 clientId: clients.some((c) => c.id === client) ? client : undefined,
                 scheduledFor: /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") ? date : undefined,

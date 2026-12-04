@@ -30,14 +30,14 @@ export async function respondToPost(
   if (!link) return { error: "This review link is no longer active." };
 
   const decision = String(formData.get("decision"));
-  if (!["approve", "changes", "comment"].includes(decision)) return { error: "Unknown action." };
+  if (!["approve", "changes", "reject", "comment"].includes(decision)) return { error: "Unknown action." };
 
   const name = ClientNameSchema.safeParse(formData.get("name") ?? "");
   if (!name.success) return { error: name.error.issues[0]?.message };
   const note = NoteSchema.safeParse(formData.get("note") ?? "");
   if (!note.success) return { error: note.error.issues[0]?.message };
   if (decision !== "approve" && !note.data) {
-    return { error: decision === "changes" ? "Tell us what you'd like changed." : "Write your comment first." };
+    return { error: decision === "changes" ? "Tell us what you'd like changed." : decision === "reject" ? "Tell us why you're rejecting it." : "Write your comment first." };
   }
 
   const post = await prisma.socialPost.findFirst({
@@ -65,13 +65,16 @@ export async function respondToPost(
         data:
           decision === "approve"
             ? { status: "APPROVED", approvedAt: new Date(), approvedByName: name.data, reviewDueAt: null }
-            : { status: "CHANGES_REQUESTED", revisionsUsed: { increment: 1 }, reviewDueAt: null },
+            : decision === "reject"
+              ? // Turning a post down outright is always open to the client and doesn't use a revision round.
+                { status: "REJECTED", reviewDueAt: null }
+              : { status: "CHANGES_REQUESTED", revisionsUsed: { increment: 1 }, reviewDueAt: null },
       });
       if (result.count === 0) return false;
       await tx.postActivity.create({
         data: {
           ...entry,
-          kind: decision === "approve" ? "APPROVED" : "CHANGES",
+          kind: decision === "approve" ? "APPROVED" : decision === "reject" ? "REJECTED" : "CHANGES",
           body: note.data || "Approved",
         },
       });
@@ -80,7 +83,7 @@ export async function respondToPost(
     if (!done) return { error: CHANGED };
   }
 
-  const what = { approve: "approved", changes: "asked for changes on", comment: "commented on" }[decision as "approve" | "changes" | "comment"];
+  const what = { approve: "approved", changes: "asked for changes on", reject: "rejected", comment: "commented on" }[decision as "approve" | "changes" | "reject" | "comment"];
   await notify([post.createdById, post.assigneeId, ...(await contentSignOffIds(link.client))], {
     type: "CLIENT_RESPONSE",
     title: `${link.client.name} ${what} ${post.title}`,

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -5,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LeaveRequestForm } from "@/components/leave/leave-request-form";
 import { ApprovalActions } from "@/components/leave/approval-actions";
 import { verifySession } from "@/lib/dal";
+import { leaveBetween, shortRange } from "@/lib/availability";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate } from "@/lib/date";
 import { ensureLeaveBalances } from "@/lib/leave-balances";
@@ -55,12 +57,18 @@ export default async function LeavePage() {
       orderBy: { createdAt: "asc" },
     });
   }
+  const others = await Promise.all(
+    pendingApprovals.map(async (r) => [r.id, (await leaveBetween(r.startDate, r.endDate)).map((l) => `${l.employee.firstName} (${shortRange(l.startDate, l.endDate)})`).join(", ")] as const)
+  );
+  const alsoAway = new Map(others);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="page-title">Leave</h1>
-        <p className="text-sm text-neutral-500">{year} leave balances and requests</p>
+        <p className="text-sm text-neutral-500">
+          {year} leave balances and requests · <Link href="/availability" className="font-semibold text-primary hover:underline">See who&apos;s away</Link>
+        </p>
       </div>
 
       <Tabs defaultValue="mine">
@@ -161,6 +169,7 @@ export default async function LeavePage() {
                         <TableCell>{r.leaveType.name}</TableCell>
                         <TableCell className="text-sm text-neutral-500">
                           {formatDate(r.startDate)} – {formatDate(r.endDate)} ({r.days}d)
+                          {alsoAway.get(r.id) && <p className="mt-1 text-xs whitespace-normal text-warning">Already away then: {alsoAway.get(r.id)}</p>}
                         </TableCell>
                         <TableCell className="text-sm text-neutral-500">{r.reason}</TableCell>
                         <TableCell>

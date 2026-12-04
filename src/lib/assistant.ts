@@ -4,7 +4,9 @@ import { JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/agency";
 import { monthKey } from "@/lib/content";
 import { dateOnly, formatDate, formatDateTime } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
+import { leaveBetween, shortRange } from "@/lib/availability";
 import { ensureDaysList } from "@/lib/days";
+import { forRole } from "@/lib/learning";
 import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -80,6 +82,7 @@ export async function assistantData(session: SessionPayload) {
     section("My reminders", reminders.map((r) => `- ${r.title}, ${formatDateTime(r.dueAt)}`)),
     section("My upcoming meetings", events.map((e) => `- ${e.title}, ${formatDateTime(e.startsAt)}`)),
     section("My leave left this year", balances.map((b) => `- ${b.leaveType.name}: ${b.allocated + b.carriedOver - b.used} days`)),
+    section("Who is on leave in the next 30 days", (await leaveBetween(today, new Date(today.getTime() + 30 * 86_400_000))).map((l) => `- ${l.employee.firstName} ${l.employee.lastName}: ${shortRange(l.startDate, l.endDate)}`)),
     section("Upcoming holidays", holidays.map((h) => `- ${formatDate(h.date)} ${h.name}`)),
     section("Festivals and special days, next 90 days", festivals.map((f) => `- ${formatDate(f.date)} ${f.name}${f.check ? " (date to be confirmed)" : ""}`)),
     section("People", people.map((p) => `- ${name(p)}: ${p.designation}${p.department ? `, ${p.department.name}` : ""}`)),
@@ -101,6 +104,9 @@ export async function assistantData(session: SessionPayload) {
       ].filter(Boolean))
     ),
     section("Open ideas", ideas.map((i) => `- ${i.client?.name ?? "Social101"}: ${i.title}${i.body ? ` — ${clip(i.body, 200)}` : ""}`)),
+    section("Team links", (await prisma.resource.findMany({ orderBy: { title: "asc" }, take: 60 })).map((r) => `- ${r.title} (${r.category}): ${r.url}${r.description ? ` — ${clip(r.description, 150)}` : ""}`)),
+    ...(await prisma.learningModule.findMany({ where: forRole(employee.jobRole), include: { lessons: { orderBy: { position: "asc" }, select: { title: true, body: true } } }, orderBy: { title: "asc" }, take: 40 }))
+      .map((m) => section(`Learning module: ${m.title}`, m.lessons.map((l) => `${l.title}: ${clip(l.body, 3000) || "(video or file)"}`))),
     ...documents.map((d) => section(`Document: ${d.title} (${d.category})`, [clip(d.issues[0]?.renderedBody ?? (d.category === "LETTER" ? "" : d.body), 8000) || clip(d.description, 500) || "No text, only an attached file or video."])),
   ];
 

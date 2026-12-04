@@ -52,7 +52,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       orderBy: [{ scheduledFor: "asc" }, { scheduledTime: "asc" }],
     }),
     prisma.socialPost.findMany({
-      where: { ...byClient, status: { in: ["INTERNAL_REVIEW", "CLIENT_REVIEW", "CHANGES_REQUESTED"] } },
+      where: { ...byClient, status: { in: ["INTERNAL_REVIEW", "CLIENT_REVIEW", "CHANGES_REQUESTED", "REJECTED"] } },
       select: { status: true, reviewDueAt: true },
     }),
   ]);
@@ -67,6 +67,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
     { key: "INTERNAL_REVIEW", label: "Waiting for internal review" },
     { key: "CLIENT_REVIEW", label: "Waiting for clients" },
     { key: "CHANGES_REQUESTED", label: "Changes requested" },
+    { key: "REJECTED", label: "Rejected" },
   ];
   const overdue = waiting.filter((p) => isReviewOverdue(p)).length;
 
@@ -97,7 +98,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tiles.map((t) => (
           <Link key={t.key} href={href({ status: status === t.key ? "" : t.key })}>
             <Card className={cn("h-full transition-transform hover:-translate-y-0.5", status === t.key && "ring-2 ring-primary")}>

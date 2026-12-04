@@ -1,5 +1,5 @@
 // Rules for the content calendar and client approval. Shared by pages and actions.
-export const PostStatus = ["DRAFT", "INTERNAL_REVIEW", "CLIENT_REVIEW", "CHANGES_REQUESTED", "APPROVED", "PUBLISHED"] as const;
+export const PostStatus = ["DRAFT", "INTERNAL_REVIEW", "CLIENT_REVIEW", "CHANGES_REQUESTED", "APPROVED", "PUBLISHED", "REJECTED"] as const;
 export type PostStatus = (typeof PostStatus)[number];
 
 export const Platform = ["INSTAGRAM", "FACEBOOK", "LINKEDIN", "X", "YOUTUBE"] as const;
@@ -14,6 +14,7 @@ export const STATUS_META: Record<PostStatus, { label: string; chip: string; dot:
   CHANGES_REQUESTED: { label: "Changes requested", chip: "bg-[#fbe4e1] text-destructive", dot: "bg-destructive" },
   APPROVED: { label: "Approved", chip: "bg-[#e6f0e4] text-success", dot: "bg-success" },
   PUBLISHED: { label: "Published", chip: "bg-primary text-primary-foreground", dot: "bg-primary" },
+  REJECTED: { label: "Rejected", chip: "bg-destructive text-white", dot: "bg-destructive" },
 };
 
 export const PLATFORM_LABEL: Record<Platform, string> = {

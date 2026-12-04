@@ -1,5 +1,6 @@
 import "server-only";
 
+import { leaveDays } from "@/lib/availability";
 import { monthKey, monthRange, shiftMonth } from "@/lib/content";
 import { dateOnly } from "@/lib/date";
 import { achievement } from "@/lib/kpis";
@@ -88,6 +89,7 @@ export async function scorecards(periodKey: string, employeeIds: string[]) {
   ]);
 
   const holidayTimes = new Set(holidays.map((h) => h.date.getTime()));
+  const onLeave = await leaveDays(employeeIds, period.start, period.end);
   const [openHour, openMinute] = settings.officeStart.split(":").map(Number);
   const latestIn = openHour * 60 + openMinute + settings.graceMinutes;
   const minutesInIndia = (d: Date) => Math.floor((d.getTime() + IST) / 60_000) % 1440;
@@ -106,7 +108,7 @@ export async function scorecards(periodKey: string, employeeIds: string[]) {
       const first = person.dateOfJoining > period.start ? dateOnly(person.dateOfJoining) : period.start;
       const dayScores: number[] = [];
       for (let t = first.getTime(); t < until.getTime() && (!person.dateOfExit || t <= person.dateOfExit.getTime()); t += 86_400_000) {
-        if (!isWorkday(new Date(t)) || holidayTimes.has(t) || off.has(t)) continue;
+        if (!isWorkday(new Date(t)) || holidayTimes.has(t) || off.has(t) || onLeave.get(id)?.has(t)) continue;
         const todo = todos.find((l) => l.employeeId === id && l.date.getTime() === t);
         dayScores.push(scoreDay(todo, reports.some((r) => r.employeeId === id && r.date.getTime() === t)).score);
       }

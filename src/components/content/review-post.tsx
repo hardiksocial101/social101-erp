@@ -79,6 +79,19 @@ export function ReviewResponse({
             <Button type="submit" name="decision" value="changes" size="lg" variant="outline" disabled={pending || revisionsLeft === 0}>
               Request changes
             </Button>
+            <Button
+              type="submit"
+              name="decision"
+              value="reject"
+              size="lg"
+              variant="destructive"
+              disabled={pending}
+              onClick={(e) => {
+                if (!window.confirm("Reject this post? It won't be published unless the team prepares it again.")) e.preventDefault();
+              }}
+            >
+              Reject
+            </Button>
           </>
         )}
         <Button type="submit" name="decision" value="comment" size="lg" variant="ghost" disabled={pending}>

@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NewTaskForm } from "@/components/tasks/new-task-form";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
+import { awayNotes } from "@/lib/availability";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { canCreateTask, canManageProject, canUpdateTaskProgress } from "@/lib/permissions";
@@ -33,6 +34,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     },
   });
   if (!project) notFound();
+  const away = await awayNotes();
 
   const memberIds = project.members.map((m) => m.employeeId);
   const canManage = canManageProject(session, project);
@@ -89,7 +91,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               projectId={project.id}
               members={project.members.map((m) => ({
                 id: m.employeeId,
-                label: `${m.employee.firstName} ${m.employee.lastName}`,
+                label: `${m.employee.firstName} ${m.employee.lastName}${away.has(m.employeeId) ? ` · ${away.get(m.employeeId)}` : ""}`,
               }))}
             />
           </CardContent>

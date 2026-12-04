@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,14 +38,17 @@ export function ActionForm({
   resetKey?: string | number;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  // Several forms can share a page, so field ids are made unique to each.
+  const prefix = useId();
   return (
     <form action={formAction} onReset={(e) => e.preventDefault()} className="space-y-4">
       <div key={resetKey} className="grid gap-4 sm:grid-cols-2">
         {fields.map((f) => {
-          const common = { id: f.name, name: f.name, required: f.required, defaultValue: f.defaultValue, placeholder: f.placeholder };
+          const id = `${prefix}${f.name}`;
+          const common = { id, name: f.name, required: f.required, defaultValue: f.defaultValue, placeholder: f.placeholder };
           return (
             <div key={f.name} className={cn("space-y-2", (f.wide || f.type === "textarea") && "sm:col-span-2")}>
-              <Label htmlFor={f.name}>{f.label}</Label>
+              <Label htmlFor={id}>{f.label}</Label>
               {f.type === "textarea" ? (
                 <Textarea {...common} rows={4} />
               ) : f.type === "select" ? (
@@ -53,7 +56,7 @@ export function ActionForm({
                   {f.options?.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               ) : f.type === "file" ? (
-                <input id={f.name} name={f.name} type="file" required={f.required} accept={f.accept} className="block max-w-full text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border file:border-input file:bg-card file:px-4 file:py-1.5 file:text-sm" />
+                <input id={id} name={f.name} type="file" required={f.required} accept={f.accept} className="block max-w-full text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border file:border-input file:bg-card file:px-4 file:py-1.5 file:text-sm" />
               ) : (
                 <Input {...common} type={f.type ?? "text"} step={f.type === "number" ? "any" : undefined} min={f.type === "number" ? 0 : undefined} autoComplete={f.type === "password" ? "new-password" : undefined} />
               )}

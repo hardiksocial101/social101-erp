@@ -10,6 +10,7 @@ import { StatusChip } from "@/components/content/status-chip";
 import { WorkflowPanel } from "@/components/content/workflow-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EDITABLE_STATUSES, isReviewOverdue, parsePlatforms, PLATFORM_LABEL, type PostStatus } from "@/lib/content";
+import { awayNotes } from "@/lib/availability";
 import { verifySession } from "@/lib/dal";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { canEditPost, canSignOffContent } from "@/lib/permissions";
@@ -46,7 +47,10 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
     if (canEdit) steps.push("publish");
     if (signOff) steps.push("reopen");
   }
+  if (signOff && status !== "PUBLISHED" && status !== "REJECTED") steps.push("reject");
+  if (status === "REJECTED" && canEdit) steps.push("rework");
 
+  const away = await awayNotes();
   const employees = editable
     ? await prisma.employee.findMany({ where: { status: { not: "EXITED" } }, orderBy: { firstName: "asc" } })
     : [];
@@ -92,7 +96,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 <PostForm
                   key={post.updatedAt.getTime()}
                   action={updatePost.bind(null, post.id)}
-                  employees={employees.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}` }))}
+                  employees={employees.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}${away.has(e.id) ? ` · ${away.get(e.id)}` : ""}` }))}
                   defaults={{
                     title: post.title,
                     caption: post.caption,
@@ -114,7 +118,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     </FileLink>
                   )}
                   {!EDITABLE_STATUSES.includes(status) && (
-                    <p className="text-xs text-neutral-500">Locked, so the client approves exactly what you see here.</p>
+                    <p className="text-xs text-neutral-500">{status === "REJECTED" ? "Rejected. Rework it as a draft to edit it again." : "Locked, so the client approves exactly what you see here."}</p>
                   )}
                 </div>
               )}

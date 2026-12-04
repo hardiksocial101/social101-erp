@@ -1,5 +1,6 @@
 import "server-only";
 
+import { awayNotes } from "@/lib/availability";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -20,5 +21,6 @@ export async function workClients(session: SessionPayload) {
 
 export async function peopleOptions() {
   const people = await prisma.employee.findMany({ where: { status: { not: "EXITED" } }, orderBy: { firstName: "asc" } });
-  return people.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}${e.designation ? ` · ${e.designation}` : ""}` }));
+  const away = await awayNotes();
+  return people.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}${e.designation ? ` · ${e.designation}` : ""}${away.has(e.id) ? ` · ${away.get(e.id)}` : ""}` }));
 }

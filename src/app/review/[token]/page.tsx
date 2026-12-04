@@ -50,7 +50,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
   const waiting = visible.filter((p) => p.status === "CLIENT_REVIEW");
   const approved = visible.filter((p) => p.status === "APPROVED");
   const published = visible.filter((p) => p.status === "PUBLISHED").reverse().slice(0, 10);
-  const revising = posts.filter((p) => !CLIENT_VISIBLE_STATUSES.includes(p.status as PostStatus));
+  const rejected = posts.filter((p) => p.status === "REJECTED");
+  const revising = posts.filter((p) => p.status !== "REJECTED" && !CLIENT_VISIBLE_STATUSES.includes(p.status as PostStatus));
 
   const section = (title: string, list: typeof visible) =>
     list.length > 0 && (
@@ -153,6 +154,18 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
             <div key={p.id} className="flex flex-wrap justify-between gap-2 rounded-2xl border bg-card p-4 text-sm">
               <span className="font-medium break-words">{p.title}</span>
               <span className="text-neutral-500">{formatDate(p.scheduledFor)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {rejected.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Rejected</h2>
+          {rejected.map((p) => (
+            <div key={p.id} className="flex flex-wrap justify-between gap-2 rounded-2xl border bg-card p-4 text-sm">
+              <span className="font-medium break-words">{p.title}</span>
+              <span className="text-neutral-500">{formatDate(p.scheduledFor)} · not going ahead</span>
             </div>
           ))}
         </section>

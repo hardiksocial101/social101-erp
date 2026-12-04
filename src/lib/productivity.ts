@@ -1,5 +1,6 @@
 import "server-only";
 
+import { leaveDays } from "@/lib/availability";
 import { prisma } from "@/lib/prisma";
 import { dateOnly } from "@/lib/date";
 import { isWorkday } from "@/lib/week";
@@ -32,6 +33,8 @@ export async function getDailyProductivity(employeeId: string, from: Date, to: D
     }),
   ]);
 
+  const away = (await leaveDays([employeeId], dateOnly(from), dateOnly(to))).get(employeeId)!;
+
   const todoByDate = new Map(todoLists.map((t) => [t.date.getTime(), t]));
   const reportDates = new Set(reports.map((r) => r.date.getTime()));
 
@@ -40,7 +43,7 @@ export async function getDailyProductivity(employeeId: string, from: Date, to: D
   const end = dateOnly(to);
 
   while (cursor <= end) {
-    if (isWorkday(cursor)) {
+    if (isWorkday(cursor) && !away.has(cursor.getTime())) {
       const todo = todoByDate.get(cursor.getTime());
       const todoSubmitted = Boolean(todo?.submittedAt);
       const reportSubmitted = reportDates.has(cursor.getTime());

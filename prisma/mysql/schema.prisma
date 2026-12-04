@@ -167,6 +167,9 @@ model Employee {
   kudosReceived      Kudos[]            @relation("KudosTo")
   appraisals         Appraisal[]
   assistantTurns     AssistantTurn[]
+  resourcesAdded     Resource[]
+  modulesCreated     LearningModule[]
+  lessonProgress     LessonProgress[]
   ledClients         Client[]           @relation("ClientTeamLeader")
   allocations        ClientAllocation[]
   requestsMade       WorkRequest[]      @relation("Requester")
@@ -1421,4 +1424,60 @@ model Notification {
   createdAt DateTime @default(now())
 
   @@index([userId, read])
+}
+
+/// Links the whole team needs: tools, drives, templates, forms.
+model Resource {
+  id          String   @id @default(cuid())
+  title       String
+  url         String @db.Text
+  category    String
+  description String? @db.Text
+  jobRole     String? // empty means everyone
+  pinned      Boolean  @default(false)
+  addedById   String
+  addedBy     Employee @relation(fields: [addedById], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+/// A set of lessons: onboarding, an SOP or a training course.
+model LearningModule {
+  id          String   @id @default(cuid())
+  title       String
+  summary     String? @db.Text
+  category    String   @default("TRAINING") // ONBOARDING | SOP | TRAINING
+  jobRole     String? // empty means everyone
+  required    Boolean  @default(false)
+  published   Boolean  @default(false)
+  createdById String
+  createdBy   Employee @relation(fields: [createdById], references: [id])
+  lessons     Lesson[]
+  createdAt   DateTime @default(now())
+}
+
+model Lesson {
+  id       String           @id @default(cuid())
+  moduleId String
+  module   LearningModule   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title    String
+  body     String? @db.Text
+  videoUrl String? @db.Text
+  linkUrl  String? @db.Text
+  fileName String?
+  mimeType String?
+  fileData Bytes?
+  position Int              @default(0)
+  progress LessonProgress[]
+
+  @@index([moduleId])
+}
+
+model LessonProgress {
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  doneAt     DateTime @default(now())
+
+  @@id([lessonId, employeeId])
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { StatusChip } from "@/components/content/status-chip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isReviewOverdue } from "@/lib/content";
-import { formatDate } from "@/lib/date";
+import { dateOnly, formatDate } from "@/lib/date";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -19,6 +19,7 @@ export async function ContentQueue({ session }: { session: SessionPayload }) {
       OR: [
         { status: "INTERNAL_REVIEW", ...signOff },
         { status: "CHANGES_REQUESTED", ...mine },
+        { status: "REJECTED", scheduledFor: { gte: dateOnly() }, ...mine },
         { status: "CLIENT_REVIEW", reviewDueAt: { lt: new Date() }, ...signOff },
       ],
     },

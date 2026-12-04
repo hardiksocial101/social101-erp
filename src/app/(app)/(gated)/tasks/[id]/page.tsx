@@ -6,10 +6,11 @@ import { CommentForm } from "@/components/tasks/comment-form";
 import { TaskEditForm } from "@/components/tasks/task-edit-form";
 import { tagList } from "@/lib/work-tags";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
+import { awayNotes, leaveBetween, shortRange } from "@/lib/availability";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
-import { formatDate, formatDateTime } from "@/lib/date";
+import { dateOnly, formatDate, formatDateTime } from "@/lib/date";
 import { priorityVariant } from "@/lib/tasks";
 import { humanize } from "@/lib/utils";
 
@@ -26,6 +27,11 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     },
   });
   if (!task) notFound();
+  const away = await awayNotes();
+  // Leave that falls between now and the due date eats into the time left for this task.
+  const clashes = task.dueDate && task.status !== "DONE" && task.dueDate >= dateOnly() && task.assignees.length
+    ? await leaveBetween(dateOnly(), task.dueDate, { employeeIds: task.assignees.map((a) => a.employeeId) })
+    : [];
 
   const assigneeIds = task.assignees.map((a) => a.employeeId);
   const canEdit = canEditTaskDetails(session, task);
@@ -47,6 +53,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
+      {clashes.length > 0 && (
+        <p role="status" className="rounded-xl border border-warning/40 bg-[#fbf0d9] p-3 text-sm text-warning">
+          Plan around leave: {clashes.map((c) => `${c.employee.firstName} is away ${shortRange(c.startDate, c.endDate)}`).join("; ")}.
+        </p>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Details</CardTitle>
@@ -57,7 +69,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               taskId={task.id}
               members={task.project.members.map((m) => ({
                 id: m.employeeId,
-                label: `${m.employee.firstName} ${m.employee.lastName}`,
+                label: `${m.employee.firstName} ${m.employee.lastName}${away.has(m.employeeId) ? ` · ${away.get(m.employeeId)}` : ""}`,
               }))}
               defaults={{
                 title: task.title,

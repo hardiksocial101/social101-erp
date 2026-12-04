@@ -4,6 +4,7 @@ import { resetCalendarFeed } from "@/app/actions/calendar";
 import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { leaveBetween } from "@/lib/availability";
 import { canSeeEvent } from "@/lib/calendar";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate, formatTime } from "@/lib/date";
@@ -33,6 +34,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   });
   const me = await prisma.employee.findUniqueOrThrow({ where: { id: session.employeeId }, select: { calendarToken: true } });
   const days = Array.from({ length: 7 }, (_, i) => new Date(monday.getTime() + i * 86_400_000));
+  const leave = await leaveBetween(days[0], days[6]);
   const shift = (n: number) => `/calendar?week=${new Date(monday.getTime() + n * 7 * 86_400_000).toISOString().slice(0, 10)}&who=${who}`;
   const arrow = "grid size-9 place-items-center rounded-full border border-input bg-card hover:bg-accent";
   const feedPath = me.calendarToken ? `/api/calendar/${me.calendarToken}.ics` : null;
@@ -67,7 +69,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             <Card key={day.getTime()} className={day.getTime() === dateOnly().getTime() ? "ring-primary" : undefined}>
               <CardContent className="space-y-2">
                 <p className="text-xs font-semibold uppercase">{day.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</p>
-                {list.length === 0 && <p className="text-xs text-neutral-400">Free</p>}
+                {leave.some((l) => l.startDate <= day && l.endDate >= day) && (
+                  <p className="rounded-lg bg-accent px-2 py-1 text-xs text-accent-foreground">On leave: {leave.filter((l) => l.startDate <= day && l.endDate >= day).map((l) => l.employee.firstName).join(", ")}</p>
+                )}
+                {list.length === 0 && <p className="text-xs text-neutral-400">{leave.some((l) => l.employeeId === who && l.startDate <= day && l.endDate >= day) ? "On leave" : "Free"}</p>}
                 {list.map((e) => {
                   const visible = canSeeEvent(session, e);
                   const body = (

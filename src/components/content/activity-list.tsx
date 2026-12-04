@@ -11,7 +11,7 @@ export type ActivityEntry = {
   createdAt: Date;
 };
 
-const KIND_NOTE: Record<string, string> = { APPROVED: "approved this", CHANGES: "asked for changes" };
+const KIND_NOTE: Record<string, string> = { APPROVED: "approved this", CHANGES: "asked for changes", REJECTED: "rejected this" };
 
 /** The conversation on a post. `forClient` hides the team-only markers. */
 export function ActivityList({ entries, forClient = false }: { entries: ActivityEntry[]; forClient?: boolean }) {

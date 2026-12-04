@@ -61,7 +61,7 @@ export async function remindersFor(employeeId: string): Promise<Reminder[]> {
 
     if (strategist || leads) {
       const missed = await prisma.socialPost.findMany({
-        where: { clientId: client.id, status: { not: "PUBLISHED" }, scheduledFor: { lt: today, gte: since } },
+        where: { clientId: client.id, status: { notIn: ["PUBLISHED", "REJECTED"] }, scheduledFor: { lt: today, gte: since } },
         orderBy: { scheduledFor: "desc" },
         take: 5,
       });
@@ -72,7 +72,7 @@ export async function remindersFor(employeeId: string): Promise<Reminder[]> {
 
     if (strategist && has("SOCIAL_MEDIA") && day >= CALENDAR_NOTICE_DAY) {
       const { start, end } = monthRange(nextMonth);
-      const posts = await prisma.socialPost.findMany({ where: { clientId: client.id, scheduledFor: { gte: start, lt: end } }, select: { version: true } });
+      const posts = await prisma.socialPost.findMany({ where: { clientId: client.id, status: { not: "REJECTED" }, scheduledFor: { gte: start, lt: end } }, select: { version: true } });
       const unsent = posts.filter((p) => p.version === 0).length;
       if (posts.length === 0 || unsent > 0) {
         const late = day >= CALENDAR_DUE_DAY;

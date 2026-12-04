@@ -148,7 +148,7 @@ export async function removeImage(postId: string, mediaId: string) {
   refresh(postId);
 }
 
-export type PostStep = "submit" | "send" | "return" | "recall" | "reopen" | "publish";
+export type PostStep = "submit" | "send" | "return" | "recall" | "reopen" | "publish" | "reject" | "rework";
 
 const STEPS: Record<PostStep, { from: PostStatus[]; to: PostStatus; needs: "edit" | "signoff"; log: string }> = {
   submit: { from: ["DRAFT", "CHANGES_REQUESTED"], to: "INTERNAL_REVIEW", needs: "edit", log: "Submitted for internal review" },
@@ -157,6 +157,8 @@ const STEPS: Record<PostStep, { from: PostStatus[]; to: PostStatus; needs: "edit
   recall: { from: ["CLIENT_REVIEW"], to: "DRAFT", needs: "signoff", log: "Pulled back from the client" },
   reopen: { from: ["APPROVED"], to: "DRAFT", needs: "signoff", log: "Reopened; it needs approval again" },
   publish: { from: ["APPROVED"], to: "PUBLISHED", needs: "edit", log: "Marked as published" },
+  reject: { from: ["DRAFT", "INTERNAL_REVIEW", "CLIENT_REVIEW", "CHANGES_REQUESTED", "APPROVED"], to: "REJECTED", needs: "signoff", log: "Rejected" },
+  rework: { from: ["REJECTED"], to: "DRAFT", needs: "edit", log: "Taken back to draft to rework" },
 };
 
 /** `seenAt` is the post's last change when the page was loaded, so nobody sends a version they haven't seen. */
@@ -185,6 +187,7 @@ export async function movePost(
   const publishedUrl = PublishedUrlSchema.safeParse(formData.get("publishedUrl") ?? "");
   if (!publishedUrl.success) return { error: publishedUrl.error.issues[0]?.message };
 
+  if (step === "reject" && !note.data) return { error: "Say why you're rejecting it, in the note." };
   if (step === "send" && !post.caption.trim() && !post.assetUrl && post._count.media === 0) {
     return { error: "Add a caption, image or link before sending this to the client." };
   }
@@ -199,7 +202,7 @@ export async function movePost(
           version: { increment: 1 },
           reviewDueAt: new Date(now.getTime() + post.client.reviewWindowHours * 60 * 60 * 1000),
         }),
-        ...(rule.to === "DRAFT" && { reviewDueAt: null, approvedAt: null, approvedByName: null }),
+        ...((rule.to === "DRAFT" || rule.to === "REJECTED") && { reviewDueAt: null, approvedAt: null, approvedByName: null }),
         ...(step === "publish" && { publishedAt: now, publishedUrl: publishedUrl.data || null }),
       },
     });
@@ -214,7 +217,7 @@ export async function movePost(
   const link = `/content/${postId}`;
   if (step === "submit") {
     await notify(await contentSignOffIds(post.client), { type: "CONTENT_REVIEW", title: `Ready for review: ${post.title}`, body: post.client.name, link }, session.employeeId);
-  } else if (step === "return" || step === "recall" || step === "reopen") {
+  } else if (step === "return" || step === "recall" || step === "reopen" || step === "reject") {
     await notify([post.createdById, post.assigneeId], { type: "CONTENT_RETURNED", title: `${rule.log}: ${post.title}`, body: note.data || post.client.name, link }, session.employeeId);
   }
 

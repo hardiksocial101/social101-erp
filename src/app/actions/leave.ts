@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { shortRange } from "@/lib/availability";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
@@ -112,6 +113,8 @@ export async function decideLeaveRequest(
     }
   });
 
+  if (decision === "APPROVED") await tellPlanners(request);
+
   await notify([request.employeeId], {
     type: decision === "APPROVED" ? "LEAVE_APPROVED" : "LEAVE_REJECTED",
     title: `Your leave request was ${decision.toLowerCase()}`,
@@ -120,10 +123,26 @@ export async function decideLeaveRequest(
   });
 
   revalidatePath("/leave");
+  revalidatePath("/availability");
 }
 
 async function resolveApproverIds(managerId: string | null) {
   if (managerId) return [managerId];
   const people = await prisma.employee.findMany({ where: { user: { role: { in: ["ADMIN", "HR"] } } }, select: { id: true } });
   return people.map((p) => p.id);
+}
+
+/** The manager, the leads of the person's clients and the owners of their projects hear about approved leave. */
+async function tellPlanners(request: { employeeId: string; startDate: Date; endDate: Date; employee: { firstName: string; lastName: string; managerId: string | null } }) {
+  const [clients, tasks] = await Promise.all([
+    prisma.client.findMany({ where: { status: "ACTIVE", allocations: { some: { employeeId: request.employeeId } } }, select: { teamLeaderId: true, accountManagerId: true } }),
+    prisma.task.findMany({ where: { status: { not: "DONE" }, dueDate: { gte: request.startDate, lte: request.endDate }, assignees: { some: { employeeId: request.employeeId } } }, select: { project: { select: { ownerId: true } } } }),
+  ]);
+  const planners = [request.employee.managerId, ...clients.flatMap((c) => [c.teamLeaderId, c.accountManagerId]), ...tasks.map((t) => t.project.ownerId)];
+  await notify(planners, {
+    type: "TEAM_LEAVE",
+    title: `${request.employee.firstName} ${request.employee.lastName} is on leave ${shortRange(request.startDate, request.endDate)}`,
+    body: tasks.length ? `${tasks.length} of their open tasks ${tasks.length === 1 ? "falls" : "fall"} due in those dates.` : undefined,
+    link: "/availability",
+  }, request.employeeId);
 }

@@ -13,9 +13,11 @@ const LABELS: Record<PostStep, string> = {
   recall: "Pull back from client",
   reopen: "Reopen for edits",
   publish: "Mark as published",
+  reject: "Reject",
+  rework: "Rework as a draft",
 };
 
-const PRIMARY: PostStep[] = ["submit", "send", "publish"];
+const PRIMARY: PostStep[] = ["submit", "send", "publish", "rework"];
 
 export function WorkflowPanel({
   postId,
@@ -39,11 +41,8 @@ export function WorkflowPanel({
     <div className="space-y-3">
       {steps.length > 0 && (
         <form action={action} key={seenAt} className="space-y-3">
-          {steps.includes("publish") ? (
-            <Input name="publishedUrl" placeholder="Link to the live post (optional)" aria-label="Link to the live post" />
-          ) : (
-            <Textarea name="note" rows={2} maxLength={2000} placeholder="Add a note (optional, team only)" aria-label="Note" />
-          )}
+          {steps.includes("publish") && <Input name="publishedUrl" placeholder="Link to the live post (optional)" aria-label="Link to the live post" />}
+          <Textarea name="note" rows={2} maxLength={2000} placeholder={steps.includes("reject") ? "Add a note (team only). Needed if you reject." : "Add a note (optional, team only)"} aria-label="Note" />
           <div className="flex flex-wrap gap-2">
             {steps.map((step) => (
               <Button
@@ -52,7 +51,7 @@ export function WorkflowPanel({
                 name="step"
                 value={step}
                 disabled={pending}
-                variant={PRIMARY.includes(step) ? "default" : "outline"}
+                variant={step === "reject" ? "destructive" : PRIMARY.includes(step) ? "default" : "outline"}
               >
                 {LABELS[step]}
               </Button>
