@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const showFinance = await isFinance(session);
   const showSales = await seesAllLeads(session);
   const showAdmin = session.role === "ADMIN" || session.role === "HR";
+  const showCeo = session.role === "ADMIN";
 
   // People who aren't gated get the same morning pop-up, which they can skip.
   const today = dateOnly();
@@ -39,10 +40,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex h-20 items-center px-6">
           <Logo />
         </div>
-        <SidebarNav showAdmin={showAdmin} showFinance={showFinance} showSales={showSales} />
+        <SidebarNav showAdmin={showAdmin} showFinance={showFinance} showSales={showSales} showCeo={showCeo} />
         <UserPanel session={session} />
       </aside>
-      <MobileNav showAdmin={showAdmin} showFinance={showFinance} showSales={showSales} footer={<UserPanel session={session} />} />
+      <MobileNav showAdmin={showAdmin} showFinance={showFinance} showSales={showSales} showCeo={showCeo} footer={<UserPanel session={session} />} />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-9">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>

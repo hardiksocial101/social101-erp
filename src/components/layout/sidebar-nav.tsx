@@ -31,6 +31,7 @@ import {
   CalendarOff,
   ChartColumn,
   Contact,
+  Grid3x3,
   Banknote,
   Download,
   HandCoins,
@@ -102,6 +103,11 @@ const navGroups = [
   },
 ] as const;
 
+const ceoGroup = {
+  title: "CEO",
+  items: [{ href: "/allocation", label: "Client allocation", icon: Grid3x3 }],
+};
+
 const salesGroup = (showSales: boolean) => ({
   title: "Sales",
   items: [
@@ -129,12 +135,12 @@ const adminGroup = {
 const itemClass = "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200";
 const groupTitleClass = "px-3 pb-1.5 text-[0.65rem] font-semibold tracking-[0.18em] text-sidebar-foreground/55 uppercase";
 
-export function SidebarNav({ onNavigate, showAdmin, showFinance, showSales }: { onNavigate?: () => void; showAdmin: boolean; showFinance: boolean; showSales: boolean }) {
+export function SidebarNav({ onNavigate, showAdmin, showFinance, showSales, showCeo }: { onNavigate?: () => void; showAdmin: boolean; showFinance: boolean; showSales: boolean; showCeo: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
-      {[navGroups[0], salesGroup(showSales), ...navGroups.slice(1), moneyGroup(showFinance), ...(showAdmin ? [adminGroup] : [])].map((group) => (
+      {[navGroups[0], ...(showCeo ? [ceoGroup] : []), salesGroup(showSales), ...navGroups.slice(1), moneyGroup(showFinance), ...(showAdmin ? [adminGroup] : [])].map((group) => (
         <div key={group.title ?? "home"} className="flex flex-col gap-0.5">
           {group.title && <p className={groupTitleClass}>{group.title}</p>}
           {group.items.map(({ href, label, icon: Icon }) => {

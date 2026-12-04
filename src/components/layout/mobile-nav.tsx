@@ -7,7 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
 
 /** Phone and tablet header with a slide-in menu. `footer` is the signed-in user panel. */
-export function MobileNav({ footer, showAdmin, showFinance, showSales }: { footer: React.ReactNode; showAdmin: boolean; showFinance: boolean; showSales: boolean }) {
+export function MobileNav({ footer, showAdmin, showFinance, showSales, showCeo }: { footer: React.ReactNode; showAdmin: boolean; showFinance: boolean; showSales: boolean; showCeo: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -34,7 +34,7 @@ export function MobileNav({ footer, showAdmin, showFinance, showSales }: { foote
                 <X className="size-5" />
               </Dialog.Close>
             </div>
-            <SidebarNav showAdmin={showAdmin} showFinance={showFinance} showSales={showSales} onNavigate={() => setOpen(false)} />
+            <SidebarNav showAdmin={showAdmin} showFinance={showFinance} showSales={showSales} showCeo={showCeo} onNavigate={() => setOpen(false)} />
             {footer}
           </Dialog.Popup>
         </Dialog.Portal>

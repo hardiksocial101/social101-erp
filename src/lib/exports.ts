@@ -1,6 +1,7 @@
 import "server-only";
 
-import { JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/agency";
+import { CLIENT_ROLES, JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/agency";
+import { allocationSheet, SHORT_ROLE } from "@/lib/allocation";
 import { grade, periodRange, scorecards } from "@/lib/appraisal";
 import { monthKey, monthRange } from "@/lib/content";
 import { seesAllLeads } from "@/lib/crm";
@@ -43,6 +44,19 @@ export const EXPORTS: Record<string, ExportInfo> = {
       return [
         ["Code", "Name", "Email", "Phone", "Designation", "Department", "Team role", "Access", "Employment type", "Status", "Joined", "Left", "Manager", "Birthday"],
         ...people.map((e) => [e.employeeCode, full(e), e.user.email, e.phone ?? "", e.designation, e.department?.name ?? "", role(e.jobRole), e.user.role, e.employmentType, e.status, day(e.dateOfJoining), day(e.dateOfExit), full(e.manager), e.dateOfBirth ? e.dateOfBirth.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : ""]),
+      ];
+    },
+  },
+  allocation: {
+    title: "Master client allocation",
+    description: "Every client with its whole team, services, fee and gaps.",
+    filter: "none",
+    allowed: (who) => who.role === "ADMIN",
+    rows: async () => {
+      const sheet = await allocationSheet("ALL");
+      return [
+        ["Client", "Status", "Services", "Team leader", "Account manager", ...CLIENT_ROLES.map((r) => SHORT_ROLE[r]), "Monthly fee", "Delivered this month", "Promised this month", "Missing"],
+        ...sheet.map((c) => [c.name, c.status, c.services.map((s) => SERVICE_LABEL[s]).join(", "), full(c.leader), full(c.accountManager), ...CLIENT_ROLES.map((r) => c.team[r].map(full).join(", ")), c.fee ?? "", c.delivered, c.promised, c.gaps.map((g) => (g === "TEAM_LEADER" ? "Team leader" : g === "SERVICES" ? "Services" : SHORT_ROLE[g])).join(", ")]),
       ];
     },
   },

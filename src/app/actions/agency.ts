@@ -110,6 +110,7 @@ export async function saveTeam(clientId: string, _state: AgencyState, formData: 
   const added = rows.map((r) => r.employeeId).concat(teamLeaderId ?? []).filter((id) => !before.has(id));
   await notify(added, { type: "CLIENT_ASSIGNED", title: `You're on the ${a.client.name} team`, link: `/clients/${clientId}` }, session.employeeId);
   refresh(clientId);
+  revalidatePath("/allocation");
   return { ok: true };
 }
 
