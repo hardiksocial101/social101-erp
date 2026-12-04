@@ -11,7 +11,7 @@ export async function GET() {
     where: { id: account.employeeId, OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(Date.now() - 45_000) } }] },
     data: { lastSeenAt: new Date() },
   });
-  await fireDueReminders(account.employeeId);
+  await fireDueReminders();
   const [channels, notifications] = await Promise.all([
     chatOverview(account.employeeId),
     prisma.notification.count({ where: { userId: account.userId, read: false } }),
