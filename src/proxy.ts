@@ -27,5 +27,5 @@ export default async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|.*\\.png$|favicon.ico|pdf.worker.min.mjs).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|.*\\.png$|favicon.ico|pdf.worker.min.js).*)"],
 };

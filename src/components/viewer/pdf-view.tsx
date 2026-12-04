@@ -16,7 +16,7 @@ export function PdfView({ src }: { src: string }) {
     let close: (() => void) | undefined;
     (async () => {
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
       // Uploaded files aren't trusted, so the renderer is never allowed to evaluate code from them.
       const task = pdfjs.getDocument({ url: src, isEvalSupported: false });
       close = () => void task.destroy();

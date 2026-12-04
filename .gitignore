@@ -44,7 +44,7 @@ next-env.d.ts
 /src/generated/prisma
 
 # copied from the PDF library at build time
-/public/pdf.worker.min.mjs
+/public/pdf.worker.min.js
 
 # local SQLite dev database
 /dev.db
