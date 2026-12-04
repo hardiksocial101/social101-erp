@@ -44,7 +44,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <Link href={`/chat/${m.channelId}`} className="block rounded-xl border p-3 hover:bg-accent/60">
               <p className="text-xs text-neutral-500">
                 {m.channel.kind === "DIRECT" ? channelTitle(m.channel, session.employeeId) : `#${m.channel.name}`} ·{" "}
-                <strong>{m.author.firstName} {m.author.lastName}</strong> · {formatDateTime(m.createdAt)}
+                <strong>{m.system ? "Social101" : `${m.author.firstName} ${m.author.lastName}`}</strong> · {formatDateTime(m.createdAt)}
               </p>
               <p className="line-clamp-3 text-sm break-words whitespace-pre-wrap">{m.body || m.files.map((f) => f.fileName).join(", ")}</p>
             </Link>

@@ -1,5 +1,7 @@
 import { verifySession } from "@/lib/dal";
 import { sendDailyReminders } from "@/lib/reminders";
+import { sendBirthdayWishes } from "@/lib/birthdays";
+import { isFinance, sendVendorDueAlerts } from "@/lib/finance";
 import { dateOnly, formatDate } from "@/lib/date";
 import { dailyPlanRequired } from "@/lib/gating";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +18,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   await applyMissedWeeklyReportPenalties();
   await sendDailyReminders();
+  await sendBirthdayWishes();
+  await sendVendorDueAlerts();
+  const showFinance = await isFinance(session);
   const showAdmin = session.role === "ADMIN" || session.role === "HR";
 
   // People who aren't gated get the same morning pop-up, which they can skip.
@@ -30,10 +35,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex h-20 items-center px-6">
           <Logo />
         </div>
-        <SidebarNav showAdmin={showAdmin} />
+        <SidebarNav showAdmin={showAdmin} showFinance={showFinance} />
         <UserPanel session={session} />
       </aside>
-      <MobileNav showAdmin={showAdmin} footer={<UserPanel session={session} />} />
+      <MobileNav showAdmin={showAdmin} showFinance={showFinance} footer={<UserPanel session={session} />} />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-9">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>

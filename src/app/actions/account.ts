@@ -109,3 +109,13 @@ export async function setEmailPreference(wanted: boolean) {
   await prisma.employee.update({ where: { id: session.employeeId }, data: { emailNotify: Boolean(wanted) } });
   revalidatePath("/account");
 }
+
+export async function setBirthday(formData: FormData) {
+  const session = await verifySession();
+  const value = String(formData.get("dateOfBirth") ?? "");
+  if (value && !/^(19|20)\d{2}-\d{2}-\d{2}$/.test(value)) return;
+  const dateOfBirth = value ? new Date(value) : null;
+  if (dateOfBirth && (Number.isNaN(dateOfBirth.getTime()) || dateOfBirth > new Date())) return;
+  await prisma.employee.update({ where: { id: session.employeeId }, data: { dateOfBirth } });
+  revalidatePath("/account");
+}

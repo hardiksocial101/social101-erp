@@ -60,6 +60,8 @@ model CompanySettings {
   weightTeamwork      Int       @default(10)
   weightIdeas         Int       @default(10)
   daysListVersion     Int       @default(0) // which standard festival and days list has been loaded
+  birthdayWishes      Boolean   @default(true) // post a wish in #general on the day
+  lastBirthdaySweep   DateTime?
 }
 
 model User {
@@ -170,6 +172,10 @@ model Employee {
   resourcesAdded     Resource[]
   modulesCreated     LearningModule[]
   lessonProgress     LessonProgress[]
+  vendorRequests     VendorRequest[]    @relation("VendorRequester")
+  vendorDecisions    VendorRequest[]    @relation("VendorDecider")
+  cashRecorded       CashEntry[]        @relation("CashRecorder")
+  cashVoided         CashEntry[]        @relation("CashVoider")
   ledClients         Client[]           @relation("ClientTeamLeader")
   allocations        ClientAllocation[]
   requestsMade       WorkRequest[]      @relation("Requester")
@@ -225,6 +231,8 @@ model Client {
   tickets        Ticket[]
   kpis           Kpi[]
   ratings        ClientRating[]
+  vendorRequests VendorRequest[]
+  cashEntries    CashEntry[]
 
   // Onboarding.
   teamLeaderId   String?
@@ -681,6 +689,7 @@ model ChannelMember {
 }
 
 model ChatMessage {
+  system    Boolean   @default(false) // posted by the app itself, such as birthday wishes
   id        String    @id @default(cuid())
   channelId String
   channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
@@ -1480,4 +1489,66 @@ model LessonProgress {
   doneAt     DateTime @default(now())
 
   @@id([lessonId, employeeId])
+}
+
+/// Someone asking the accountant or CEO to pay a vendor, or to be reminded about one.
+model VendorRequest {
+  id            String     @id @default(cuid())
+  kind          String     @default("PAYMENT") // PAYMENT | REMINDER
+  vendorName    String
+  amount        Float?
+  dueDate       DateTime
+  purpose       String @db.Text
+  payDetails    String? @db.Text // how the vendor wants to be paid
+  clientId      String?
+  client        Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  audience      String     @default("ACCOUNTANT") // ACCOUNTANT | CEO | BOTH
+  status        String     @default("PENDING") // PENDING | APPROVED | PAID | REJECTED | DONE
+  fileName      String?
+  mimeType      String?
+  fileData      Bytes?
+  requestedById String
+  requestedBy   Employee   @relation("VendorRequester", fields: [requestedById], references: [id])
+  decidedById   String?
+  decidedBy     Employee?  @relation("VendorDecider", fields: [decidedById], references: [id])
+  decisionNote  String? @db.Text
+  decidedAt     DateTime?
+  paidAt        DateTime?
+  paidMode      String? // CASH | BANK | UPI | CHEQUE
+  paidReference String?
+  lastNudgeAt   DateTime?
+  dueAlertAt    DateTime?
+  cashEntry     CashEntry?
+  createdAt     DateTime   @default(now())
+
+  @@index([status, dueDate])
+  @@index([requestedById])
+}
+
+/// One line of the cash register. Lines are never edited or deleted, only voided with a reason.
+model CashEntry {
+  id              String         @id @default(cuid())
+  number          Int            @unique // voucher number
+  date            DateTime
+  direction       String // IN | OUT
+  amount          Float
+  party           String // received from, or paid to
+  category        String
+  description     String? @db.Text
+  clientId        String?
+  client          Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  fileName        String?
+  mimeType        String?
+  fileData        Bytes?
+  createdById     String
+  createdBy       Employee       @relation("CashRecorder", fields: [createdById], references: [id])
+  voidedAt        DateTime?
+  voidedById      String?
+  voidedBy        Employee?      @relation("CashVoider", fields: [voidedById], references: [id])
+  voidReason      String? @db.Text
+  vendorRequestId String?        @unique
+  vendorRequest   VendorRequest? @relation(fields: [vendorRequestId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+
+  @@index([date])
 }

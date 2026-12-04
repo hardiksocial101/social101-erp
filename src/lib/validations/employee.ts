@@ -23,6 +23,7 @@ export const EmployeeFormSchema = z.object({
   status: z.enum(EmployeeStatus),
   dateOfJoining: z.string().trim().min(1, { message: "Date of joining is required." }),
   phone: z.string().trim().optional().or(z.literal("")),
+  dateOfBirth: z.union([z.literal(""), z.string().regex(/^(19|20)\d{2}-\d{2}-\d{2}$/, "Enter a valid birthday.")]).optional(),
 });
 
 export type EmployeeFormValues = z.infer<typeof EmployeeFormSchema>;

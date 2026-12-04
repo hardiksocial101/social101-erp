@@ -22,7 +22,7 @@ export function googleCalendarLink(e: { title: string; startsAt: Date; endsAt: D
 
 const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\;").slice(0, 800);
 
-export function toIcs(events: { id: string; title: string; startsAt: Date; endsAt: Date; location: string | null; meetUrl: string | null; updated: Date }[]) {
+export function toIcs(events: { id: string; title: string; startsAt: Date; endsAt: Date; location: string | null; meetUrl: string | null; updated: Date }[], allDay: { id: string; title: string; date: Date }[] = []) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -36,6 +36,14 @@ export function toIcs(events: { id: string; title: string; startsAt: Date; endsA
       `DTEND:${stamp(e.endsAt)}`,
       `SUMMARY:${icsText(e.title)}`,
       ...(e.location || e.meetUrl ? [`LOCATION:${icsText([e.location, e.meetUrl].filter(Boolean).join(" "))}`] : []),
+      "END:VEVENT",
+    ]),
+    ...allDay.flatMap((d) => [
+      "BEGIN:VEVENT",
+      `UID:${d.id}@social101`,
+      `DTSTAMP:${stamp(d.date)}`,
+      `DTSTART;VALUE=DATE:${d.date.toISOString().slice(0, 10).replaceAll("-", "")}`,
+      `SUMMARY:${icsText(d.title)}`,
       "END:VEVENT",
     ]),
     "END:VCALENDAR",

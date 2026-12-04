@@ -27,10 +27,13 @@ function parseForm(formData: FormData) {
     dateOfJoining: formData.get("dateOfJoining"),
     phone: formData.get("phone") ?? "",
     jobRole: formData.get("jobRole") ?? "",
+    dateOfBirth: formData.get("dateOfBirth") ?? "",
   });
 }
 
 const ADMIN_ONLY = "Only an admin can create or change admin accounts.";
+// The accountant role opens the cash register, so only an admin hands it out.
+const ACCOUNTANT_ONLY = "Only an admin can give or remove the accountant role.";
 
 export async function createEmployee(_state: EmployeeFormState, formData: FormData): Promise<EmployeeFormState> {
   const session = await requireRole(["ADMIN", "HR"]);
@@ -45,6 +48,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
     return { error: "Set an initial password for the new employee." };
   }
   if (data.role === "ADMIN" && session.role !== "ADMIN") return { error: ADMIN_ONLY };
+  if (data.jobRole === "ACCOUNTANT" && session.role !== "ADMIN") return { error: ACCOUNTANT_ONLY };
 
   const existing = await prisma.user.findUnique({ where: { email: data.email } });
   if (existing) {
@@ -70,6 +74,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
         status: data.status,
         dateOfJoining: new Date(data.dateOfJoining),
         phone: data.phone || null,
+        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
         jobRole: (JobRole as readonly string[]).includes(data.jobRole ?? "") ? data.jobRole : null,
       },
     });
@@ -103,6 +108,9 @@ export async function updateEmployee(
   if ((employee.user.role === "ADMIN" || data.role === "ADMIN") && session.role !== "ADMIN") {
     return { error: ADMIN_ONLY };
   }
+  if ((data.jobRole === "ACCOUNTANT") !== (employee.jobRole === "ACCOUNTANT") && session.role !== "ADMIN") return { error: ACCOUNTANT_ONLY };
+  // Whoever can set the accountant's password or email could sign in as them.
+  if (employee.jobRole === "ACCOUNTANT" && session.role !== "ADMIN" && (data.password || data.email !== employee.user.email)) return { error: "Only an admin can change the accountant's sign-in details." };
   const isSelf = employee.userId === session.userId;
   if (data.password && isSelf) return { error: "Change your own password from My account." };
 
@@ -135,6 +143,7 @@ export async function updateEmployee(
         status: data.status,
         dateOfJoining: new Date(data.dateOfJoining),
         phone: data.phone || null,
+        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
         jobRole: (JobRole as readonly string[]).includes(data.jobRole ?? "") ? data.jobRole : null,
       },
     });

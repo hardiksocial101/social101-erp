@@ -34,6 +34,8 @@ export default async function EmployeeDetailPage({ params }: { params: Promise<{
     ["Manager", employee.manager ? `${employee.manager.firstName} ${employee.manager.lastName}` : "—"],
     ["Employment type", employee.employmentType.replace("_", " ")],
     ["Date of joining", employee.dateOfJoining.toLocaleDateString("en-IN")],
+    // Colleagues see the day; the year is for HR and the person themselves.
+    ["Birthday", employee.dateOfBirth ? employee.dateOfBirth.toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "UTC", ...((canManage || employee.id === session.employeeId) && { year: "numeric" }) }) : "—"],
     ["System role", employee.user.role],
   ];
 

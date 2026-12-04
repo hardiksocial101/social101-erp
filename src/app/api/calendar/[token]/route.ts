@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { upcomingBirthdays } from "@/lib/birthdays";
 import { toIcs } from "@/lib/calendar";
 import { prisma } from "@/lib/prisma";
 
@@ -14,7 +15,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     },
     orderBy: { startsAt: "asc" },
   });
-  return new Response(toIcs(events.map((e) => ({ ...e, updated: e.createdAt }))), {
+  const birthdays = (await upcomingBirthdays(365)).map((b) => ({ id: `birthday-${b.id}-${b.date.getUTCFullYear()}`, title: `🎂 ${b.firstName} ${b.lastName}'s birthday`, date: b.date }));
+  return new Response(toIcs(events.map((e) => ({ ...e, updated: e.createdAt })), birthdays), {
     headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=300" },
   });
 }

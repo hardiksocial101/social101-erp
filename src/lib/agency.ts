@@ -8,8 +8,12 @@ export const JobRole = [
   "PRODUCTION_HEAD",
   "PHOTOGRAPHER",
   "CINEMATOGRAPHER",
+  "ACCOUNTANT",
 ] as const;
 export type JobRole = (typeof JobRole)[number];
+
+/** Roles that can be put on a client's team. */
+export const CLIENT_ROLES = JobRole.filter((r) => r !== "ACCOUNTANT");
 
 export const JOB_LABEL: Record<JobRole, string> = {
   BRAND_STRATEGIST: "Brand Strategist",
@@ -20,6 +24,7 @@ export const JOB_LABEL: Record<JobRole, string> = {
   PRODUCTION_HEAD: "Production Head",
   PHOTOGRAPHER: "Photographer",
   CINEMATOGRAPHER: "Cinematographer",
+  ACCOUNTANT: "Accountant",
 };
 
 export const Service = ["SOCIAL_MEDIA", "ADS", "SEO", "WEBSITE", "PRODUCTION", "BRANDING"] as const;

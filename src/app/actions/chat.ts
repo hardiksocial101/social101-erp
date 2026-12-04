@@ -106,7 +106,7 @@ export async function editMessage(messageId: string, text: string) {
   if (!body) return { error: "A message can't be empty. Delete it instead." };
   if (body.length > MAX_MESSAGE_LENGTH) return { error: `Messages can be up to ${MAX_MESSAGE_LENGTH} characters.` };
   const message = await readableMessage(session.employeeId, messageId);
-  if (!message || message.authorId !== session.employeeId) return { error: "You can only edit your own messages." };
+  if (!message || message.system || message.authorId !== session.employeeId) return { error: "You can only edit your own messages." };
   await prisma.chatMessage.update({ where: { id: messageId }, data: { body, editedAt: new Date() } });
   return { message: await fresh(messageId) };
 }
@@ -151,7 +151,7 @@ export async function deleteMessage(messageId: string) {
   const session = await verifySession();
   const message = await prisma.chatMessage.findUnique({ where: { id: messageId } });
   if (!message || !(await accessibleChannel(session.employeeId, message.channelId))) return { error: "Message not found." };
-  if (message.authorId !== session.employeeId && session.role !== "ADMIN") return { error: "You can only delete your own messages." };
+  if ((message.system || message.authorId !== session.employeeId) && session.role !== "ADMIN") return { error: "You can only delete your own messages." };
   await prisma.$transaction([
     prisma.chatFile.deleteMany({ where: { messageId } }),
     prisma.chatReaction.deleteMany({ where: { messageId } }),

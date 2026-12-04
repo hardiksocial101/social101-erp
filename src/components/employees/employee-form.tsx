@@ -71,6 +71,11 @@ export function EmployeeForm({
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor="dateOfBirth">Birthday</Label>
+        <Input id="dateOfBirth" name="dateOfBirth" type="date" defaultValue={defaultValues?.dateOfBirth ?? ""} />
+      </div>
+
+      <div className="space-y-2">
         <Label htmlFor="jobRole">Team role</Label>
         <select id="jobRole" name="jobRole" defaultValue={defaultValues?.jobRole ?? ""} className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-sm">
           <option value="">Not part of a client team</option>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { DeliverableKind, JOB_LABEL, JobRole, KIND_LABEL, Service, SERVICE_LABEL } from "@/lib/agency";
+import { DeliverableKind, JOB_LABEL, KIND_LABEL, Service, SERVICE_LABEL, CLIENT_ROLES } from "@/lib/agency";
 
 function Feedback({ state }: { state: AgencyState }) {
   if (state?.error) return <p role="alert" className="text-sm text-destructive">{state.error}</p>;
@@ -116,7 +116,7 @@ export function TeamForm({
         </select>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {JobRole.map((role) => {
+        {CLIENT_ROLES.map((role) => {
           // People with this team role come first; anyone already allocated stays listed.
           const suited = people.filter((p) => p.jobRole === role || allocated.some((a) => a.jobRole === role && a.employeeId === p.id));
           return (

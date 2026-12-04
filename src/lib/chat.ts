@@ -94,6 +94,7 @@ export const messageInclude = {
 type Row = {
   id: string;
   parentId: string | null;
+  system: boolean;
   authorId: string;
   body: string;
   createdAt: Date;
@@ -119,8 +120,9 @@ export function toView(m: Row): ChatMessageView {
   return {
     id: m.id,
     parentId: m.parentId,
-    authorId: m.authorId,
-    authorName: `${m.author.firstName} ${m.author.lastName}`,
+    // Messages the app posts belong to nobody, so no one is offered an edit button on them.
+    authorId: m.system ? "system" : m.authorId,
+    authorName: m.system ? "Social101" : `${m.author.firstName} ${m.author.lastName}`,
     body: deleted ? "" : m.body,
     deleted,
     edited: !deleted && Boolean(m.editedAt),
