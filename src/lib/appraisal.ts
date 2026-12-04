@@ -5,7 +5,7 @@ import { dateOnly } from "@/lib/date";
 import { achievement } from "@/lib/kpis";
 import { prisma } from "@/lib/prisma";
 import { scoreDay } from "@/lib/productivity";
-import { RATING_FIELDS, type RatingKey } from "@/lib/ratings";
+import type { RatingKey } from "@/lib/ratings";
 import { getSettings } from "@/lib/settings";
 import { isWorkday } from "@/lib/week";
 

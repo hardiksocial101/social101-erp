@@ -52,8 +52,11 @@ export async function receiveApplication(slug: string, formData: FormData, sourc
     ? await prisma.candidate.update({ where: { id: existing.id }, data })
     : await prisma.candidate.create({ data: { ...data, jobId: job.id, email: v.data.email, source } });
 
-  const hr = await prisma.employee.findMany({ where: { user: { role: { in: ["HR", "ADMIN"] } } }, select: { id: true } });
-  await notify(hr.map((p) => p.id), { type: "CANDIDATE", title: `Application for ${job.title}: ${candidate.name}`, link: `/hiring/candidates/${candidate.id}` });
+  // A resubmission is only worth another alert when the resume itself has changed.
+  if (!existing?.resumeData || Buffer.compare(existing.resumeData, resumeData) !== 0) {
+    const hr = await prisma.employee.findMany({ where: { user: { role: { in: ["HR", "ADMIN"] } } }, select: { id: true } });
+    await notify(hr.map((p) => p.id), { type: "CANDIDATE", title: `${existing ? "Updated application" : "Application"} for ${job.title}: ${candidate.name}`, link: `/hiring/candidates/${candidate.id}` });
+  }
   if (!existing) {
     const company = (await getSettings()).name;
     after(async () => {

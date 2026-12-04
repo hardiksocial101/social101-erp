@@ -26,7 +26,7 @@ export async function payslipPdf(payslipId: string) {
     page.drawText(printable(value).slice(0, 90), { x, y, size, font, color });
   const right = (value: string, font = regular, size = 10) =>
     page.drawText(printable(value), { x: 545 - font.widthOfTextAtSize(printable(value), size), y, size, font, color: ink });
-  const rule = () => page.drawLine({ start: { x: 50, y: y + 6 }, end: { x: 545, y: y + 6 }, thickness: 0.6, color: rgb(0.85, 0.8, 0.7) });
+  const rule = (above = 6) => page.drawLine({ start: { x: 50, y: y + above }, end: { x: 545, y: y + above }, thickness: 0.6, color: rgb(0.85, 0.8, 0.7) });
 
   text(settings.name, 50, 18, bold, orange);
   right(`Payslip - ${month}`, bold, 12);
@@ -58,7 +58,7 @@ export async function payslipPdf(payslipId: string) {
       right(money(line.amount));
     }
     y -= 19;
-    rule();
+    rule(13);
     text("Total", 50, 10, bold);
     right(money(total), bold);
   };

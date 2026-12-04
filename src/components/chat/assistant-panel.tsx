@@ -15,7 +15,10 @@ export function AssistantPanel({ turns, enabled }: { turns: { id: string; role: 
   const box = useRef<HTMLFormElement>(null);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [turns.length, pending]);
+  useEffect(() => {
+    // Braces matter: some browsers return a promise here, which React would treat as a cleanup function.
+    end.current?.scrollIntoView({ block: "end" });
+  }, [turns.length, pending]);
 
   const bubble = (role: string) => cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm break-words whitespace-pre-wrap", role === "user" ? "ml-auto bg-primary text-primary-foreground" : "bg-muted");
 
