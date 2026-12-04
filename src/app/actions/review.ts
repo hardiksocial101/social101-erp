@@ -3,6 +3,7 @@
 // Actions available to a client through a private review link, without an account.
 // Everything here must be authorised by the token alone.
 import { revalidatePath } from "next/cache";
+import { record } from "@/lib/audit";
 import { CLIENT_VISIBLE_STATUSES } from "@/lib/content";
 import { allowAttempt, clientIp } from "@/lib/login-throttle";
 import { contentSignOffIds, notify } from "@/lib/notify";
@@ -83,6 +84,7 @@ export async function respondToPost(
     if (!done) return { error: CHANGED };
   }
 
+  await record({ name: `${name.data} (client, ${link.client.name})` }, "CLIENT_SAID", `${decision === "comment" ? "Commented on" : decision === "approve" ? "Approved" : decision === "reject" ? "Rejected" : "Asked for changes to"} “${post.title}”`);
   const what = { approve: "approved", changes: "asked for changes on", reject: "rejected", comment: "commented on" }[decision as "approve" | "changes" | "reject" | "comment"];
   await notify([post.createdById, post.assigneeId, ...(await contentSignOffIds(link.client))], {
     type: "CLIENT_RESPONSE",

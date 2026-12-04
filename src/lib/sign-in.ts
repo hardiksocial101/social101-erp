@@ -2,14 +2,16 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { notify } from "@/lib/notify";
+import { record } from "@/lib/audit";
 import { canSignIn } from "@/lib/account";
 import { dateOnly } from "@/lib/date";
-import { rememberDevice } from "@/lib/known-device";
+import { rememberDevice, isKnownDevice } from "@/lib/known-device";
 import { clearPendingLogin } from "@/lib/pending-login";
 import { prisma } from "@/lib/prisma";
 import { createSession, type Role } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
-import { needsTwoStep, sessionLimits } from "@/lib/sign-in-rules";
+import { needsTwoStep, sessionLimits, TWO_STEP_ROLES } from "@/lib/sign-in-rules";
 
 /**
  * Last step, once every required factor has been checked by the caller: choose a new password if
@@ -22,6 +24,12 @@ export async function completeSignIn(userId: string): Promise<never> {
   if (user.mustChangePassword) redirect("/login/new-password");
 
   await startSession(user.id);
+  const known = await isKnownDevice(user.id);
+  const me = { employeeId: user.employee.id, name: `${user.employee.firstName} ${user.employee.lastName}` };
+  await record(me, "SIGN_IN", known ? "Signed in" : "Signed in from a new browser");
+  if (!known && TWO_STEP_ROLES.includes(user.role as Role)) {
+    await notify([me.employeeId], { type: "SECURITY", title: "New sign-in to your account", body: "If this wasn't you, change your password and tell an admin.", link: "/account" });
+  }
   await rememberDevice(user.id);
 
   // First login of the day is the employee's in-time; later logins never overwrite it.

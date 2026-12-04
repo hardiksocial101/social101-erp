@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { record } from "@/lib/audit";
 import { clientScope, postScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { EDITABLE_STATUSES, MAX_IMAGE_BYTES, MAX_IMAGES_PER_POST, type PostStatus } from "@/lib/content";
@@ -11,7 +12,7 @@ import { contentSignOffIds, notify } from "@/lib/notify";
 import { canEditPost, canSignOffContent } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
-import { newReviewToken } from "@/lib/review-link";
+import { newReviewToken, reviewLinkExpiry } from "@/lib/review-link";
 import { ApprovalRulesSchema, NoteSchema, PostFormSchema, PublishedUrlSchema } from "@/lib/validations/content";
 
 export type ContentActionState = { error?: string; ok?: boolean } | undefined;
@@ -274,8 +275,9 @@ export async function createReviewLink(clientId: string, _state: ContentActionSt
 
   const label = String(formData.get("label") ?? "").trim().slice(0, 80) || "Client review link";
   await prisma.reviewLink.create({
-    data: { clientId, label, token: newReviewToken(), createdById: allowed.session.employeeId },
+    data: { clientId, label, token: newReviewToken(), createdById: allowed.session.employeeId, expiresAt: reviewLinkExpiry() },
   });
+  await record(allowed.session, "CLIENT", `Made a review link for ${allowed.client.name}`);
   revalidatePath(`/clients/${clientId}`);
   return { ok: true };
 }
@@ -284,6 +286,17 @@ export async function revokeReviewLink(clientId: string, linkId: string) {
   await requireModule("content");
   if (!(await signOffClient(clientId))) return { error: "You can't manage links for this client." };
   await prisma.reviewLink.updateMany({ where: { id: linkId, clientId, revokedAt: null }, data: { revokedAt: new Date() } });
+  await record(await verifySession(), "CLIENT", "Switched off a review link");
+  revalidatePath(`/clients/${clientId}`);
+}
+
+/** Gives a link another ninety days, including one that has run out. */
+export async function extendReviewLink(clientId: string, linkId: string) {
+  await requireModule("content");
+  const allowed = await signOffClient(clientId);
+  if (!allowed) return;
+  const done = await prisma.reviewLink.updateMany({ where: { id: linkId, clientId, revokedAt: null }, data: { expiresAt: reviewLinkExpiry() } });
+  if (done.count) await record(allowed.session, "CLIENT", `Extended a review link for ${allowed.client.name}`);
   revalidatePath(`/clients/${clientId}`);
 }
 

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { record, nameOf } from "@/lib/audit";
 import { emailPayslips } from "@/lib/payslip-mail";
 import { mailConfigured } from "@/lib/mail";
 import { getSettings } from "@/lib/settings";
@@ -10,6 +11,7 @@ import { z } from "zod";
 import { notify } from "@/lib/notify";
 import { computePay, monthLabel, type Breakdown } from "@/lib/payroll";
 import { buildPayslip, payrollCandidates, payrollRules, requirePayroll } from "@/lib/payroll-data";
+import { salaryRecord, slipRecord } from "@/lib/pay-records";
 import { prisma } from "@/lib/prisma";
 
 export type PayrollState = { error?: string; ok?: boolean } | undefined;
@@ -26,7 +28,7 @@ const SalarySchema = z.object({
 });
 
 export async function saveSalary(employeeId: string, _state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requirePayroll();
+  const session = await requirePayroll();
   const validated = SalarySchema.safeParse(Object.fromEntries(formData));
   if (!validated.success) return { error: firstError(validated.error) };
   const v = validated.data;
@@ -34,7 +36,7 @@ export async function saveSalary(employeeId: string, _state: PayrollState, formD
 
   // A new record each time, so earlier months keep the salary that applied then.
   await prisma.salaryStructure.create({
-    data: {
+    data: await salaryRecord({
       employeeId,
       effectiveFrom: new Date(v.effectiveFrom),
       basic: v.basic,
@@ -45,8 +47,9 @@ export async function saveSalary(employeeId: string, _state: PayrollState, formD
       pfApplies: formData.get("pfApplies") === "on",
       esiApplies: formData.get("esiApplies") === "on",
       ptApplies: formData.get("ptApplies") === "on",
-    },
+    }),
   });
+  await record(session, "SALARY", `Saved a salary for ${await nameOf(employeeId)}`);
   revalidatePath(`/payroll/salary/${employeeId}`);
   revalidatePath("/payroll");
   return { ok: true };
@@ -63,7 +66,7 @@ const RulesSchema = z.object({
 });
 
 export async function saveRules(_state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requirePayroll();
+  const session = await requirePayroll();
   const validated = RulesSchema.safeParse(Object.fromEntries(formData));
   if (!validated.success) return { error: firstError(validated.error) };
   await payrollRules();
@@ -76,12 +79,13 @@ export async function saveRules(_state: PayrollState, formData: FormData): Promi
       ptEnabled: formData.get("ptEnabled") === "on",
     },
   });
+  await record(session, "SALARY", "Changed the payroll deduction rules");
   revalidatePath("/payroll");
   return { ok: true };
 }
 
 export async function createRun(_state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requirePayroll();
+  const session = await requirePayroll();
   const match = String(formData.get("month") ?? "").match(/^(20\d{2})-(0[1-9]|1[0-2])$/);
   if (!match) return { error: "Pick a month." };
   const [year, month] = [Number(match[1]), Number(match[2])];
@@ -92,22 +96,23 @@ export async function createRun(_state: PayrollState, formData: FormData): Promi
   const { ready } = await payrollCandidates(year, month);
   if (ready.length === 0) return { error: "No one has a salary set up for that month yet." };
   const slips = [];
-  for (const employee of ready) slips.push({ employeeId: employee.id, ...(await buildPayslip(employee, year, month)) });
+  for (const employee of ready) slips.push({ employeeId: employee.id, ...(await slipRecord(await buildPayslip(employee, year, month))) });
 
   const run = await prisma.payrollRun.create({ data: { month, year, payslips: { create: slips } } });
+  await record(session, "SALARY", `Prepared payroll for ${monthLabel(year, month)}`);
   revalidatePath("/payroll");
   redirect(`/payroll/runs/${run.id}`);
 }
 
 /** Re-reads salaries, rules and attendance. Bonus, TDS and other deductions typed by hand are kept. */
 export async function recalculateRun(runId: string) {
-  await requirePayroll();
+  const session = await requirePayroll();
   const run = await prisma.payrollRun.findUnique({ where: { id: runId }, include: { payslips: true } });
   if (!run || run.status !== "DRAFT") return;
   const { ready } = await payrollCandidates(run.year, run.month);
   for (const employee of ready) {
     const old = run.payslips.find((p) => p.employeeId === employee.id);
-    const data = await buildPayslip(employee, run.year, run.month, old && { bonus: old.bonus, tds: old.tds, otherDeduction: old.otherDeduction });
+    const data = await slipRecord(await buildPayslip(employee, run.year, run.month, old && { bonus: old.bonus, tds: old.tds, otherDeduction: old.otherDeduction }));
     await prisma.payslip.upsert({
       where: { payrollRunId_employeeId: { payrollRunId: runId, employeeId: employee.id } },
       update: data,
@@ -115,13 +120,14 @@ export async function recalculateRun(runId: string) {
     });
   }
   await prisma.payslip.deleteMany({ where: { payrollRunId: runId, employeeId: { notIn: ready.map((e) => e.id) } } });
+  await record(session, "SALARY", `Recalculated payroll for ${monthLabel(run.year, run.month)}`);
   revalidatePath(`/payroll/runs/${runId}`);
 }
 
 const AdjustSchema = z.object({ lopDays: money.max(31), bonus: money, tds: money, otherDeduction: money });
 
 export async function adjustPayslip(payslipId: string, _state: PayrollState, formData: FormData): Promise<PayrollState> {
-  await requirePayroll();
+  const session = await requirePayroll();
   const validated = AdjustSchema.safeParse(Object.fromEntries(formData));
   if (!validated.success) return { error: firstError(validated.error) };
 
@@ -133,16 +139,17 @@ export async function adjustPayslip(payslipId: string, _state: PayrollState, for
   const pay = computePay(breakdown.salary, await payrollRules(), breakdown.daysInMonth, validated.data);
   const result = await prisma.payslip.updateMany({
     where: { id: payslipId, payrollRun: { status: "DRAFT" } },
-    data: {
+    data: await slipRecord({
       ...validated.data,
       lopDays: pay.lopDays,
       grossPay: pay.grossPay,
       deductions: pay.deductions,
       netPay: pay.netPay + slip.reimbursements,
       breakdown: JSON.stringify({ ...breakdown, earnings: pay.earnings, deductionLines: pay.deductionLines, employer: pay.employer }),
-    },
+    }),
   });
   if (result.count === 0) return { error: "This month is finalised." };
+  await record(session, "SALARY", `Adjusted the payslip of ${await nameOf(slip.employeeId)}`);
   revalidatePath(`/payroll/slips/${payslipId}`);
   revalidatePath(`/payroll/runs/${slip.payrollRunId}`);
   return { ok: true };
@@ -165,6 +172,8 @@ export async function setRunStatus(runId: string, to: "FINAL" | "PAID" | "DRAFT"
 
   const result = await prisma.payrollRun.updateMany({ where: { id: runId, status: from }, data: { status: to } });
   if (result.count === 0) return;
+  const month = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+  await record(session, "SALARY", `Marked payroll for ${monthLabel(month.year, month.month)} as ${to.toLowerCase()}`);
 
   const slipIds = slips.map((s) => s.id);
   if (to === "FINAL") {
@@ -191,8 +200,9 @@ export async function setRunStatus(runId: string, to: "FINAL" | "PAID" | "DRAFT"
 }
 
 export async function deleteRun(runId: string) {
-  await requirePayroll();
+  const session = await requirePayroll();
   await prisma.payrollRun.deleteMany({ where: { id: runId, status: "DRAFT" } });
+  await record(session, "DELETED", "Deleted a draft payroll run");
   revalidatePath("/payroll");
   redirect("/payroll");
 }

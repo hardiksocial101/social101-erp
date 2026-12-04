@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { record } from "@/lib/audit";
 import { verifySession } from "@/lib/dal";
 import { allowAttempt, clearAttempts } from "@/lib/login-throttle";
 import { setPendingLogin } from "@/lib/pending-login";
 import { checkPassword, hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
-import { seal, unseal } from "@/lib/secret-box";
+import { openSecret, sealSecret } from "@/lib/vault";
 import { deleteSession } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { startSession } from "@/lib/sign-in";
@@ -43,6 +44,7 @@ export async function changePassword(_state: AccountState, formData: FormData): 
   });
   await prisma.userSession.deleteMany({ where: { userId: confirmed.user.id } });
   await startSession(confirmed.user.id); // other devices are signed out; this one stays
+  await record({ name: confirmed.user.email }, "SECURITY", "Changed their password");
   return { ok: true };
 }
 
@@ -50,6 +52,7 @@ export async function regenerateBackupCodes(_state: AccountState, formData: Form
   const confirmed = await confirmPassword(String(formData.get("current") ?? ""));
   if ("error" in confirmed) return { error: confirmed.error };
   const backupCodes = newBackupCodes();
+  await record({ name: confirmed.user.email }, "SECURITY", "Made new recovery codes");
   await prisma.user.update({
     where: { id: confirmed.user.id },
     data: { backupCodes: JSON.stringify(backupCodes.map(hashBackupCode)) },
@@ -61,8 +64,9 @@ export async function regenerateBackupCodes(_state: AccountState, formData: Form
 async function beginAuthenticatorSetup(userId: string): Promise<never> {
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { totpSecret: null, totpEnabledAt: null, backupCodes: null, totpPendingSecret: seal(newTotpSecret()), sessionVersion: { increment: 1 } },
+    data: { totpSecret: null, totpEnabledAt: null, backupCodes: null, totpPendingSecret: await sealSecret(newTotpSecret()), sessionVersion: { increment: 1 } },
   });
+  await record({ name: user.email }, "SECURITY", "Started setting up an authenticator");
   await deleteSession();
   await setPendingLogin({ pendingUserId: userId, version: user.sessionVersion, verified: false });
   redirect("/login/authenticator");
@@ -81,7 +85,7 @@ async function confirmAuthenticatorOwner(formData: FormData) {
   if ("error" in confirmed) return confirmed;
   const { user } = confirmed;
   const code = String(formData.get("code") ?? "").replace(/\s/g, "");
-  if (!user.totpSecret || matchTotp(unseal(user.totpSecret), code, user.totpLastStep) === null) {
+  if (!user.totpSecret || matchTotp(openSecret(user.totpSecret), code, user.totpLastStep) === null) {
     return { error: "That code didn't match your current authenticator." } as const;
   }
   return confirmed;
@@ -103,12 +107,14 @@ export async function turnOffTwoStep(_state: AccountState, formData: FormData): 
     data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, backupCodes: null, sessionVersion: { increment: 1 } },
   });
   await startSession(confirmed.user.id);
+  await record({ name: confirmed.user.email }, "SECURITY", "Turned two-step sign-in off");
   revalidatePath("/account");
   return { ok: true };
 }
 
 export async function signOutOtherDevices() {
   const session = await verifySession();
+  await record(session, "SECURITY", "Signed out their other devices");
   await prisma.userSession.deleteMany({ where: { userId: session.userId, id: { not: session.sid ?? "" } } });
   revalidatePath("/account");
 }

@@ -3,6 +3,7 @@
 // Client onboarding, team allocation, saved logins and monthly deliverables.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { record } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
 import { DeliverableKind, isWebAddress, JobRole, Service } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
@@ -10,7 +11,7 @@ import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
-import { seal, unseal } from "@/lib/secret-box";
+import { openSecret, sealSecret } from "@/lib/vault";
 
 export type AgencyState = { error?: string; ok?: boolean } | undefined;
 
@@ -95,6 +96,7 @@ export async function saveTeam(clientId: string, _state: AgencyState, formData: 
   ]);
   const added = rows.map((r) => r.employeeId).concat(teamLeaderId ?? []).filter((id) => !before.has(id));
   await notify(added, { type: "CLIENT_ASSIGNED", title: `You're on the ${a.client.name} team`, link: `/clients/${clientId}` }, session.employeeId);
+  await record(session, "CLIENT", `Changed the team of ${a.client.name}`);
   refresh(clientId);
   revalidatePath("/allocation");
   return { ok: true };
@@ -119,7 +121,8 @@ export async function addCredential(clientId: string, _state: AgencyState, formD
   });
   if (!v.success) return { error: first(v.error) };
   const { password, url, ...rest } = v.data;
-  await prisma.clientCredential.create({ data: { clientId, ...rest, url: url || null, sealed: seal(password) } });
+  await prisma.clientCredential.create({ data: { clientId, ...rest, url: url || null, sealed: await sealSecret(password) } });
+  await record(await verifySession(), "CLIENT", `Saved a ${rest.platform} login for ${a.client.name}`);
   refresh(clientId);
   return { ok: true };
 }
@@ -131,7 +134,8 @@ export async function revealCredential(credentialId: string) {
   const a = credential && (await clientAccess(session, credential.clientId));
   if (!credential || !a?.canUseLogins) return { error: "You don't have access to this login." };
   await prisma.credentialAccess.create({ data: { credentialId, employeeId: session.employeeId } });
-  return { password: unseal(credential.sealed) };
+  await record(session, "LOGIN_REVEALED", `Revealed the ${credential.platform} login of ${a!.client.name}`);
+  return { password: openSecret(credential.sealed) };
 }
 
 export async function deleteCredential(clientId: string, credentialId: string) {
@@ -139,6 +143,7 @@ export async function deleteCredential(clientId: string, credentialId: string) {
   const a = await access(clientId);
   if (!a?.canEditLogins) return;
   await prisma.clientCredential.deleteMany({ where: { id: credentialId, clientId } });
+  await record(await verifySession(), "DELETED", `Deleted a saved login of ${a.client.name}`);
   refresh(clientId);
 }
 

@@ -3,6 +3,7 @@
 // Vendor payment requests and the cash register.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { record } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
@@ -14,6 +15,7 @@ import { notify } from "@/lib/notify";
 import { rupees } from "@/lib/payroll";
 import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
+import { protectBytes, protectText } from "@/lib/vault";
 
 type State = { error?: string; ok?: boolean; message?: string } | undefined;
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -27,7 +29,7 @@ async function attachment(formData: FormData) {
   const fileData = new Uint8Array(await file.arrayBuffer());
   const mimeType = sniffImageType(fileData) ?? sniffDocumentType(fileData, file.name);
   if (mimeType !== "application/pdf" && !mimeType?.startsWith("image/")) return { error: "Attach a PDF or a photo." } as const;
-  return { data: { fileName: file.name.slice(0, 150), mimeType, fileData } } as const;
+  return { data: { fileName: file.name.slice(0, 150), mimeType, fileData: await protectBytes(fileData) } } as const;
 }
 
 const money = z.coerce.number().positive("Enter an amount.").max(1_000_000_000);
@@ -67,7 +69,7 @@ export async function createVendorRequest(_s: State, formData: FormData): Promis
       amount: amount?.data ?? null,
       dueDate: new Date(v.data.dueDate),
       purpose: v.data.purpose,
-      payDetails: v.data.payDetails || null,
+      payDetails: await protectText(v.data.payDetails || null),
       clientId,
       audience: v.data.audience,
       requestedById: session.employeeId,
@@ -106,6 +108,7 @@ export async function decideVendorRequest(id: string, _s: State, formData: FormD
   if (status === "REJECTED" && !note) return { error: "Say why you're declining it." };
   const done = await prisma.vendorRequest.updateMany({ where: { id, status: request.status }, data: { status, decisionNote: note || null, decidedById: session.employeeId, decidedAt: new Date() } });
   if (!done.count) return { error: "This changed while you were looking at it." };
+  await record(session, "MONEY", `${status === "APPROVED" ? "Approved" : status === "REJECTED" ? "Declined" : "Closed"} the vendor request from ${request.vendorName}`);
   await notify([request.requestedById], { type: "VENDOR_DECIDED", title: `${request.vendorName}: ${status === "APPROVED" ? "approved for payment" : status === "REJECTED" ? "declined" : "marked done"}`, body: note || session.name, link: "/payments" }, session.employeeId);
   refresh();
   return { ok: true };
@@ -147,6 +150,7 @@ export async function payVendorRequest(id: string, _s: State, formData: FormData
     return { error: "That didn't save. Reload and try again." };
   }
   await notify([request.requestedById], { type: "VENDOR_PAID", title: `${request.vendorName} paid: ${rupees(request.amount)}`, body: MODE_LABEL[v.data.paidMode], link: "/payments" }, session.employeeId);
+  await record(session, "MONEY", `Paid ${request.vendorName} ${rupees(request.amount)}`);
   refresh();
   return { ok: true };
 }
@@ -202,6 +206,7 @@ export async function addCashEntry(_s: State, formData: FormData): Promise<State
     console.error("Cash entry not saved:", error instanceof Error ? error.message : error);
     return { error: "That didn't save. Please try again." };
   }
+  await record(session, "MONEY", `Recorded cash voucher ${number}: ${direction === "IN" ? "in" : "out"} ${rupees(amount.data)}`);
   refresh();
   return { ok: true, message: `Recorded as voucher ${number}.` };
 }
@@ -218,6 +223,7 @@ export async function voidCashEntry(id: string, _s: State, formData: FormData): 
     // The vendor it paid goes back to being unpaid.
     if (entry.vendorRequestId) await tx.vendorRequest.updateMany({ where: { id: entry.vendorRequestId, status: "PAID" }, data: { status: "APPROVED", paidAt: null, paidMode: null, paidReference: null } });
   });
+  await record(session, "DELETED", `Voided cash voucher ${entry.number}`);
   refresh();
   return { ok: true };
 }

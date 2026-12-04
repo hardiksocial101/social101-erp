@@ -3,9 +3,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { record, nameOf } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
 import { sendMail } from "@/lib/mail";
-import { PROTECTED_ROLES } from "@/lib/modules";
+import { PROTECTED_ROLES, ROLE_LABEL } from "@/lib/modules";
 import { notify } from "@/lib/notify";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
@@ -86,6 +87,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
   });
 
   await issueOnboarding(employee.id, session.employeeId);
+  await record(session, PROTECTED_ROLES.includes(data.role) ? "ACCESS" : "PEOPLE", `Added ${data.firstName} ${data.lastName} as ${ROLE_LABEL[data.role]}`, { alert: PROTECTED_ROLES.includes(data.role) });
 
   revalidatePath("/employees");
   redirect(`/employees/${employee.id}`);
@@ -156,6 +158,10 @@ export async function updateEmployee(
     });
   });
 
+  const who = `${data.firstName} ${data.lastName}`;
+  if (data.role !== employee.user.role) await record(session, "ACCESS", `Changed ${who} from ${ROLE_LABEL[employee.user.role as Role]} to ${ROLE_LABEL[data.role]}`, { alert: PROTECTED_ROLES.includes(data.role) });
+  if (data.password || data.email !== employee.user.email) await record(session, "SECURITY", `Changed the sign-in ${data.password ? "password" : "email"} of ${who}`);
+  await record(session, "PEOPLE", data.status !== employee.status ? `Marked ${who} as ${data.status.toLowerCase().replace("_", " ")}` : `Edited ${who}`);
   // Nobody's way in is changed without their knowing.
   if (!isSelf && (data.password || data.email !== employee.user.email)) {
     const what = data.password && data.email !== employee.user.email ? "sign-in email and password" : data.password ? "password" : "sign-in email";
@@ -188,6 +194,7 @@ export async function resetAuthenticator(employeeId: string) {
     where: { id: employee.userId },
     data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, backupCodes: null, sessionVersion: { increment: 1 } },
   });
+  await record(session, "SECURITY", `Reset the authenticator of ${await nameOf(employeeId)}`, { alert: true });
   await notify([employeeId], { type: "SECURITY", title: `${session.name} reset your authenticator`, body: "If you didn't ask for this, tell an admin straight away.", link: "/account" });
   revalidatePath(`/employees/${employeeId}`);
 }

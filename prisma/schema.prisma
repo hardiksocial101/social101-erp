@@ -72,6 +72,10 @@ model CompanySettings {
   tallySyncedAt DateTime?
   tallySyncNote String? // what the last import did
   tallyLedgers  String? // JSON list of ledger names seen, offered when linking clients
+
+  // Which data key encrypts salaries and sensitive files. Empty until an admin switches it on.
+  dataKeyId String?
+  dataKeyAt DateTime?
 }
 
 model User {
@@ -176,6 +180,7 @@ model Employee {
   jobRole            String? // agency function, see src/lib/agency.ts
   emailNotify        Boolean            @default(true)
   calendarToken      String?            @unique // private calendar feed
+  calendarUsedAt     DateTime? // an unused calendar feed address stops working
   reimbursements     Reimbursement[]    @relation("Claimant")
   claimDecisions     Reimbursement[]    @relation("ClaimDecider")
   remindersMade      Reminder[]         @relation("ReminderBy")
@@ -551,6 +556,7 @@ model SalaryStructure {
   allowances    String   @default("{}") // JSON-encoded map of allowance name -> amount
   deductions    String   @default("{}") // JSON-encoded map of deduction name -> amount (PF, PT, etc.)
   ctc           Float
+  sealed        String? // the figures, encrypted; the columns above then hold zeroes
   pfApplies     Boolean  @default(true)
   esiApplies    Boolean  @default(true)
   ptApplies     Boolean  @default(true)
@@ -586,12 +592,13 @@ model Payslip {
   pdfUrl     String?
 
   // Entered or adjusted for this month.
-  lopDays        Float  @default(0) // unpaid days
-  reimbursements Float  @default(0) // approved claims paid with this salary
-  bonus          Float  @default(0)
-  tds            Float  @default(0)
-  otherDeduction Float  @default(0)
+  lopDays        Float   @default(0) // unpaid days
+  reimbursements Float   @default(0) // approved claims paid with this salary
+  bonus          Float   @default(0)
+  tds            Float   @default(0)
+  otherDeduction Float   @default(0)
   breakdown      String // JSON snapshot of how the figures were worked out
+  sealed         String? // the figures, encrypted; the money columns above then hold zeroes
 
   @@unique([payrollRunId, employeeId])
 }
@@ -685,6 +692,8 @@ model ReviewLink {
   createdBy   Employee  @relation(fields: [createdById], references: [id])
   createdAt   DateTime  @default(now())
   revokedAt   DateTime?
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
 
   @@index([clientId])
 }
@@ -1676,4 +1685,19 @@ model RetainerRequest {
 
   @@index([clientId, createdAt])
   @@index([status])
+}
+
+// Who did what. Nothing in the app edits or removes these.
+model ActivityLog {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  actorId   String? // employee, when it was a member of staff
+  actorName String
+  action    String
+  summary   String
+  ip        String?
+
+  @@index([at])
+  @@index([action, at])
+  @@index([actorId, at])
 }

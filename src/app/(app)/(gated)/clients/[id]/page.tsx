@@ -162,7 +162,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             {signOff ? (
               <ClientApprovals
                 clientId={client.id}
-                links={reviewLinks.map((l) => ({ id: l.id, label: l.label, token: l.token, created: formatDate(l.createdAt) }))}
+                links={reviewLinks.map((l) => ({ id: l.id, label: l.label, token: l.token, created: formatDate(l.createdAt), expires: l.expiresAt ? formatDate(l.expiresAt) : null, expired: Boolean(l.expiresAt && l.expiresAt < new Date()), used: l.lastUsedAt ? formatDate(l.lastUsedAt) : null }))}
                 maxRevisionRounds={client.maxRevisionRounds}
                 reviewWindowHours={client.reviewWindowHours}
               />

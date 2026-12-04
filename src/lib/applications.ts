@@ -8,6 +8,7 @@ import { notify } from "@/lib/notify";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
+import { protectBytes } from "@/lib/vault";
 import { warnOnce } from "@/lib/warn";
 
 const MAX_RESUME_BYTES = 2 * 1024 * 1024;
@@ -57,7 +58,7 @@ export async function receiveApplication(slug: string, formData: FormData, sourc
     message: v.data.message || null,
     resumeName: file.name.slice(0, 150),
     resumeMime,
-    resumeData,
+    resumeData: await protectBytes(resumeData),
   };
   const candidate = existing
     ? await prisma.candidate.update({ where: { id: existing.id }, data })

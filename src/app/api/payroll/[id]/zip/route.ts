@@ -1,5 +1,6 @@
 import { zipSync } from "fflate";
 import { NextRequest } from "next/server";
+import { record } from "@/lib/audit";
 import { apiAccount } from "@/lib/chat";
 import { canRunPayroll } from "@/lib/payroll-data";
 import { payslipPdf } from "@/lib/payslip-pdf";
@@ -12,6 +13,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!canRunPayroll(account.role)) return new Response("Not found", { status: 404 });
   const run = await prisma.payrollRun.findUnique({ where: { id: (await params).id }, include: { payslips: { select: { id: true } } } });
   if (!run) return new Response("Not found", { status: 404 });
+
+  await record(account, "DOWNLOAD", `Downloaded every payslip for ${run.month}/${run.year}`, { alert: true });
 
   const files: Record<string, Uint8Array> = {};
   for (const slip of run.payslips) {

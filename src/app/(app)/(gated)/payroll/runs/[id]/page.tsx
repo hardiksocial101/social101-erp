@@ -5,6 +5,8 @@ import { RunActions } from "@/components/payroll/buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { verifySession } from "@/lib/dal";
+import { record } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
 import { monthLabel, rupees, type Breakdown } from "@/lib/payroll";
 import { payrollCandidates, requirePayroll } from "@/lib/payroll-data";
@@ -18,6 +20,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const run = await prisma.payrollRun.findUnique({ where: { id }, include: { payslips: true } });
   if (!run) notFound();
 
+  await record(await verifySession(), "VIEWED", `Opened payroll for ${monthLabel(run.year, run.month)}`);
   const slips = run.payslips
     .map((p) => ({ ...p, who: (JSON.parse(p.breakdown) as Breakdown).employee }))
     .sort((a, b) => a.who.name.localeCompare(b.who.name));

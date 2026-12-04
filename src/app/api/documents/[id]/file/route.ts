@@ -1,3 +1,4 @@
+import { record } from "@/lib/audit";
 import { fileResponse } from "@/lib/file-response";
 import { NextRequest } from "next/server";
 import { apiAccount } from "@/lib/chat";
@@ -15,5 +16,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   });
   if (!document?.fileData || !document.mimeType) return new Response("Not found", { status: 404 });
 
+  if (!request.headers.get("range") && isHr) await record(account, "DOWNLOAD", `Opened the file of the document “${document.title}”`);
   return fileResponse(request, document.fileData, { mime: document.mimeType, name: document.fileName ?? "document" });
 }

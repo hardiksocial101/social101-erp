@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { record, nameOf } from "@/lib/audit";
 import { clientScope, ideaScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { payrollIds } from "@/lib/payroll-data";
@@ -17,6 +18,7 @@ import { notify } from "@/lib/notify";
 import { rupees } from "@/lib/payroll";
 import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
+import { protectBytes } from "@/lib/vault";
 import { findTicket, STAFF_CATEGORIES, ticketHandlers } from "@/lib/tickets";
 
 type State = { error?: string; ok?: boolean; message?: string } | undefined;
@@ -82,7 +84,7 @@ export async function submitClaim(_s: State, formData: FormData): Promise<State>
       employeeId: session.employeeId,
       receiptName: file.name.slice(0, 150),
       receiptMime,
-      receiptData,
+      receiptData: await protectBytes(receiptData),
     },
   });
   await notify(await payrollIds(), { type: "CLAIM", title: `${session.name} claimed ${rupees(v.data.amount)}`, body: v.data.description, link: "/reimbursements" }, session.employeeId);
@@ -103,6 +105,7 @@ export async function decideClaim(claimId: string, formData: FormData) {
     data: { status: approve ? "APPROVED" : "REJECTED", decidedById: session.employeeId, decidedAt: new Date(), decisionNote: note || null },
   });
   if (result.count === 0) return;
+  await record(session, "MONEY", `${approve ? "Approved" : "Rejected"} a claim of ${rupees(claim.amount)} from ${await nameOf(claim.employeeId)}`);
   await notify([claim.employeeId], {
     type: "CLAIM",
     title: `Your claim of ${rupees(claim.amount)} was ${approve ? "approved" : "rejected"}`,

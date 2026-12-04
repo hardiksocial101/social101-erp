@@ -5,6 +5,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const COLUMN_TYPES = {
   "CompanySettings.moduleAccess": "Text",
   "Task.tags": "Text",
+  "SalaryStructure.sealed": "Text",
+  "Payslip.sealed": "Text",
   "CompanySettings.tallySyncNote": "Text",
   "CompanySettings.tallyLedgers": "MediumText",
   "RetainerRequest.note": "Text",
@@ -85,7 +87,7 @@ const COLUMN_TYPES = {
   "Document.body": "Text",
   "Document.videoUrl": "Text",
   "DocumentIssue.title": "VarChar(300)",
-  "DocumentIssue.renderedBody": "Text",
+  "DocumentIssue.renderedBody": "MediumText",
   "User.totpSecret": "VarChar(500)",
   "User.totpPendingSecret": "VarChar(500)",
   "User.backupCodes": "Text",

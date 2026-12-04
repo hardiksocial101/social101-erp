@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { googleConfigured, metaStatus } from "@/lib/ad-leads";
 import { aiConfigured } from "@/lib/ai";
 import { requireRole } from "@/lib/dal";
+import { currentKey } from "@/lib/vault-core";
 import { mailConfigured } from "@/lib/mail";
 import { readChanges, ROLE_LABEL, ROLES } from "@/lib/modules";
 import type { Role } from "@/lib/session";
@@ -37,6 +38,7 @@ export default async function SettingsPage() {
     ["Meta lead ads: signature", meta.appSecret, "META_APP_SECRET"],
     ["Meta lead ads: reading answers", meta.pageToken, "META_PAGE_TOKEN"],
     ["Google Ads lead forms", googleConfigured(), "GOOGLE_LEADS_KEY"],
+    ["Encryption key for sensitive data", Boolean(currentKey()), "DATA_KEY"],
   ];
 
   return (
@@ -44,6 +46,12 @@ export default async function SettingsPage() {
       <div>
         <h1 className="page-title">Settings</h1>
         <p className="text-sm text-neutral-500">{admin ? "Company, access and rules" : "Departments and leave"}</p>
+        {admin && (
+          <p className="mt-2 flex flex-wrap gap-4 text-sm font-semibold text-primary">
+            <Link href="/settings/activity" className="hover:underline">Activity log</Link>
+            <Link href="/settings/data" className="hover:underline">Data protection</Link>
+          </p>
+        )}
       </div>
 
       <Tabs defaultValue={admin ? "company" : "departments"}>

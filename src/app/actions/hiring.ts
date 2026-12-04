@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { record } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
 import { receiveApplication } from "@/lib/applications";
 import { field, readForm } from "@/lib/forms";
@@ -59,9 +60,10 @@ export async function updateCandidate(candidateId: string, _s: State, formData: 
 }
 
 export async function deleteCandidate(candidateId: string) {
-  await requireModule("hiring");
+  const session = await requireModule("hiring");
   const c = await prisma.candidate.delete({ where: { id: candidateId } });
-  redirect(`/hiring/jobs/${c.jobId}`);
+await record(session, "DELETED", `Deleted the application of ${c.name}`);
+    redirect(`/hiring/jobs/${c.jobId}`);
 }
 
 /** Public: the form on our careers page. */

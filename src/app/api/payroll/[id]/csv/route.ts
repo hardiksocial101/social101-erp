@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { record } from "@/lib/audit";
 import { apiAccount } from "@/lib/chat";
 import { csvCell, type Breakdown } from "@/lib/payroll";
 import { canRunPayroll } from "@/lib/payroll-data";
@@ -12,6 +13,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { id } = await params;
   const run = await prisma.payrollRun.findUnique({ where: { id }, include: { payslips: true } });
   if (!run) return new Response("Not found", { status: 404 });
+
+  await record(account, "DOWNLOAD", `Downloaded the payroll sheet for ${run.month}/${run.year}`, { alert: true });
 
   const header = ["Employee code", "Name", "Unpaid days", "Gross", "PF", "ESI", "Professional tax", "TDS", "Other", "Reimbursements", "Net pay"];
   const rows = run.payslips.map((p) => {

@@ -99,7 +99,7 @@ export async function saveNotes(eventId: string, _s: State, formData: FormData):
 
 export async function resetCalendarFeed() {
   const session = await requireModule("calendar");
-  await prisma.employee.update({ where: { id: session.employeeId }, data: { calendarToken: randomBytes(24).toString("base64url") } });
+  await prisma.employee.update({ where: { id: session.employeeId }, data: { calendarToken: randomBytes(24).toString("base64url"), calendarUsedAt: new Date() } });
   revalidatePath("/calendar");
 }
 

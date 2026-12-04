@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { record } from "@/lib/audit";
 import { requireRole, verifySession } from "@/lib/dal";
 import { issueTo } from "@/lib/document-issue";
 import { DocumentCategory, JOINING_LETTER, MAX_FILE_BYTES, sniffDocumentType } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
+import { protectBytes } from "@/lib/vault";
 
 export type DocumentState = { error?: string; ok?: boolean; message?: string } | undefined;
 
@@ -35,7 +37,7 @@ async function parse(formData: FormData) {
     const fileData = new Uint8Array(await file.arrayBuffer());
     const mimeType = sniffDocumentType(fileData, file.name);
     if (!mimeType) return { error: "Attach a PDF, Word, Excel, PowerPoint, PNG or JPG file." } as const;
-    attachment = { fileName: file.name.slice(0, 150), mimeType, fileSize: fileData.byteLength, fileData };
+    attachment = { fileName: file.name.slice(0, 150), mimeType, fileSize: fileData.byteLength, fileData: await protectBytes(fileData) };
   }
 
   return {
@@ -89,6 +91,7 @@ export async function issueDocument(id: string, _state: DocumentState, formData:
       : formData.getAll("employeeIds").map(String);
   if (ids.length === 0) return { error: "Choose at least one person." };
   const count = await issueTo(id, ids, session.employeeId);
+  await record(session, "PEOPLE", `Issued a document to ${count} ${count === 1 ? "person" : "people"}`);
   revalidatePath(`/documents/${id}`);
   revalidatePath("/documents");
   return { ok: true, message: count ? `Issued to ${count} ${count === 1 ? "person" : "people"}.` : "Everyone selected already has it." };

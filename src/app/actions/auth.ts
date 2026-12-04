@@ -2,13 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { record } from "@/lib/audit";
 import { canSignIn } from "@/lib/account";
 import { allowAttempt, clearAttempts, clientIp } from "@/lib/login-throttle";
 import { isKnownDevice } from "@/lib/known-device";
 import { checkAgainstNobody, checkPassword, hashPassword, isWeakHash } from "@/lib/password";
 import { clearPendingLogin, pendingAccount, setPendingLogin } from "@/lib/pending-login";
 import { prisma } from "@/lib/prisma";
-import { seal, unseal } from "@/lib/secret-box";
+import { openSecret, sealSecret } from "@/lib/vault";
 import { deleteSession, getSession, type Role } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { completeSignIn } from "@/lib/sign-in";
@@ -45,11 +46,15 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     user && (await isKnownDevice(user.id)) ? { key: `login-device:${account}`, limit: 20 } : { key: `login:${account}`, limit: 20 },
   ];
   if (!(await allowAttempt([...ownRules, { key: `login-ip:${ip.slice(0, 45)}`, limit: 60 }]))) {
+    if (user) await record({ name: user.email }, "SIGN_IN_BLOCKED", "Too many sign-in attempts");
     return { error: TOO_MANY };
   }
 
   const right = user?.employee && canSignIn(user) ? await checkPassword(password, user.passwordHash) : await checkAgainstNobody(password);
-  if (!user || !right) return { error: "Invalid email or password." };
+  if (!user || !right) {
+    if (user) await record({ name: user.email }, "SIGN_IN_FAILED", "Wrong password");
+    return { error: "Invalid email or password." };
+  }
   await clearAttempts(ownRules);
   if (isWeakHash(user.passwordHash)) await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
 
@@ -61,6 +66,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
       data: { totpSecret: null, totpEnabledAt: null, backupCodes: null, sessionVersion: { increment: 1 } },
       include: { employee: true },
     });
+    await record({ name: user.email }, "SECURITY", "Authenticator cleared with the emergency hosting setting", { alert: true });
   }
 
   await deleteSession();
@@ -70,7 +76,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     redirect("/login/verify");
   }
   if (needsTwoStep(user.role as Role, (await getSettings()).requireTwoStep)) {
-    await prisma.user.update({ where: { id: user.id }, data: { totpPendingSecret: seal(newTotpSecret()) } });
+    await prisma.user.update({ where: { id: user.id }, data: { totpPendingSecret: await sealSecret(newTotpSecret()) } });
     await setPendingLogin({ ...pending, verified: false });
     redirect("/login/authenticator");
   }
@@ -98,7 +104,7 @@ export async function verifyCode(_state: LoginState, formData: FormData): Promis
   let accepted = false;
 
   if (/^\d{6}$/.test(entered)) {
-    const step = matchTotp(unseal(user.totpSecret!), entered, user.totpLastStep);
+    const step = matchTotp(openSecret(user.totpSecret!), entered, user.totpLastStep);
     if (step !== null) {
       // Conditional, so the same code can't be accepted twice by parallel requests.
       const used = await prisma.user.updateMany({ where: { id: user.id, totpLastStep: { lt: step } }, data: { totpLastStep: step } });
@@ -116,7 +122,11 @@ export async function verifyCode(_state: LoginState, formData: FormData): Promis
     }
   }
 
-  if (!accepted) return { error: "That code didn't work. Check your authenticator app and try again." };
+  if (!accepted) {
+    await record({ name: user.email }, "SIGN_IN_FAILED", "Wrong two-step code");
+    return { error: "That code didn't work. Check your authenticator app and try again." };
+  }
+  if (!/^\d{6}$/.test(entered)) await record({ name: user.email }, "SECURITY", "Signed in with a recovery code", { alert: true });
   await clearAttempts(rules);
   await setPendingLogin({ ...pending, verified: true });
   await completeSignIn(user.id);
@@ -131,7 +141,7 @@ export async function confirmAuthenticator(_state: EnrollState, formData: FormDa
   const { ok, rules } = await codeAttemptAllowed(user.id);
   if (!ok) return { error: TOO_MANY };
 
-  const secret = unseal(user.totpPendingSecret!);
+  const secret = openSecret(user.totpPendingSecret!);
   const step = matchTotp(secret, String(formData.get("code") ?? "").replace(/\s/g, ""), 0);
   if (step === null) return { error: "That code didn't match. Wait for the next code in your app and try again." };
 
@@ -139,7 +149,7 @@ export async function confirmAuthenticator(_state: EnrollState, formData: FormDa
   const saved = await prisma.user.updateMany({
     where: { id: user.id, totpEnabledAt: null, totpPendingSecret: user.totpPendingSecret },
     data: {
-      totpSecret: seal(secret),
+      totpSecret: await sealSecret(secret),
       totpPendingSecret: null,
       totpEnabledAt: new Date(),
       totpLastStep: step,
@@ -147,6 +157,7 @@ export async function confirmAuthenticator(_state: EnrollState, formData: FormDa
     },
   });
   if (saved.count === 0) return { error: EXPIRED };
+  await record({ name: user.email }, "SECURITY", "Set up two-step sign-in");
 
   await clearAttempts(rules);
   await setPendingLogin({ ...pending, verified: true });
@@ -179,6 +190,7 @@ export async function chooseNewPassword(_state: LoginState, formData: FormData):
       sessionVersion: { increment: 1 },
     },
   });
+  await record({ name: user.email }, "SECURITY", "Chose a new password");
   await setPendingLogin({ ...pending, version: updated.sessionVersion });
   await completeSignIn(user.id);
 }

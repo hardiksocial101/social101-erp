@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { record } from "@/lib/audit";
 import { isOnClient, seesAllClients } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
@@ -79,6 +80,7 @@ export async function createClient(_state: ClientActionState, formData: FormData
     },
   });
 
+  await record(session, "CLIENT", `Added the client ${client.name}`);
   revalidatePath("/clients");
   redirect((await isOnClient(session, client.id)) ? `/clients/${client.id}/onboarding` : "/clients");
 }
@@ -97,6 +99,7 @@ export async function updateClient(
 
   await prisma.client.update({ where: { id: clientId }, data: clientData(validated.data) });
 
+  await record(session, "CLIENT", `Edited the client ${validated.data.name}`);
   revalidatePath("/clients");
   revalidatePath(`/clients/${clientId}`);
   redirect((await isOnClient(session, clientId)) ? `/clients/${clientId}` : "/clients");

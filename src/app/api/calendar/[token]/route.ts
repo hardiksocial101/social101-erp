@@ -8,6 +8,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const token = (await params).token.replace(/\.ics$/, "");
   const employee = token.length >= 20 ? await prisma.employee.findUnique({ where: { calendarToken: token }, include: { user: true } }) : null;
   if (!employee || employee.status === "EXITED" || employee.user.status !== "ACTIVE") return new Response("Not found", { status: 404 });
+  const idle = employee.calendarUsedAt ? Date.now() - employee.calendarUsedAt.getTime() : 0;
+  if (idle > 60 * 86_400_000) return new Response("This calendar address has expired. Make a new one in the app.", { status: 404 });
+  if (!employee.calendarUsedAt || idle > 86_400_000) await prisma.employee.update({ where: { id: employee.id }, data: { calendarUsedAt: new Date() } });
   const events = await prisma.calendarEvent.findMany({
     where: {
       startsAt: { gte: new Date(Date.now() - 30 * 86_400_000), lte: new Date(Date.now() + 365 * 86_400_000) },

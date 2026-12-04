@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { record, nameOf } from "@/lib/audit";
 import { requireRole } from "@/lib/dal";
 import { mailConfigured, sendMail } from "@/lib/mail";
-import { ADJUSTABLE_KEYS, ADJUSTABLE_ROLES, roleCan, type AccessChanges } from "@/lib/modules";
+import { ADJUSTABLE_KEYS, ADJUSTABLE_ROLES, roleCan, type AccessChanges, ROLE_LABEL, PROTECTED_ROLES } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { UserRole } from "@/lib/validations/employee";
@@ -28,7 +29,7 @@ const CompanySchema = z.object({
 });
 
 export async function saveCompany(_state: SettingsState, formData: FormData): Promise<SettingsState> {
-  await requireRole(["ADMIN"]);
+  const session = await requireRole(["ADMIN"]);
   const v = CompanySchema.safeParse(Object.fromEntries(formData));
   if (!v.success) return { error: firstError(v.error) };
   await save({
@@ -37,11 +38,12 @@ export async function saveCompany(_state: SettingsState, formData: FormData): Pr
     signatoryName: v.data.signatoryName || null,
     signatoryTitle: v.data.signatoryTitle || null,
   });
-  return { ok: true };
+await record(session, "SETTINGS", "Changed the company details");
+    return { ok: true };
 }
 
 export async function saveWorkRules(_state: SettingsState, formData: FormData): Promise<SettingsState> {
-  await requireRole(["ADMIN"]);
+  const session = await requireRole(["ADMIN"]);
   const on = (name: string) => formData.get(name) === "on";
   const penalty = on("weeklyReportPenalty");
   const current = await getSettings();
@@ -56,11 +58,12 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     // Turning the penalty back on must not punish weeks that passed while it was off.
     ...(penalty && !current.weeklyReportPenalty && { weeklyPenaltyFrom: new Date() }),
   });
-  return { ok: true };
+await record(session, "SETTINGS", "Changed the work rules");
+    return { ok: true };
 }
 
 export async function saveModuleAccess(_state: SettingsState, formData: FormData): Promise<SettingsState> {
-  await requireRole(["ADMIN"]);
+  const session = await requireRole(["ADMIN"]);
   // Only differences from the standard allocation are stored, so modules added later get theirs.
   const changes: AccessChanges = {};
   for (const role of ADJUSTABLE_ROLES) {
@@ -70,12 +73,14 @@ export async function saveModuleAccess(_state: SettingsState, formData: FormData
     }
   }
   await save({ moduleAccess: Object.keys(changes).length ? JSON.stringify(changes) : null });
-  return { ok: true };
+await record(session, "ACCESS", "Changed which modules roles can open", { alert: true });
+    return { ok: true };
 }
 
 export async function resetModuleAccess() {
-  await requireRole(["ADMIN"]);
+  const session = await requireRole(["ADMIN"]);
   await save({ moduleAccess: null });
+  await record(session, "ACCESS", "Put module access back to standard");
 }
 
 export async function setUserRole(employeeId: string, _state: SettingsState, formData: FormData): Promise<SettingsState> {
@@ -88,6 +93,7 @@ export async function setUserRole(employeeId: string, _state: SettingsState, for
   if (employee.userId === session.userId) return { error: "Another admin has to change your role." };
   // Roles are read fresh on every request, so this applies from their next click.
   await prisma.user.update({ where: { id: employee.userId }, data: { role: role.data } });
+  await record(session, "ACCESS", `Gave ${await nameOf(employeeId)} the ${ROLE_LABEL[role.data]} role`, { alert: PROTECTED_ROLES.includes(role.data) });
   revalidatePath("/", "layout");
   return { ok: true };
 }

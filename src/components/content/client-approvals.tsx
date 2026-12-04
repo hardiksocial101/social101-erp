@@ -2,13 +2,13 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { Check, Copy } from "lucide-react";
-import { createReviewLink, revokeReviewLink, updateApprovalRules } from "@/app/actions/content";
+import { createReviewLink, extendReviewLink, revokeReviewLink, updateApprovalRules } from "@/app/actions/content";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { bound } from "@/lib/bound-action";
 
-type LinkRow = { id: string; label: string; token: string; created: string };
+type LinkRow = { id: string; label: string; token: string; created: string; expires: string | null; expired: boolean; used: string | null };
 
 export function ClientApprovals({
   clientId,
@@ -42,7 +42,7 @@ export function ClientApprovals({
     <div className="space-y-6">
       <div className="space-y-3">
         <p className="text-sm text-neutral-500">
-          Anyone with a link can see this client&apos;s shared posts and approve them. Switch a link off if it reaches the wrong person.
+          Anyone with a link can see this client&apos;s shared posts and approve them. A link lasts 90 days unless you extend it. Switch it off if it reaches the wrong person.
         </p>
         {links.length > 0 && (
           <ul className="space-y-2">
@@ -50,9 +50,15 @@ export function ClientApprovals({
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm">
                 <div>
                   <p className="font-medium">{l.label}</p>
-                  <p className="text-xs text-neutral-500">Created {l.created}</p>
+                  <p className="text-xs text-neutral-500">
+                    Created {l.created} · {l.used ? `last opened ${l.used}` : "not opened yet"}
+                    {l.expires && <span className={l.expired ? "block font-semibold text-destructive" : "block"}>{l.expired ? "Ran out on" : "Works until"} {l.expires}</span>}
+                  </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={revoking} onClick={() => startRevoke(async () => void (await extendReviewLink(clientId, l.id)))}>
+                    Extend 90 days
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => copy(l)}>
                     {copied === l.id ? <Check /> : <Copy />}
                     {copied === l.id ? "Copied" : "Copy link"}

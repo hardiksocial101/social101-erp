@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { record } from "@/lib/audit";
 import { allowAttempt, clearAttempts, clientIp } from "@/lib/login-throttle";
 import { createClientSession, currentClientUser, endClientSession } from "@/lib/portal-session";
 import { checkPassword, hashPassword } from "@/lib/password";
@@ -22,6 +23,7 @@ export async function portalLogin(_s: PortalState, formData: FormData): Promise<
   if (!user?.active || !(await checkPassword(password, user.passwordHash))) return { error: "Invalid email or password." };
   await clearAttempts(own);
   await prisma.clientUser.update({ where: { id: user.id }, data: { lastSignInAt: new Date() } });
+  await record({ name: `${user.email} (client)` }, "SIGN_IN", "Signed in to the client portal");
   await createClientSession(user.id, user.sessionVersion);
   redirect(user.mustChangePassword ? "/portal/password" : "/portal");
 }

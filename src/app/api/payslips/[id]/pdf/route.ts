@@ -1,3 +1,4 @@
+import { record, nameOf } from "@/lib/audit";
 import { fileResponse } from "@/lib/file-response";
 import { NextRequest } from "next/server";
 import { apiAccount } from "@/lib/chat";
@@ -13,5 +14,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     slip && (canRunPayroll(account.role) || (slip.employeeId === account.employeeId && slip.payrollRun.status !== "DRAFT"));
   if (!slip || !allowed) return new Response("Not found", { status: 404 });
   const file = await payslipPdf(slip.id);
+  if (slip.employeeId !== account.employeeId) await record(account, "DOWNLOAD", `Downloaded the payslip of ${await nameOf(slip.employeeId)}, ${file.month}`);
   return fileResponse(request, file.bytes, { mime: "application/pdf", name: file.filename });
 }

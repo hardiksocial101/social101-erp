@@ -33,13 +33,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     include: { attendees: true, owner: true },
     orderBy: { startsAt: "asc" },
   });
-  const me = await prisma.employee.findUniqueOrThrow({ where: { id: session.employeeId }, select: { calendarToken: true } });
+  const me = await prisma.employee.findUniqueOrThrow({ where: { id: session.employeeId }, select: { calendarToken: true, calendarUsedAt: true } });
   const days = Array.from({ length: 7 }, (_, i) => new Date(monday.getTime() + i * 86_400_000));
   const leave = await leaveBetween(days[0], days[6]);
   const birthdays = await birthdaysBetween(days[0], days[6]);
   const shift = (n: number) => `/calendar?week=${new Date(monday.getTime() + n * 7 * 86_400_000).toISOString().slice(0, 10)}&who=${who}`;
   const arrow = "grid size-9 place-items-center rounded-full border border-input bg-card hover:bg-accent";
   const feedPath = me.calendarToken ? `/api/calendar/${me.calendarToken}.ics` : null;
+  const feedExpired = Boolean(me.calendarUsedAt && new Date().getTime() - me.calendarUsedAt.getTime() > 60 * 86_400_000);
 
   return (
     <div className="space-y-6">
@@ -102,7 +103,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <Card className="max-w-3xl">
         <CardContent className="space-y-2 text-sm">
           <p className="font-semibold">See this in Google Calendar</p>
-          <p className="text-neutral-500">In Google Calendar choose “Other calendars → From URL” and paste your private feed address. Google refreshes it every few hours. Keep it to yourself.</p>
+          <p className="text-neutral-500">In Google Calendar choose “Other calendars → From URL” and paste your private feed address. Google refreshes it every few hours. Keep it to yourself. An address no calendar has used for 60 days stops working.</p>
+          {feedExpired && <p className="font-semibold text-destructive">This address has expired. Replace it below.</p>}
           {feedPath && <p className="rounded-lg bg-muted p-2 font-mono text-xs break-all">{appLink(feedPath) ?? `https://<this site>${feedPath}`}</p>}
           <form action={resetCalendarFeed}><Button type="submit" size="sm" variant="outline">{feedPath ? "Replace the address" : "Create my feed address"}</Button></form>
         </CardContent>

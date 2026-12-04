@@ -1,3 +1,4 @@
+import { record } from "@/lib/audit";
 import { viewOf } from "@/lib/media";
 import { MediaFrame } from "@/components/viewer/media-frame";
 import { FileLink } from "@/components/viewer/file-link";
@@ -28,6 +29,7 @@ export default async function IssuedDocumentPage({ params }: { params: Promise<{
   if (!issue || (!isHr && (!own || issue.revokedAt))) notFound();
 
   const { document } = issue;
+  if (!own) await record(session, "VIEWED", `Opened “${issue.title}” issued to ${issue.employee.firstName} ${issue.employee.lastName}`);
   const video = document.videoUrl ? viewOf(document.videoUrl) : null;
   const letter = document.category === "LETTER";
   const settings = letter ? await getSettings() : null;

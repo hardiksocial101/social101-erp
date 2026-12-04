@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { AuthenticatorSetup } from "@/components/auth/authenticator-setup";
 import { AuthShell } from "@/components/brand/auth-shell";
 import { pendingAccount } from "@/lib/pending-login";
-import { unseal } from "@/lib/secret-box";
+import { openSecret } from "@/lib/vault";
 import { otpauthUrl } from "@/lib/totp";
 
 export default async function AuthenticatorPage() {
@@ -13,7 +13,7 @@ export default async function AuthenticatorPage() {
   // Already set up: only someone who has just proved a code may stay here, to see their recovery codes.
   if (user.totpEnabledAt && !pending.verified) redirect("/login/verify");
 
-  const secret = !user.totpEnabledAt && user.totpPendingSecret ? unseal(user.totpPendingSecret) : null;
+  const secret = !user.totpEnabledAt && user.totpPendingSecret ? openSecret(user.totpPendingSecret) : null;
   if (!user.totpEnabledAt && !secret) redirect("/login");
   const qr = secret ? await QRCode.toDataURL(otpauthUrl(secret, user.email), { margin: 1, width: 380 }) : null;
 

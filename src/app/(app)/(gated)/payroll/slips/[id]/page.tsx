@@ -6,6 +6,7 @@ import { PrintButton } from "@/components/payroll/buttons";
 import { AdjustForm } from "@/components/payroll/forms";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { record, nameOf } from "@/lib/audit";
 import { verifySession } from "@/lib/dal";
 import { monthLabel, rupees, type Breakdown, type Line } from "@/lib/payroll";
 import { canRunPayroll } from "@/lib/payroll-data";
@@ -19,6 +20,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
   // People see only their own payslips, and only once the month is finalised.
   const visible = slip && (manage || (slip.employeeId === session.employeeId && slip.payrollRun.status !== "DRAFT"));
   if (!slip || !visible) notFound();
+  if (slip.employeeId !== session.employeeId) await record(session, "VIEWED", `Opened the payslip of ${await nameOf(slip.employeeId)}`);
 
   const detail = JSON.parse(slip.breakdown) as Breakdown;
   const month = monthLabel(slip.payrollRun.year, slip.payrollRun.month);

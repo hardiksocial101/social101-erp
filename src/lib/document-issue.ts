@@ -6,6 +6,7 @@ import { notify } from "@/lib/notify";
 import { rupees } from "@/lib/payroll";
 import { toSalary } from "@/lib/payroll-data";
 import { prisma } from "@/lib/prisma";
+import { protectText } from "@/lib/vault";
 import { getSettings } from "@/lib/settings";
 
 export async function letterValues(employeeId: string): Promise<LetterValues> {
@@ -58,7 +59,7 @@ export async function issueTo(documentId: string, employeeIds: string[], issuedB
   for (const { id } of targets) {
     const renderedBody = document.body ? fillTemplate(document.body, await letterValues(id)) : null;
     const issue = await prisma.documentIssue.create({
-      data: { documentId, employeeId: id, issuedById, title: document.title, renderedBody },
+      data: { documentId, employeeId: id, issuedById, title: document.title, renderedBody: await protectText(renderedBody) },
     });
     await notify([id], { type: "DOCUMENT", title: `New document: ${document.title}`, link: `/documents/view/${issue.id}` }, issuedById);
   }

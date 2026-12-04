@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SalaryForm } from "@/components/payroll/forms";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { verifySession } from "@/lib/dal";
+import { record } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
 import { dateOnly, formatDate } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
@@ -18,6 +20,7 @@ export default async function SalaryPage({ params }: { params: Promise<{ id: str
   });
   if (!employee) notFound();
 
+  await record(await verifySession(), "VIEWED", `Opened the salary of ${employee.firstName} ${employee.lastName}`);
   const latest = employee.salaryStructures[0];
   const monthStart = `${dateOnly().toISOString().slice(0, 7)}-01`;
 

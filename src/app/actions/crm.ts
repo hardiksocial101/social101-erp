@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { record } from "@/lib/audit";
 import { isOnClient } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { Service } from "@/lib/agency";
@@ -187,9 +188,10 @@ export async function retryMetaLead(leadId: string): Promise<CrmState> {
 
 /** For spam and test entries. */
 export async function deleteLead(leadId: string) {
-  await requireModule("leads");
+  const session = await requireModule("leads");
   await requireRole(["ADMIN"]);
   await prisma.lead.deleteMany({ where: { OR: [{ id: leadId }, { duplicateOfId: leadId }] } });
+  await record(session, "DELETED", "Deleted a lead");
   refresh();
   redirect("/crm");
 }
@@ -224,7 +226,7 @@ const COLUMNS: Record<string, string[]> = {
 };
 
 export async function importLeads(_s: CrmState, formData: FormData): Promise<CrmState> {
-  await requireModule("leads");
+  const session = await requireModule("leads");
   const file = formData.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose a CSV file." };
   if (file.size > 1024 * 1024) return { error: "The file must be 1 MB or smaller." };
@@ -245,6 +247,7 @@ export async function importLeads(_s: CrmState, formData: FormData): Promise<Crm
     await prisma.lead.create({ data: { ...data, ownerId } });
     added++;
   }
+  await record(session, "CLIENT", `Imported ${added} leads`);
   refresh();
   return { ok: true, message: `${added} added${skipped ? `, ${skipped} skipped as incomplete or already in the pipeline` : ""}.` };
 }
