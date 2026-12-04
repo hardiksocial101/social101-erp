@@ -1,9 +1,11 @@
 import { createClient } from "@/app/actions/clients";
 import { ClientForm } from "@/components/clients/client-form";
+import { requireModule } from "@/lib/access";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewClientPage() {
+  await requireModule("clients");
   await requireRole(["ADMIN", "HR", "MANAGER"]);
 
   const employees = await prisma.employee.findMany({

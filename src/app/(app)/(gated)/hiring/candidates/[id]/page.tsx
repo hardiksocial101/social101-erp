@@ -5,14 +5,14 @@ import { deleteCandidate, updateCandidate } from "@/app/actions/hiring";
 import { ActionForm } from "@/components/agency/action-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { requireRole } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { formatDateTime } from "@/lib/date";
 import { Stage } from "@/lib/hiring";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function CandidatePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole(["ADMIN", "HR"]);
+  await requireModule("hiring");
   const c = await prisma.candidate.findUnique({
     where: { id: (await params).id },
     select: { id: true, name: true, email: true, phone: true, portfolioUrl: true, message: true, resumeName: true, resumeMime: true, stage: true, rating: true, notes: true, createdAt: true, job: true },

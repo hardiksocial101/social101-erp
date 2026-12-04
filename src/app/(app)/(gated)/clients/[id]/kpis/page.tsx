@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import { addStarterKpis } from "@/app/actions/kpis";
 import { KpiBoard } from "@/components/agency/kpi-board";
 import { ProgressList } from "@/components/agency/progress-list";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { JOB_LABEL, JobRole } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
 import { monthKey } from "@/lib/content";
@@ -16,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { RATING_FACES, RATING_FIELDS } from "@/lib/ratings";
 
 export default async function ClientKpiPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("clients", "kpis");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a || !a.canWork) notFound();

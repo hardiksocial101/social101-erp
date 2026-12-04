@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { JobRole } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
@@ -38,6 +39,7 @@ const KpiSchema = {
 };
 
 export async function addKpi(clientId: string | null, _s: State, formData: FormData): Promise<State> {
+  await requireModule("kpis");
   if (!(await rights(clientId)).define) return { error: "You can't set KPIs here." };
   const v = readForm(KpiSchema, formData);
   if (!v.ok) return { error: v.error };
@@ -48,6 +50,7 @@ export async function addKpi(clientId: string | null, _s: State, formData: FormD
 }
 
 export async function addStarterKpis(clientId: string) {
+  await requireModule("kpis");
   if (!(await rights(clientId)).define) return;
   const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, include: { services: true, kpis: true } });
   const have = new Set(client.kpis.map((k) => k.name));
@@ -58,6 +61,7 @@ export async function addStarterKpis(clientId: string) {
 }
 
 export async function setKpiTarget(clientId: string | null, kpiId: string, formData: FormData) {
+  await requireModule("kpis");
   if (!(await rights(clientId)).define) return;
   const target = z.coerce.number().min(0).max(1e12).safeParse(formData.get("target"));
   if (!target.success) return;
@@ -66,12 +70,14 @@ export async function setKpiTarget(clientId: string | null, kpiId: string, formD
 }
 
 export async function removeKpi(clientId: string | null, kpiId: string) {
+  await requireModule("kpis");
   if (!(await rights(clientId)).define) return;
   await prisma.kpi.deleteMany({ where: { id: kpiId, clientId } });
   refresh(clientId);
 }
 
 export async function recordKpi(clientId: string | null, kpiId: string, formData: FormData) {
+  await requireModule("kpis");
   if (!(await rights(clientId)).record) return;
   const kpi = await prisma.kpi.findFirst({ where: { id: kpiId, clientId } });
   const raw = String(formData.get("value") ?? "").trim();

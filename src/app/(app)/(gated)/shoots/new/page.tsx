@@ -1,9 +1,11 @@
 import { ShootRequestForm } from "@/components/agency/work-forms";
 import { Card, CardContent } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { verifySession } from "@/lib/dal";
 import { workClients } from "@/lib/pickers";
 
 export default async function NewShootPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
+  await requireModule("shoots");
   const clients = await workClients(await verifySession());
   return (
     <div className="max-w-3xl space-y-6">

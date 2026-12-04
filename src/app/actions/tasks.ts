@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireModule } from "@/lib/access";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { normalizeTags } from "@/lib/work-tags";
-import { verifySession } from "@/lib/dal";
 import { canCreateTask, canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
 import { TaskCommentSchema, TaskFormSchema, TaskStatus } from "@/lib/validations/task";
 
@@ -40,7 +40,7 @@ export async function createTask(
   _state: TaskActionState,
   formData: FormData
 ): Promise<TaskActionState> {
-  const session = await verifySession();
+  const session = await requireModule("tasks");
 
   const project = await prisma.project.findUnique({ where: { id: projectId }, include: { members: true } });
   if (!project) return { error: "Project not found." };
@@ -80,7 +80,7 @@ export async function createTask(
 }
 
 export async function updateTaskStatus(taskId: string, status: string) {
-  const session = await verifySession();
+  const session = await requireModule("tasks");
   if (!(TaskStatus as readonly string[]).includes(status)) return { error: "Invalid status." };
 
   const task = await loadTask(taskId);
@@ -103,7 +103,7 @@ export async function updateTaskDetails(
   _state: TaskActionState,
   formData: FormData
 ): Promise<TaskActionState> {
-  const session = await verifySession();
+  const session = await requireModule("tasks");
 
   const task = await loadTask(taskId);
   if (!task) return { error: "Task not found." };
@@ -150,7 +150,7 @@ export async function addTaskComment(
   _state: TaskActionState,
   formData: FormData
 ): Promise<TaskActionState> {
-  const session = await verifySession();
+  const session = await requireModule("tasks");
 
   const task = await loadTask(taskId);
   if (!task) return { error: "Task not found." };

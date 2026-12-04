@@ -1,10 +1,10 @@
 import { RequestForm } from "@/components/agency/work-forms";
 import { Card, CardContent } from "@/components/ui/card";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { peopleOptions, workClients } from "@/lib/pickers";
 
 export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("requests");
   const [clients, people] = await Promise.all([workClients(session), peopleOptions()]);
   return (
     <div className="max-w-3xl space-y-6">

@@ -8,13 +8,11 @@ export const JobRole = [
   "PRODUCTION_HEAD",
   "PHOTOGRAPHER",
   "CINEMATOGRAPHER",
-  "ACCOUNTANT",
-  "SALES",
 ] as const;
 export type JobRole = (typeof JobRole)[number];
 
-/** Roles that can be put on a client's team. */
-export const CLIENT_ROLES = JobRole.filter((r) => r !== "ACCOUNTANT" && r !== "SALES");
+/** Roles that can be put on a client's team. Accountant and BD Executive are sign-in roles, see src/lib/modules.ts. */
+export const CLIENT_ROLES: JobRole[] = [...JobRole];
 
 export const JOB_LABEL: Record<JobRole, string> = {
   BRAND_STRATEGIST: "Brand Strategist",
@@ -25,8 +23,6 @@ export const JOB_LABEL: Record<JobRole, string> = {
   PRODUCTION_HEAD: "Production Head",
   PHOTOGRAPHER: "Photographer",
   CINEMATOGRAPHER: "Cinematographer",
-  ACCOUNTANT: "Accountant",
-  SALES: "Sales & business development",
 };
 
 export const Service = ["SOCIAL_MEDIA", "ADS", "SEO", "WEBSITE", "PRODUCTION", "BRANDING"] as const;

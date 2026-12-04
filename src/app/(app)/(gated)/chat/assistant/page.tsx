@@ -2,12 +2,12 @@ import Link from "next/link";
 import { clearAssistant } from "@/app/actions/assistant";
 import { AssistantPanel } from "@/components/chat/assistant-panel";
 import { Button } from "@/components/ui/button";
+import { requireModule } from "@/lib/access";
 import { aiConfigured } from "@/lib/ai";
-import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function AssistantPage() {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const turns = (await prisma.assistantTurn.findMany({ where: { employeeId: session.employeeId, body: { not: "" } }, orderBy: { createdAt: "desc" }, take: 60 })).reverse();
   const enabled = aiConfigured();
   return (

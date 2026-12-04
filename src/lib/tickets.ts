@@ -1,5 +1,7 @@
 import "server-only";
 
+import { financeIds } from "@/lib/finance";
+import { isFinanceRole } from "@/lib/modules";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -8,20 +10,31 @@ export const STAFF_CATEGORIES = ["HR", "SALARY", "LEAVE", "IT", "WORKPLACE", "OT
 export const CLIENT_CATEGORIES = ["COMPLAINT", "REQUEST", "QUESTION", "BILLING"] as const;
 export const AUDIENCE_LABEL: Record<string, string> = { HR: "HR", CEO: "CEO", STRATEGIST: "Strategist", TEAM_LEADER: "Team leader" };
 
+/** A client's question about money. Only admins and accountants may read these. */
+const MONEY_TICKET = { clientId: { not: null }, category: "BILLING" } as const;
+
 /**
  * Which tickets someone may see. Admins (the CEO) see all; HR sees what is addressed to HR; client
  * tickets reach the strategist or team leader they were sent to, with the team leader seeing both.
+ * A client's billing tickets go to admins and accountants instead.
  */
 export function visibleTickets(session: SessionPayload) {
   if (session.role === "ADMIN") return {};
   const me = session.employeeId;
+  const finance = isFinanceRole(session.role);
   return {
     OR: [
       { raisedById: me },
-      { assigneeId: me },
-      ...(session.role === "HR" ? [{ audience: "HR" }] : []),
-      { audience: { in: ["STRATEGIST", "TEAM_LEADER"] }, client: { OR: [{ teamLeaderId: me }, { accountManagerId: me }] } },
-      { audience: "STRATEGIST", client: { allocations: { some: { employeeId: me, jobRole: "BRAND_STRATEGIST" } } } },
+      ...(finance ? [MONEY_TICKET] : []),
+      {
+        ...(!finance && { NOT: MONEY_TICKET }),
+        OR: [
+          { assigneeId: me },
+          ...(session.role === "HR" ? [{ audience: "HR" }] : []),
+          { audience: { in: ["STRATEGIST", "TEAM_LEADER"] }, client: { OR: [{ teamLeaderId: me }, { accountManagerId: me }] } },
+          { audience: "STRATEGIST", client: { allocations: { some: { employeeId: me, jobRole: "BRAND_STRATEGIST" } } } },
+        ],
+      },
     ],
   };
 }
@@ -34,7 +47,8 @@ export async function findTicket(session: SessionPayload, id: string) {
 }
 
 /** Everyone who should hear about a new ticket. */
-export async function ticketHandlers(audience: string, clientId: string | null) {
+export async function ticketHandlers(audience: string, clientId: string | null, category?: string) {
+  if (clientId && category === "BILLING") return financeIds();
   if (audience === "CEO" || audience === "HR") {
     const people = await prisma.employee.findMany({ where: { user: { role: audience === "CEO" ? "ADMIN" : "HR" } }, select: { id: true } });
     return people.map((p) => p.id);

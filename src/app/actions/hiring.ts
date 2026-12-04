@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { receiveApplication } from "@/lib/applications";
-import { requireRole } from "@/lib/dal";
 import { field, readForm } from "@/lib/forms";
 import { slugify, Stage } from "@/lib/hiring";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +12,6 @@ import { EmploymentType } from "@/lib/validations/employee";
 
 type State = { error?: string; ok?: boolean; message?: string } | undefined;
 
-const hr = () => requireRole(["ADMIN", "HR"]);
 
 const JobSchema = {
   title: field.required(120, "Give the role a title."),
@@ -23,7 +22,7 @@ const JobSchema = {
 };
 
 export async function createJob(_s: State, formData: FormData): Promise<State> {
-  await hr();
+  await requireModule("hiring");
   const v = readForm(JobSchema, formData);
   if (!v.ok) return { error: v.error };
   const base = slugify(v.data.title);
@@ -34,7 +33,7 @@ export async function createJob(_s: State, formData: FormData): Promise<State> {
 }
 
 export async function updateJob(jobId: string, _s: State, formData: FormData): Promise<State> {
-  await hr();
+  await requireModule("hiring");
   const v = readForm(JobSchema, formData);
   if (!v.ok) return { error: v.error };
   await prisma.jobOpening.update({ where: { id: jobId }, data: { ...v.data, team: v.data.team || null, location: v.data.location || null } });
@@ -43,14 +42,14 @@ export async function updateJob(jobId: string, _s: State, formData: FormData): P
 }
 
 export async function setJobStatus(jobId: string, status: "DRAFT" | "OPEN" | "CLOSED") {
-  await hr();
+  await requireModule("hiring");
   if (!["DRAFT", "OPEN", "CLOSED"].includes(status)) return;
   await prisma.jobOpening.update({ where: { id: jobId }, data: { status } });
   revalidatePath("/hiring", "layout");
 }
 
 export async function updateCandidate(candidateId: string, _s: State, formData: FormData): Promise<State> {
-  await hr();
+  await requireModule("hiring");
   const v = readForm({ stage: z.enum(Stage), rating: z.union([z.literal(""), z.coerce.number().int().min(1).max(5)]), notes: field.text(6000) }, formData);
   if (!v.ok) return { error: v.error };
   await prisma.candidate.update({ where: { id: candidateId }, data: { stage: v.data.stage, rating: v.data.rating || null, notes: v.data.notes || null } });
@@ -59,7 +58,7 @@ export async function updateCandidate(candidateId: string, _s: State, formData: 
 }
 
 export async function deleteCandidate(candidateId: string) {
-  await hr();
+  await requireModule("hiring");
   const c = await prisma.candidate.delete({ where: { id: candidateId } });
   redirect(`/hiring/jobs/${c.jobId}`);
 }

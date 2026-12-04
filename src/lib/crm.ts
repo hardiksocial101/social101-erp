@@ -1,22 +1,17 @@
 import "server-only";
 
+import { isLeadsRole } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 
-type Who = Pick<SessionPayload, "role" | "employeeId">;
-
-/** Admins, managers and the sales team see every lead. Anyone else sees only those given to them. */
-export async function seesAllLeads(who: Who) {
-  if (who.role === "ADMIN" || who.role === "MANAGER") return true;
-  return (await prisma.employee.findUnique({ where: { id: who.employeeId }, select: { jobRole: true } }))?.jobRole === "SALES";
+/** Leads are for admins and BD executives, and for nobody else. */
+export function canUseLeads(who: Pick<SessionPayload, "role">) {
+  return isLeadsRole(who.role);
 }
 
-/** The filter that limits a query to what this person may see, leaving out folded-away repeats. */
-export async function leadScope(who: Who) {
-  return { duplicateOfId: null, ...(!(await seesAllLeads(who)) && { ownerId: who.employeeId }) };
-}
+/** What lead lists count, leaving out folded-away repeats. Only call it after canUseLeads. */
+export const leadScope = { duplicateOfId: null } as const;
 
-export async function workableLead(who: Who, leadId: string) {
-  const lead = await prisma.lead.findUnique({ where: { id: leadId } });
-  return lead && (lead.ownerId === who.employeeId || (await seesAllLeads(who))) ? lead : null;
+export async function workableLead(who: Pick<SessionPayload, "role">, leadId: string) {
+  return canUseLeads(who) ? prisma.lead.findUnique({ where: { id: leadId } }) : null;
 }

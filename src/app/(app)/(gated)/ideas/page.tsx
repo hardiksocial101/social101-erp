@@ -7,14 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { dateOnly, formatDate } from "@/lib/date";
 import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
 export default async function IdeasPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("ideas");
   const filter = (await searchParams).client;
   const [clients, plannable, ideas] = await Promise.all([
     prisma.client.findMany({ where: { status: { not: "CHURNED" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),

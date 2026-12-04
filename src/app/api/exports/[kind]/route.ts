@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
-import { apiAccount } from "@/lib/chat";
+import { moduleAccount } from "@/lib/access";
 import { EXPORTS, exportRange } from "@/lib/exports";
 import { csvCell } from "@/lib/payroll";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ kind: string }> }) {
-  const account = await apiAccount();
-  if (!account) return new Response("Sign in first", { status: 401 });
+  const account = await moduleAccount("exports");
+  if (!account) return new Response("Not found", { status: 404 });
   const { kind } = await params;
   const info = Object.hasOwn(EXPORTS, kind) ? EXPORTS[kind] : null;
   if (!info || !(await info.allowed(account))) return new Response("Not found", { status: 404 });

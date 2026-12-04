@@ -1,5 +1,6 @@
 import { fileResponse } from "@/lib/file-response";
 import { NextRequest } from "next/server";
+import { canOpen } from "@/lib/access";
 import { currentAccount } from "@/lib/account";
 import { CLIENT_VISIBLE_STATUSES, type PostStatus } from "@/lib/content";
 import { prisma } from "@/lib/prisma";
@@ -22,7 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
   if (media && !allowed) {
     const session = await getSession();
-    allowed = Boolean(session?.userId && (await currentAccount(session)));
+    const account = session?.userId ? await currentAccount(session) : null;
+    allowed = Boolean(account && (await canOpen(account.role, "content")));
   }
   // One answer for "missing" and "not yours", so ids can't be probed.
   if (!media || !allowed) return new Response("Not found", { status: 404 });

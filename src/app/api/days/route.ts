@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { apiAccount } from "@/lib/chat";
+import { moduleAccount } from "@/lib/access";
 import { filteredDays } from "@/lib/days";
 import { KIND_NAME, SECTOR_LABEL, sectorList } from "@/lib/festivals";
 
@@ -7,7 +7,7 @@ import { KIND_NAME, SECTOR_LABEL, sectorList } from "@/lib/festivals";
 const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
 
 export async function GET(request: NextRequest) {
-  if (!(await apiAccount())) return new Response("Sign in first", { status: 401 });
+  if (!(await moduleAccount("festivals"))) return new Response("Not found", { status: 404 });
   const { days } = await filteredDays(Object.fromEntries(request.nextUrl.searchParams));
   const rows = [
     ["Date", "Day", "Name", "Type", "Suits", "Content idea", "Date to confirm"],

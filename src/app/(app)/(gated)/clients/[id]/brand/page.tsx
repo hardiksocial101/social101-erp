@@ -2,13 +2,15 @@ import { FileLink } from "@/components/viewer/file-link";
 import { notFound } from "next/navigation";
 import { addBrandAsset, saveBrandKit } from "@/app/actions/growth";
 import { ActionForm } from "@/components/agency/action-form";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function BrandPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("clients");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a) notFound();

@@ -1,12 +1,13 @@
 import { FileLink } from "@/components/viewer/file-link";
 import { notFound } from "next/navigation";
-import { addInvoice, addPayment, addPortalUser, importLedger, removeInvoice, removePayment, resetPortalPassword, setPortalUserActive } from "@/app/actions/billing";
+import { addInvoice, addPayment, addPortalUser, importLedger, removeInvoice, removePayment, resetPortalPassword, saveBillingDetails, setPortalUserActive } from "@/app/actions/billing";
 import { ActionForm } from "@/components/agency/action-form";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { LedgerTable } from "@/components/portal/ledger-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { invoiceState } from "@/lib/billing";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
@@ -15,17 +16,10 @@ import { rupees } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
 
 export default async function BillingPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("finance");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a) notFound();
-  if (!a.canSeeBilling) {
-    return (
-      <div className="space-y-6">
-        <ClientHeader clientId={id} name={a.client.name} active="/billing" />
-        <p className="text-sm text-neutral-500">Billing is visible to managers only.</p>
-      </div>
-    );
-  }
   const [invoices, ledger, users] = await Promise.all([
     prisma.clientInvoice.findMany({ where: { clientId: id }, select: { id: true, number: true, date: true, dueDate: true, amount: true, fileName: true, payments: true }, orderBy: { date: "desc" } }),
     prisma.ledgerEntry.findMany({ where: { clientId: id }, orderBy: [{ date: "asc" }, { position: "asc" }] }),
@@ -43,6 +37,20 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
     <div className="max-w-4xl space-y-6">
       <ClientHeader clientId={id} name={a.client.name} active="/billing" />
       <p className="text-sm text-neutral-500">Outstanding: <strong className="text-foreground">{rupees(open.reduce((t, i) => t + i.amount - i.paid, 0))}</strong>. The client sees these invoices, payments and the ledger in their portal.</p>
+
+      <Card>
+        <CardHeader><CardTitle>Retainer and billing details</CardTitle></CardHeader>
+        <CardContent>
+          <ActionForm action={saveBillingDetails.bind(null, id)} submit="Save details" fields={[
+            { name: "monthlyFee", label: "Monthly retainer (₹)", type: "number", defaultValue: a.client.monthlyFee ?? "" },
+            { name: "legalName", label: "Legal name", defaultValue: a.client.legalName ?? "" },
+            { name: "gstin", label: "GSTIN", defaultValue: a.client.gstin ?? "" },
+            { name: "billingEmail", label: "Billing email", type: "email", defaultValue: a.client.billingEmail ?? "" },
+            { name: "billingAddress", label: "Billing address", type: "textarea", defaultValue: a.client.billingAddress ?? "" },
+            { name: "billingTerms", label: "Payment terms", defaultValue: a.client.billingTerms ?? "", wide: true },
+          ]} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle>Invoices and payments</CardTitle></CardHeader>

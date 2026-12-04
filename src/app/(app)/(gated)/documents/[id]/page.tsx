@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/dal";
 import { formatDate } from "@/lib/date";
+import { isFinanceRole } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireRole(["ADMIN", "HR"]);
+  const session = await requireRole(["ADMIN", "HR"]);
   const document = await prisma.document.findUnique({
     where: { id },
     select: {
@@ -73,9 +74,13 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
                   {document.issues.map((i) => (
                     <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                       <div>
-                        <Link href={`/documents/view/${i.id}`} className="font-medium hover:underline">
-                          {i.employee.firstName} {i.employee.lastName}
-                        </Link>
+                        {i.hasPay && i.employeeId !== session.employeeId && !isFinanceRole(session.role) ? (
+                          <span className="font-medium">{i.employee.firstName} {i.employee.lastName} <span className="text-xs font-normal text-neutral-500">· states salary</span></span>
+                        ) : (
+                          <Link href={`/documents/view/${i.id}`} className="font-medium hover:underline">
+                            {i.employee.firstName} {i.employee.lastName}
+                          </Link>
+                        )}
                         <p className="text-xs text-neutral-500">
                           {i.acknowledgedAt ? `Acknowledged ${formatDate(i.acknowledgedAt)}` : i.viewedAt ? "Opened, not acknowledged" : "Not opened yet"}
                         </p>

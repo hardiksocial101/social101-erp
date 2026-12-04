@@ -3,6 +3,7 @@
 // Client onboarding, team allocation, saved logins and monthly deliverables.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { DeliverableKind, isWebAddress, JobRole, Service } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
@@ -28,40 +29,25 @@ function refresh(clientId: string) {
 }
 
 const OnboardingSchema = z.object({
-  legalName: text(200),
-  gstin: text(20),
-  billingEmail: text(150),
-  billingAddress: text(1000),
-  monthlyFee: z.union([z.literal(""), z.coerce.number().min(0).max(100_000_000)]),
-  billingTerms: text(1000),
   driveFolderUrl: link,
   brief: text(8000),
   goals: text(8000),
 });
 
 export async function saveOnboarding(clientId: string, _state: AgencyState, formData: FormData): Promise<AgencyState> {
+  await requireModule("clients");
   const a = await access(clientId);
   if (!a?.canSetUp) return { error: NO_ACCESS };
-  const v = OnboardingSchema.safeParse(Object.fromEntries([...formData].filter(([k]) => !k.startsWith("$"))));
+  const v = OnboardingSchema.safeParse({ driveFolderUrl: formData.get("driveFolderUrl") ?? "", brief: formData.get("brief") ?? "", goals: formData.get("goals") ?? "" });
   if (!v.success) return { error: first(v.error) };
-  const { monthlyFee, ...rest } = v.data;
-  const blank = Object.fromEntries(Object.entries(rest).map(([k, value]) => [k, value || null]));
-  await prisma.client.update({
-    where: { id: clientId },
-    data: {
-      ...blank,
-      // Billing figures are for managers only; a team leader's save leaves them as they were.
-      ...(a.canSeeBilling
-        ? { monthlyFee: monthlyFee === "" ? null : monthlyFee }
-        : { legalName: undefined, gstin: undefined, billingEmail: undefined, billingAddress: undefined, billingTerms: undefined }),
-      onboardedAt: a.client.onboardedAt ?? new Date(),
-    },
-  });
+  const blank = Object.fromEntries(Object.entries(v.data).map(([k, value]) => [k, value || null]));
+  await prisma.client.update({ where: { id: clientId }, data: { ...blank, onboardedAt: a.client.onboardedAt ?? new Date() } });
   refresh(clientId);
   return { ok: true };
 }
 
 export async function saveServices(clientId: string, _state: AgencyState, formData: FormData): Promise<AgencyState> {
+  await requireModule("clients");
   const a = await access(clientId);
   if (!a?.canSetUp) return { error: NO_ACCESS };
   const chosen = Service.filter((s) => formData.get(`use_${s}`) === "on");
@@ -87,7 +73,7 @@ export async function saveServices(clientId: string, _state: AgencyState, formDa
 }
 
 export async function saveTeam(clientId: string, _state: AgencyState, formData: FormData): Promise<AgencyState> {
-  const session = await verifySession();
+  const session = await requireModule("clients");
   const a = await clientAccess(session, clientId);
   if (!a?.canSetUp) return { error: NO_ACCESS };
 
@@ -122,6 +108,7 @@ const CredentialSchema = z.object({
 });
 
 export async function addCredential(clientId: string, _state: AgencyState, formData: FormData): Promise<AgencyState> {
+  await requireModule("clients");
   const a = await access(clientId);
   if (!a?.canEditLogins) return { error: "Only the team leader, strategist or an admin can save logins." };
   const v = CredentialSchema.safeParse({
@@ -139,7 +126,7 @@ export async function addCredential(clientId: string, _state: AgencyState, formD
 
 /** Returns one password to someone on the client's team, and records that they asked for it. */
 export async function revealCredential(credentialId: string) {
-  const session = await verifySession();
+  const session = await requireModule("clients");
   const credential = await prisma.clientCredential.findUnique({ where: { id: credentialId } });
   const a = credential && (await clientAccess(session, credential.clientId));
   if (!credential || !a?.canUseLogins) return { error: "You don't have access to this login." };
@@ -148,6 +135,7 @@ export async function revealCredential(credentialId: string) {
 }
 
 export async function deleteCredential(clientId: string, credentialId: string) {
+  await requireModule("clients");
   const a = await access(clientId);
   if (!a?.canEditLogins) return;
   await prisma.clientCredential.deleteMany({ where: { id: credentialId, clientId } });
@@ -161,6 +149,7 @@ const TargetSchema = z.object({
 });
 
 export async function addTarget(clientId: string, _state: AgencyState, formData: FormData): Promise<AgencyState> {
+  await requireModule("deliverables");
   const a = await access(clientId);
   if (!a?.canSetUp) return { error: NO_ACCESS };
   const v = TargetSchema.safeParse(Object.fromEntries(["name", "kind", "monthly"].map((k) => [k, formData.get(k)])));
@@ -171,6 +160,7 @@ export async function addTarget(clientId: string, _state: AgencyState, formData:
 }
 
 export async function removeTarget(clientId: string, targetId: string) {
+  await requireModule("deliverables");
   const a = await access(clientId);
   if (!a?.canSetUp) return;
   await prisma.deliverableTarget.deleteMany({ where: { id: targetId, clientId } });
@@ -178,6 +168,7 @@ export async function removeTarget(clientId: string, targetId: string) {
 }
 
 export async function recordProgress(targetId: string, delta: 1 | -1) {
+  await requireModule("deliverables");
   const target = await prisma.deliverableTarget.findUnique({ where: { id: targetId } });
   if (!target || target.kind !== "MANUAL" || (delta !== 1 && delta !== -1)) return;
   const a = await access(target.clientId);

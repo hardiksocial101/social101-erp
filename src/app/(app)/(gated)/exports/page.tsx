@@ -2,13 +2,13 @@ import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { requireModule } from "@/lib/access";
 import { periodOptions } from "@/lib/appraisal";
-import { verifySession } from "@/lib/dal";
 import { EXPORTS, exportRange } from "@/lib/exports";
 import { cn } from "@/lib/utils";
 
 export default async function ExportsPage() {
-  const session = await verifySession();
+  const session = await requireModule("exports");
   const allowed = [];
   for (const [key, info] of Object.entries(EXPORTS)) if (await info.allowed(session)) allowed.push({ key, ...info });
   const month = exportRange(null, null);

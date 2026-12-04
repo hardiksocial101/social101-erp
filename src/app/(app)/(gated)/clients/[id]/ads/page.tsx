@@ -3,15 +3,17 @@ import { notFound } from "next/navigation";
 import { addAdResult, addCampaign, setCampaignStatus } from "@/app/actions/growth";
 import { ActionForm } from "@/components/agency/action-form";
 import { CampaignCard } from "@/components/agency/campaign-card";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export default async function ClientAdsPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("clients", "ads");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a) notFound();

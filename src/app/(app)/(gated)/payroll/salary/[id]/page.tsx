@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SalaryForm } from "@/components/payroll/forms";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { dateOnly, formatDate } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
 import { salaryDefaults, toSalary, requirePayroll } from "@/lib/payroll-data";
 import { prisma } from "@/lib/prisma";
 
 export default async function SalaryPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("finance");
   const { id } = await params;
   await requirePayroll();
   const employee = await prisma.employee.findUnique({

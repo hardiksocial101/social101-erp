@@ -4,13 +4,13 @@ import { ActionForm } from "@/components/agency/action-form";
 import { jobFields } from "@/components/hiring/job-fields";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireRole } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { Stage } from "@/lib/hiring";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function HiringPage() {
-  await requireRole(["ADMIN", "HR"]);
+  await requireModule("hiring");
   const jobs = await prisma.jobOpening.findMany({ include: { candidates: { select: { stage: true } } }, orderBy: { createdAt: "desc" } });
   return (
     <div className="max-w-4xl space-y-6">

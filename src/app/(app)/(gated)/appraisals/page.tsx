@@ -5,15 +5,15 @@ import { ScoreParts } from "@/components/agency/scorecard";
 import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { grade, periodOptions, periodRange, scorecards, THANKS_PER_WEEK, thanksWeekStart, type Part } from "@/lib/appraisal";
-import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/date";
 import { peopleOptions } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
 export default async function AppraisalsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("appraisals");
   const options = periodOptions();
   const period = periodRange((await searchParams).period ?? "") ?? options[0];
   const reviewer = session.role === "ADMIN" || session.role === "HR";

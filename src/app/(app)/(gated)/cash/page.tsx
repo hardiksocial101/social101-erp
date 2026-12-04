@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addCashEntry } from "@/app/actions/finance";
 import { ActionForm } from "@/components/agency/action-form";
@@ -7,18 +6,17 @@ import { VoidEntry } from "@/components/finance/row-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileLink } from "@/components/viewer/file-link";
+import { requireModule } from "@/lib/access";
 import { isMonthKey, monthKey, monthRange, shiftMonth } from "@/lib/content";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
-import { CASH_CATEGORIES, isFinance } from "@/lib/finance";
+import { CASH_CATEGORIES } from "@/lib/finance";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
 const amount = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 export default async function CashPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  const session = await verifySession();
-  if (!(await isFinance(session))) redirect("/dashboard");
+  await requireModule("finance");
   const today = dateOnly();
   const asked = (await searchParams).month;
   const month = isMonthKey(asked) ? asked : monthKey(today);

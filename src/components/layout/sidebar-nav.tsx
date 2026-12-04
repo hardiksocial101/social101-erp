@@ -43,104 +43,108 @@ import {
   Settings,
   FileText,
   TrendingUp,
+  type LucideIcon,
 } from "lucide-react";
 import { ChatUnreadBadge, NotificationBadge } from "@/components/chat/unread-badge";
+import type { ModuleKey } from "@/lib/modules";
+import type { Role } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-const navGroups = [
+type Item = { href: string; label: string; icon: LucideIcon; module?: ModuleKey; roles?: Role[] };
+
+// An entry shows when its module is open to the role. Entries without one are everyone's.
+const navGroups: { title: string | null; items: Item[] }[] = [
   {
     title: null,
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/today-plan", label: "Today's plan", icon: ClipboardList },
-      { href: "/chat", label: "Chat", icon: MessagesSquare },
+      { href: "/chat", label: "Chat", icon: MessagesSquare, module: "chat" },
       { href: "/notifications", label: "Notifications", icon: Bell },
-      { href: "/calendar", label: "Calendar", icon: CalendarClock },
-      { href: "/reminders", label: "Reminders", icon: AlarmClock },
+      { href: "/calendar", label: "Calendar", icon: CalendarClock, module: "calendar" },
+      { href: "/reminders", label: "Reminders", icon: AlarmClock, module: "reminders" },
+    ],
+  },
+  { title: "CEO", items: [{ href: "/allocation", label: "Client allocation", icon: Grid3x3, module: "allocation" }] },
+  {
+    title: "Sales",
+    items: [
+      { href: "/crm", label: "Leads", icon: Contact, module: "leads" },
+      { href: "/crm/reports", label: "Sales reports", icon: ChartColumn, module: "leads" },
     ],
   },
   {
     title: "Work",
     items: [
-      { href: "/tasks", label: "My tasks", icon: ListChecks },
-      { href: "/projects", label: "Projects", icon: FolderKanban },
-      { href: "/clients", label: "Clients", icon: Briefcase },
-      { href: "/deliverables", label: "Deliverables", icon: Gauge },
-      { href: "/content", label: "Content", icon: CalendarRange },
-      { href: "/requests", label: "Requests", icon: Inbox },
-      { href: "/shoots", label: "Shoots", icon: Camera },
-      { href: "/ads", label: "Ads desk", icon: Megaphone },
-      { href: "/ideas", label: "Ideaboard", icon: Lightbulb },
-      { href: "/festivals", label: "Festivals & days", icon: Sparkles },
-      { href: "/client-reports", label: "Client reports", icon: Send },
+      { href: "/tasks", label: "My tasks", icon: ListChecks, module: "tasks" },
+      { href: "/projects", label: "Projects", icon: FolderKanban, module: "projects" },
+      { href: "/clients", label: "Clients", icon: Briefcase, module: "clients" },
+      { href: "/deliverables", label: "Deliverables", icon: Gauge, module: "deliverables" },
+      { href: "/content", label: "Content", icon: CalendarRange, module: "content" },
+      { href: "/requests", label: "Requests", icon: Inbox, module: "requests" },
+      { href: "/shoots", label: "Shoots", icon: Camera, module: "shoots" },
+      { href: "/ads", label: "Ads desk", icon: Megaphone, module: "ads" },
+      { href: "/ideas", label: "Ideaboard", icon: Lightbulb, module: "ideas" },
+      { href: "/festivals", label: "Festivals & days", icon: Sparkles, module: "festivals" },
+      { href: "/client-reports", label: "Client reports", icon: Send, module: "client-reports" },
     ],
   },
   {
     title: "People",
     items: [
-      { href: "/employees", label: "Employees", icon: Users },
+      { href: "/employees", label: "Employees", icon: Users, module: "employees" },
       { href: "/attendance", label: "Attendance", icon: Clock },
       { href: "/leave", label: "Leave", icon: CalendarDays },
-      { href: "/availability", label: "Who's away", icon: CalendarOff },
+      { href: "/availability", label: "Who's away", icon: CalendarOff, module: "availability" },
       { href: "/holidays", label: "Holidays", icon: PartyPopper },
-      { href: "/payroll", label: "Payroll", icon: Wallet },
       { href: "/documents", label: "Documents", icon: FileCheck2 },
-      { href: "/learning", label: "Learning", icon: GraduationCap },
-      { href: "/resources", label: "Team links", icon: Link2 },
-      { href: "/reimbursements", label: "Reimbursements", icon: Receipt },
-      { href: "/appraisals", label: "Appraisals", icon: Trophy },
-      { href: "/support", label: "Support", icon: LifeBuoy },
+      { href: "/learning", label: "Learning", icon: GraduationCap, module: "learning" },
+      { href: "/resources", label: "Team links", icon: Link2, module: "resources" },
+      { href: "/appraisals", label: "Appraisals", icon: Trophy, module: "appraisals" },
+      { href: "/support", label: "Support", icon: LifeBuoy, module: "support" },
+    ],
+  },
+  {
+    title: "Money",
+    items: [
+      { href: "/payroll", label: "Payroll & payslips", icon: Wallet },
+      { href: "/reimbursements", label: "Reimbursements", icon: Receipt, module: "reimbursements" },
+      { href: "/payments", label: "Vendor payments", icon: HandCoins, module: "payments" },
+      { href: "/cash", label: "Cash register", icon: Banknote, module: "finance" },
     ],
   },
   {
     title: "Insights",
     items: [
-      { href: "/kpis", label: "KPIs", icon: Target },
+      { href: "/kpis", label: "KPIs", icon: Target, module: "kpis" },
       { href: "/reports", label: "Reports", icon: FileText },
-      { href: "/exports", label: "Downloads", icon: Download },
-      { href: "/productivity", label: "Productivity", icon: TrendingUp },
+      { href: "/exports", label: "Downloads", icon: Download, module: "exports" },
+      { href: "/productivity", label: "Productivity", icon: TrendingUp, module: "productivity" },
     ],
   },
-] as const;
+  {
+    title: "Admin",
+    items: [
+      { href: "/hiring", label: "Hiring", icon: UserPlus, module: "hiring" },
+      { href: "/settings", label: "Settings", icon: Settings, roles: ["ADMIN", "HR"] },
+    ],
+  },
+];
 
-const ceoGroup = {
-  title: "CEO",
-  items: [{ href: "/allocation", label: "Client allocation", icon: Grid3x3 }],
-};
-
-const salesGroup = (showSales: boolean) => ({
-  title: "Sales",
-  items: [
-    { href: "/crm", label: "Leads", icon: Contact },
-    ...(showSales ? [{ href: "/crm/reports", label: "Sales reports", icon: ChartColumn }] : []),
-  ],
-});
-
-const moneyGroup = (showFinance: boolean) => ({
-  title: "Money",
-  items: [
-    { href: "/payments", label: "Vendor payments", icon: HandCoins },
-    ...(showFinance ? [{ href: "/cash", label: "Cash register", icon: Banknote }] : []),
-  ],
-});
-
-const adminGroup = {
-  title: "Admin",
-  items: [
-    { href: "/hiring", label: "Hiring", icon: UserPlus },
-    { href: "/settings", label: "Settings", icon: Settings },
-  ],
-} as const;
+export type NavAccess = { role: Role; modules: ModuleKey[] };
 
 const itemClass = "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200";
 const groupTitleClass = "px-3 pb-1.5 text-[0.65rem] font-semibold tracking-[0.18em] text-sidebar-foreground/55 uppercase";
 
-export function SidebarNav({ onNavigate, showAdmin, showFinance, showSales, showCeo }: { onNavigate?: () => void; showAdmin: boolean; showFinance: boolean; showSales: boolean; showCeo: boolean }) {
+export function SidebarNav({ onNavigate, access }: { onNavigate?: () => void; access: NavAccess }) {
   const pathname = usePathname();
+  const visible = navGroups
+    .map((g) => ({ ...g, items: g.items.filter((i) => (!i.module || access.modules.includes(i.module)) && (!i.roles || i.roles.includes(access.role))) }))
+    .filter((g) => g.items.length);
 
   return (
     <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
-      {[navGroups[0], ...(showCeo ? [ceoGroup] : []), salesGroup(showSales), ...navGroups.slice(1), moneyGroup(showFinance), ...(showAdmin ? [adminGroup] : [])].map((group) => (
+      {visible.map((group) => (
         <div key={group.title ?? "home"} className="flex flex-col gap-0.5">
           {group.title && <p className={groupTitleClass}>{group.title}</p>}
           {group.items.map(({ href, label, icon: Icon }) => {

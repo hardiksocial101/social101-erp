@@ -4,13 +4,13 @@ import { ArrowLeft } from "lucide-react";
 import { addMembers, leaveChannel } from "@/app/actions/chat";
 import { Conversation } from "@/components/chat/conversation";
 import { Button } from "@/components/ui/button";
+import { requireModule } from "@/lib/access";
 import { accessibleChannel, channelMessages, channelTitle } from "@/lib/chat";
-import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function ChannelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const channel = await accessibleChannel(session.employeeId, id);
   if (!channel) notFound();
 

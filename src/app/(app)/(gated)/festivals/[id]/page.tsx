@@ -6,15 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayForm } from "@/components/workplace/day-form";
 import { PlanDaysForm } from "@/components/workplace/plan-days-form";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { formatDate } from "@/lib/date";
 import { KIND_NAME, sectorList, sectorsForIndustry } from "@/lib/festivals";
 import { workClients } from "@/lib/pickers";
+import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
 export default async function DayPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("festivals");
   const day = await prisma.festival.findUnique({ where: { id: (await params).id } });
   if (!day) notFound();
   const mine = await workClients(session);
@@ -86,7 +87,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         <Card className="mt-3">
           <CardContent className="space-y-3">
             <DayForm key={`${day.name}${day.date.getTime()}${day.check}`} dayId={day.id} values={{ name: day.name, date: day.date.toISOString().slice(0, 10), kind: day.kind, note: day.note ?? "", sectors, check: day.check }} />
-            {session.role !== "EMPLOYEE" && <form action={removeDay.bind(null, day.id)}><Button type="submit" size="sm" variant="ghost">Remove from the list</Button></form>}
+            {canManageClients(session.role) && <form action={removeDay.bind(null, day.id)}><Button type="submit" size="sm" variant="ghost">Remove from the list</Button></form>}
           </CardContent>
         </Card>
       </details>

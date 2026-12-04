@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileLink } from "@/components/viewer/file-link";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { dateOnly, formatDate } from "@/lib/date";
 import { isFinance, MODE_LABEL, VENDOR_STATUS } from "@/lib/finance";
 import { rupees } from "@/lib/payroll";
@@ -21,8 +21,8 @@ const select = {
 const TO: Record<string, string> = { ACCOUNTANT: "Accountant", CEO: "CEO", BOTH: "Accountant and CEO" };
 
 export default async function PaymentsPage() {
-  const session = await verifySession();
-  const finance = await isFinance(session);
+  const session = await requireModule("payments");
+  const finance = isFinance(session);
   const today = dateOnly();
   const scope = finance ? {} : { requestedById: session.employeeId };
   const [open, closed, clients] = await Promise.all([

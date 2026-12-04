@@ -1,13 +1,15 @@
 import { notFound } from "next/navigation";
 import { TeamForm } from "@/components/agency/client-forms";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Card, CardContent } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { JOB_LABEL, type JobRole } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function TeamPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("clients");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a) notFound();

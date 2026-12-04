@@ -5,12 +5,14 @@ import { RunActions } from "@/components/payroll/buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { requireModule } from "@/lib/access";
 import { monthLabel, rupees, type Breakdown } from "@/lib/payroll";
 import { payrollCandidates, requirePayroll } from "@/lib/payroll-data";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("finance");
   const { id } = await params;
   const session = await requirePayroll();
   const run = await prisma.payrollRun.findUnique({ where: { id }, include: { payslips: true } });

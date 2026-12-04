@@ -4,9 +4,9 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { aiConfigured, aiErrorMessage, writeMeetingNotes } from "@/lib/ai";
 import { canEditEvent, canSeeEvent } from "@/lib/calendar";
-import { verifySession } from "@/lib/dal";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { field, readForm } from "@/lib/forms";
 import { fromIstInput } from "@/lib/ist";
@@ -31,7 +31,7 @@ async function loadEvent(id: string) {
 }
 
 export async function saveEvent(eventId: string | null, _s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const v = readForm(EventSchema, formData);
   if (!v.ok) return { error: v.error };
   const startsAt = fromIstInput(v.data.startsAt);
@@ -72,7 +72,7 @@ export async function saveEvent(eventId: string | null, _s: State, formData: For
 }
 
 export async function deleteEvent(eventId: string) {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const event = await loadEvent(eventId);
   if (!event || !canEditEvent(session, event)) return;
   await prisma.calendarEvent.delete({ where: { id: eventId } });
@@ -81,7 +81,7 @@ export async function deleteEvent(eventId: string) {
 }
 
 export async function saveNotes(eventId: string, _s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const event = await loadEvent(eventId);
   if (!event || !canSeeEvent(session, event)) return { error: "Meeting not found." };
   let transcript = String(formData.get("transcript") ?? "").trim();
@@ -98,13 +98,13 @@ export async function saveNotes(eventId: string, _s: State, formData: FormData):
 }
 
 export async function resetCalendarFeed() {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   await prisma.employee.update({ where: { id: session.employeeId }, data: { calendarToken: randomBytes(24).toString("base64url") } });
   revalidatePath("/calendar");
 }
 
 export async function generateNotes(eventId: string): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const event = await prisma.calendarEvent.findUnique({ where: { id: eventId }, include: { owner: true, attendees: { include: { employee: true } } } });
   if (!event || !canSeeEvent(session, event)) return { error: "Meeting not found." };
   if (!aiConfigured()) return { error: "AI notes aren't switched on yet." };
@@ -131,7 +131,7 @@ export async function generateNotes(eventId: string): Promise<State> {
 
 /** Turns ticked action items from the notes into tasks, in the client's meeting follow-ups project. */
 export async function createFollowUps(eventId: string, _s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const event = await prisma.calendarEvent.findUnique({ where: { id: eventId }, include: { owner: true, attendees: { include: { employee: true } } } });
   if (!event || !canSeeEvent(session, event)) return { error: "Meeting not found." };
   const clientId = String(formData.get("clientId") ?? "");

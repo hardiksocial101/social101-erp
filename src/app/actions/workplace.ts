@@ -4,9 +4,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
+import { financeIds } from "@/lib/finance";
 import { CLAIM_CATEGORIES } from "@/lib/claims";
 import { clientAccess } from "@/lib/client-access";
-import { requireRole, verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/date";
 import { field, readForm } from "@/lib/forms";
 import { sniffImageType } from "@/lib/images";
@@ -21,7 +22,7 @@ type State = { error?: string; ok?: boolean; message?: string } | undefined;
 // ----- Reminders -----
 
 export async function createReminder(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("reminders");
   const v = readForm({ title: field.required(150, "What should they remember?"), note: field.text(1000), dueAt: field.required(20, "Pick a date and time."), assigneeId: field.required(40, "Choose who it's for.") }, formData);
   if (!v.ok) return { error: v.error };
   const dueAt = fromIstInput(v.data.dueAt);
@@ -41,14 +42,14 @@ export async function createReminder(_s: State, formData: FormData): Promise<Sta
 }
 
 export async function completeReminder(id: string) {
-  const session = await verifySession();
+  const session = await requireModule("reminders");
   await prisma.reminder.updateMany({ where: { id, assigneeId: session.employeeId, doneAt: null }, data: { doneAt: new Date() } });
   revalidatePath("/reminders");
   revalidatePath("/dashboard");
 }
 
 export async function deleteReminder(id: string) {
-  const session = await verifySession();
+  const session = await requireModule("reminders");
   await prisma.reminder.deleteMany({ where: { id, createdById: session.employeeId } });
   revalidatePath("/reminders");
 }
@@ -56,7 +57,7 @@ export async function deleteReminder(id: string) {
 // ----- Reimbursements -----
 
 export async function submitClaim(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("reimbursements");
   const v = readForm({ category: z.enum(CLAIM_CATEGORIES), amount: field.money, spentOn: field.date, description: field.required(1000, "Describe the expense."), clientId: field.text(40) }, formData);
   if (!v.ok) return { error: v.error };
   if (v.data.amount <= 0) return { error: "Enter the amount spent." };
@@ -82,14 +83,13 @@ export async function submitClaim(_s: State, formData: FormData): Promise<State>
       receiptData,
     },
   });
-  const hr = await prisma.employee.findMany({ where: { user: { role: { in: ["HR", "ADMIN"] } } }, select: { id: true } });
-  await notify(hr.map((p) => p.id), { type: "CLAIM", title: `${session.name} claimed ${rupees(v.data.amount)}`, body: v.data.description, link: "/reimbursements" }, session.employeeId);
+  await notify(await financeIds(), { type: "CLAIM", title: `${session.name} claimed ${rupees(v.data.amount)}`, body: v.data.description, link: "/reimbursements" }, session.employeeId);
   revalidatePath("/reimbursements");
-  return { ok: true, message: "Sent to HR." };
+  return { ok: true, message: "Sent to accounts." };
 }
 
 export async function decideClaim(claimId: string, formData: FormData) {
-  const session = await requireRole(["ADMIN", "HR"]);
+  const session = await requireModule("finance");
   const approve = formData.get("decision") === "approve";
   const claim = await prisma.reimbursement.findUnique({ where: { id: claimId } });
   if (!claim || claim.status !== "PENDING") return;
@@ -111,7 +111,7 @@ export async function decideClaim(claimId: string, formData: FormData) {
 }
 
 export async function withdrawClaim(claimId: string) {
-  const session = await verifySession();
+  const session = await requireModule("reimbursements");
   await prisma.reimbursement.deleteMany({ where: { id: claimId, employeeId: session.employeeId, status: "PENDING" } });
   revalidatePath("/reimbursements");
 }
@@ -119,7 +119,7 @@ export async function withdrawClaim(claimId: string) {
 // ----- Support tickets raised by staff -----
 
 export async function raiseTicket(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("support");
   const v = readForm({ audience: z.enum(["HR", "CEO"]), category: z.enum(STAFF_CATEGORIES), subject: field.required(150, "Add a subject."), body: field.required(5000, "Explain what you need.") }, formData);
   if (!v.ok) return { error: v.error };
   const ticket = await prisma.ticket.create({ data: { ...v.data, raisedById: session.employeeId } });
@@ -129,7 +129,7 @@ export async function raiseTicket(_s: State, formData: FormData): Promise<State>
 }
 
 export async function replyTicket(ticketId: string, _s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("support");
   const ticket = await findTicket(session, ticketId);
   if (!ticket) return { error: "Ticket not found." };
   const body = String(formData.get("body") ?? "").trim().slice(0, 5000);
@@ -143,7 +143,7 @@ export async function replyTicket(ticketId: string, _s: State, formData: FormDat
     where: { id: ticketId },
     data: { updatedAt: new Date(), ...(nextStatus && { status: nextStatus }), ...(handler && !ticket.assigneeId && { assigneeId: session.employeeId }) },
   });
-  const to = handler ? [ticket.raisedById] : [ticket.assigneeId, ...(ticket.assigneeId ? [] : await ticketHandlers(ticket.audience, ticket.clientId))];
+  const to = handler ? [ticket.raisedById] : [ticket.assigneeId, ...(ticket.assigneeId ? [] : await ticketHandlers(ticket.audience, ticket.clientId, ticket.category))];
   if (!internal) await notify(to, { type: "TICKET", title: `Update on: ${ticket.subject}`, body: body || nextStatus, link: `/support/${ticketId}` }, session.employeeId);
   revalidatePath(`/support/${ticketId}`);
   revalidatePath("/support");
@@ -153,7 +153,7 @@ export async function replyTicket(ticketId: string, _s: State, formData: FormDat
 // ----- Ideas -----
 
 export async function addIdea(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("ideas");
   const v = readForm({ title: field.required(150, "Name the idea."), body: field.text(4000), clientId: field.text(40) }, formData);
   if (!v.ok) return { error: v.error };
   const client = v.data.clientId ? await prisma.client.findUnique({ where: { id: v.data.clientId }, include: { allocations: true } }) : null;
@@ -167,7 +167,7 @@ export async function addIdea(_s: State, formData: FormData): Promise<State> {
 }
 
 export async function voteIdea(ideaId: string) {
-  const session = await verifySession();
+  const session = await requireModule("ideas");
   const key = { ideaId, employeeId: session.employeeId };
   const removed = await prisma.ideaVote.deleteMany({ where: key });
   if (removed.count === 0 && (await prisma.idea.findUnique({ where: { id: ideaId } }))) {
@@ -178,7 +178,7 @@ export async function voteIdea(ideaId: string) {
 
 /** A strategist turns an idea into a draft post on a client's calendar. */
 export async function planIdea(ideaId: string, formData: FormData) {
-  const session = await verifySession();
+  const session = await requireModule("ideas");
   const idea = await prisma.idea.findUnique({ where: { id: ideaId } });
   const clientId = idea?.clientId ?? String(formData.get("clientId") ?? "");
   const date = String(formData.get("date") ?? "");

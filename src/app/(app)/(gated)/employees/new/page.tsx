@@ -1,9 +1,11 @@
 import { createEmployee } from "@/app/actions/employees";
 import { EmployeeForm } from "@/components/employees/employee-form";
+import { requireModule } from "@/lib/access";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewEmployeePage() {
+  await requireModule("employees");
   await requireRole(["ADMIN", "HR"]);
 
   const [departments, employees] = await Promise.all([

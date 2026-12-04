@@ -3,7 +3,7 @@ import "server-only";
 import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 
-export type Role = "ADMIN" | "HR" | "MANAGER" | "EMPLOYEE";
+export type Role = "ADMIN" | "HR" | "MANAGER" | "EMPLOYEE" | "ACCOUNTANT" | "BD_EXECUTIVE";
 
 export type SessionPayload = {
   userId: string;

@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { OnboardingForm, ServicesForm } from "@/components/agency/client-forms";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
 
 export default async function OnboardingPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("clients");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a) notFound();
@@ -28,23 +30,11 @@ export default async function OnboardingPage({ params }: { params: Promise<{ id:
             </CardContent>
           </Card>
           <Card>
-            <CardHeader><CardTitle>Brief, Drive and billing</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Brief and Drive</CardTitle></CardHeader>
             <CardContent>
               <OnboardingForm
                 clientId={c.id}
-                billing={a.canSeeBilling}
-                values={{
-                  brief: c.brief ?? "",
-                  goals: c.goals ?? "",
-                  driveFolderUrl: c.driveFolderUrl ?? "",
-                  // Billing values only reach the browser for people allowed to see them.
-                  legalName: a.canSeeBilling ? (c.legalName ?? "") : "",
-                  gstin: a.canSeeBilling ? (c.gstin ?? "") : "",
-                  billingEmail: a.canSeeBilling ? (c.billingEmail ?? "") : "",
-                  billingAddress: a.canSeeBilling ? (c.billingAddress ?? "") : "",
-                  monthlyFee: a.canSeeBilling ? String(c.monthlyFee ?? "") : "",
-                  billingTerms: a.canSeeBilling ? (c.billingTerms ?? "") : "",
-                }}
+                values={{ brief: c.brief ?? "", goals: c.goals ?? "", driveFolderUrl: c.driveFolderUrl ?? "" }}
               />
             </CardContent>
           </Card>

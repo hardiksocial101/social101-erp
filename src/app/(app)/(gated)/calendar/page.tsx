@@ -4,10 +4,10 @@ import { resetCalendarFeed } from "@/app/actions/calendar";
 import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { leaveBetween } from "@/lib/availability";
 import { birthdaysBetween } from "@/lib/birthdays";
 import { canSeeEvent } from "@/lib/calendar";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate, formatTime } from "@/lib/date";
 import { appLink } from "@/lib/mail";
 import { peopleOptions } from "@/lib/pickers";
@@ -16,7 +16,7 @@ import { periodFor } from "@/lib/report-periods";
 import { cn } from "@/lib/utils";
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ week?: string; who?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const params = await searchParams;
   const base = /^\d{4}-\d{2}-\d{2}$/.test(params.week ?? "") ? new Date(params.week!) : dateOnly();
   const monday = periodFor("WEEKLY", base);

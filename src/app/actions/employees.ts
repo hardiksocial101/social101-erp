@@ -3,10 +3,13 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { requireModule } from "@/lib/access";
+import { PROTECTED_ROLES } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
 import { JobRole } from "@/lib/agency";
 import { issueOnboarding } from "@/lib/document-issue";
+import type { Role } from "@/lib/session";
 import { EmployeeFormSchema } from "@/lib/validations/employee";
 
 export type EmployeeFormState = { error?: string; fieldErrors?: Record<string, string> } | undefined;
@@ -31,12 +34,11 @@ function parseForm(formData: FormData) {
   });
 }
 
-const SALES_ONLY = "Only an admin can give or remove the sales role, which opens every lead.";
-const ADMIN_ONLY = "Only an admin can create or change admin accounts.";
-// The accountant role opens the cash register, so only an admin hands it out.
-const ACCOUNTANT_ONLY = "Only an admin can give or remove the accountant role.";
+// These roles open money, leads or everything, so only an admin hands them out.
+const ADMIN_ONLY = "Only an admin can give or remove the Admin, Accountant or BD Executive role, or change those people's sign-in details.";
 
 export async function createEmployee(_state: EmployeeFormState, formData: FormData): Promise<EmployeeFormState> {
+  await requireModule("employees");
   const session = await requireRole(["ADMIN", "HR"]);
 
   const validated = parseForm(formData);
@@ -48,9 +50,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
   if (!data.password) {
     return { error: "Set an initial password for the new employee." };
   }
-  if (data.role === "ADMIN" && session.role !== "ADMIN") return { error: ADMIN_ONLY };
-  if (data.jobRole === "ACCOUNTANT" && session.role !== "ADMIN") return { error: ACCOUNTANT_ONLY };
-  if (data.jobRole === "SALES" && session.role !== "ADMIN") return { error: SALES_ONLY };
+  if (PROTECTED_ROLES.includes(data.role) && session.role !== "ADMIN") return { error: ADMIN_ONLY };
 
   const existing = await prisma.user.findUnique({ where: { email: data.email } });
   if (existing) {
@@ -93,6 +93,7 @@ export async function updateEmployee(
   _state: EmployeeFormState,
   formData: FormData
 ): Promise<EmployeeFormState> {
+  await requireModule("employees");
   const session = await requireRole(["ADMIN", "HR"]);
 
   const validated = parseForm(formData);
@@ -106,14 +107,14 @@ export async function updateEmployee(
     return { error: "Employee not found." };
   }
 
-  // Without this, HR could take over an admin account or promote themselves.
-  if ((employee.user.role === "ADMIN" || data.role === "ADMIN") && session.role !== "ADMIN") {
-    return { error: ADMIN_ONLY };
+  // Without this, HR could promote themselves, or take over one of these accounts by resetting it.
+  if (session.role !== "ADMIN") {
+    const guarded = PROTECTED_ROLES.includes(employee.user.role as Role);
+    const changesRole = data.role !== employee.user.role;
+    if ((changesRole && (guarded || PROTECTED_ROLES.includes(data.role))) || (guarded && (data.password || data.email !== employee.user.email))) {
+      return { error: ADMIN_ONLY };
+    }
   }
-  if ((data.jobRole === "ACCOUNTANT") !== (employee.jobRole === "ACCOUNTANT") && session.role !== "ADMIN") return { error: ACCOUNTANT_ONLY };
-  // Whoever can set the accountant's password or email could sign in as them.
-  if (employee.jobRole === "ACCOUNTANT" && session.role !== "ADMIN" && (data.password || data.email !== employee.user.email)) return { error: "Only an admin can change the accountant's sign-in details." };
-  if ((data.jobRole === "SALES") !== (employee.jobRole === "SALES") && session.role !== "ADMIN") return { error: SALES_ONLY };
   const isSelf = employee.userId === session.userId;
   if (data.password && isSelf) return { error: "Change your own password from My account." };
 

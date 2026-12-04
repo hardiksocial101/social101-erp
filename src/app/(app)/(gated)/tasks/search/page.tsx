@@ -4,8 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { requireModule } from "@/lib/access";
 import { JOB_LABEL, JobRole } from "@/lib/agency";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
 import { peopleOptions } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +17,7 @@ import { tagList, TaskNature } from "@/lib/work-tags";
 type Search = Partial<Record<"q" | "status" | "priority" | "nature" | "role" | "tag" | "who" | "client" | "from" | "to", string>>;
 
 export default async function TaskSearchPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await verifySession();
+  await requireModule("tasks");
   const s = await searchParams;
   const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v) : undefined);
   const q = s.q?.trim().slice(0, 100);

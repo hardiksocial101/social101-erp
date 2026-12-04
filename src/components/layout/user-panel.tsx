@@ -1,8 +1,8 @@
+import { ROLE_LABEL } from "@/lib/modules";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import type { SessionPayload } from "@/lib/session";
-import { humanize } from "@/lib/utils";
 
 function initials(name: string) {
   return name
@@ -22,7 +22,7 @@ export function UserPanel({ session }: { session: SessionPayload }) {
       </span>
       <Link href="/account" title="My account" className="min-w-0 flex-1 rounded-lg hover:underline">
         <p className="truncate text-sm font-semibold text-sidebar-accent-foreground">{session.name}</p>
-        <p className="text-xs text-sidebar-foreground">{session.role === "HR" ? "HR" : humanize(session.role)} · My account</p>
+        <p className="text-xs text-sidebar-foreground">{ROLE_LABEL[session.role]} · My account</p>
       </Link>
       <form action={logout}>
         <button

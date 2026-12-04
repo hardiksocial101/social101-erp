@@ -6,14 +6,14 @@ import { jobFields } from "@/components/hiring/job-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { requireRole } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { formatDate } from "@/lib/date";
 import { Stage } from "@/lib/hiring";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole(["ADMIN", "HR"]);
+  await requireModule("hiring");
   const job = await prisma.jobOpening.findUnique({
     where: { id: (await params).id },
     include: { candidates: { select: { id: true, name: true, stage: true, rating: true, createdAt: true, source: true }, orderBy: { createdAt: "desc" } } },

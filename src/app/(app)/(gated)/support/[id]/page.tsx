@@ -4,13 +4,13 @@ import { replyTicket } from "@/app/actions/workplace";
 import { ReplyForm } from "@/components/workplace/reply-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { formatDateTime } from "@/lib/date";
 import { AUDIENCE_LABEL, findTicket } from "@/lib/tickets";
 import { cn, humanize } from "@/lib/utils";
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("support");
   const t = await findTicket(session, (await params).id);
   if (!t) notFound();
   const handler = t.raisedById !== session.employeeId;

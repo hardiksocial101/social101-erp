@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireModule } from "@/lib/access";
 import { accessibleChannel, joinChannel, messageInclude, toView } from "@/lib/chat";
 import { MAX_CHAT_FILE_BYTES, MAX_MESSAGE_LENGTH, REACTIONS } from "@/lib/chat-types";
-import { verifySession } from "@/lib/dal";
 import { sniffDocumentType } from "@/lib/documents";
 import { sniffImageType, sniffVideoType } from "@/lib/images";
 import { notify } from "@/lib/notify";
@@ -18,7 +18,7 @@ function chatFileType(bytes: Uint8Array, name: string) {
 
 /** A new message or thread reply, optionally with one file. */
 export async function sendMessage(channelId: string, formData: FormData) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const body = String(formData.get("body") ?? "").trim();
   const upload = formData.get("file");
   const file = upload instanceof File && upload.size > 0 ? upload : null;
@@ -101,7 +101,7 @@ async function fresh(messageId: string) {
 }
 
 export async function editMessage(messageId: string, text: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const body = String(text).trim();
   if (!body) return { error: "A message can't be empty. Delete it instead." };
   if (body.length > MAX_MESSAGE_LENGTH) return { error: `Messages can be up to ${MAX_MESSAGE_LENGTH} characters.` };
@@ -112,7 +112,7 @@ export async function editMessage(messageId: string, text: string) {
 }
 
 export async function toggleReaction(messageId: string, emoji: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   if (!(REACTIONS as readonly string[]).includes(emoji)) return { error: "Unknown reaction." };
   const message = await readableMessage(session.employeeId, messageId);
   if (!message) return { error: "Message not found." };
@@ -125,7 +125,7 @@ export async function toggleReaction(messageId: string, emoji: string) {
 }
 
 export async function togglePin(messageId: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const message = await readableMessage(session.employeeId, messageId);
   if (!message) return { error: "Message not found." };
   await prisma.chatMessage.update({ where: { id: messageId }, data: { pinnedAt: message.pinnedAt ? null : new Date() } });
@@ -133,13 +133,13 @@ export async function togglePin(messageId: string) {
 }
 
 export async function setTyping(channelId: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   // Only the caller's own membership row can change.
   await prisma.channelMember.updateMany({ where: { channelId, employeeId: session.employeeId }, data: { typingAt: new Date() } });
 }
 
 export async function markRead(channelId: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   // Only touches the caller's own membership, so no further check is needed.
   await prisma.channelMember.updateMany({
     where: { channelId, employeeId: session.employeeId },
@@ -148,7 +148,7 @@ export async function markRead(channelId: string) {
 }
 
 export async function deleteMessage(messageId: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const message = await prisma.chatMessage.findUnique({ where: { id: messageId } });
   if (!message || !(await accessibleChannel(session.employeeId, message.channelId))) return { error: "Message not found." };
   if ((message.system || message.authorId !== session.employeeId) && session.role !== "ADMIN") return { error: "You can only delete your own messages." };
@@ -166,7 +166,7 @@ async function activeEmployeeIds(ids: string[]) {
 }
 
 export async function createChannel(_state: ChatActionState, formData: FormData): Promise<ChatActionState> {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const name = String(formData.get("name") ?? "")
     .trim()
     .toLowerCase()
@@ -199,7 +199,7 @@ export async function createChannel(_state: ChatActionState, formData: FormData)
 }
 
 export async function startDirect(otherId: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   if (otherId === session.employeeId || (await activeEmployeeIds([otherId])).length === 0) redirect("/chat");
 
   const pair = [session.employeeId, otherId].sort();
@@ -215,7 +215,7 @@ export async function startDirect(otherId: string) {
 }
 
 export async function addMembers(channelId: string, formData: FormData) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const channel = await accessibleChannel(session.employeeId, channelId);
   if (!channel || channel.kind !== "PRIVATE") return;
   for (const employeeId of await activeEmployeeIds(formData.getAll("memberIds").map(String))) {
@@ -225,7 +225,7 @@ export async function addMembers(channelId: string, formData: FormData) {
 }
 
 export async function leaveChannel(channelId: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const channel = await accessibleChannel(session.employeeId, channelId);
   if (!channel || channel.kind === "DIRECT" || channel.uniqueKey === "name:general") return;
   await prisma.channelMember.deleteMany({ where: { channelId, employeeId: session.employeeId } });
@@ -234,7 +234,7 @@ export async function leaveChannel(channelId: string) {
 }
 
 export async function createPoll(channelId: string, formData: FormData) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const channel = await accessibleChannel(session.employeeId, channelId);
   if (!channel) return { error: "You can't post in this conversation." };
   const question = String(formData.get("question") ?? "").trim().slice(0, 180);
@@ -251,7 +251,7 @@ export async function createPoll(channelId: string, formData: FormData) {
 }
 
 export async function votePoll(messageId: string, option: number) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const message = await readableMessage(session.employeeId, messageId);
   const poll = message && (await prisma.chatPoll.findUnique({ where: { messageId } }));
   if (!poll || poll.closedAt) return { error: "This poll is closed." };
@@ -267,7 +267,7 @@ export async function votePoll(messageId: string, option: number) {
 }
 
 export async function closePoll(messageId: string) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const message = await readableMessage(session.employeeId, messageId);
   if (!message || (message.authorId !== session.employeeId && session.role !== "ADMIN")) return { error: "Only the person who asked can close it." };
   await prisma.chatPoll.updateMany({ where: { messageId }, data: { closedAt: new Date() } });

@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/dal";
 import { mailConfigured, sendMail } from "@/lib/mail";
+import { ADJUSTABLE_KEYS, ADJUSTABLE_ROLES, roleCan, type AccessChanges } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
+import { UserRole } from "@/lib/validations/employee";
 
 export type SettingsState = { error?: string; ok?: boolean } | undefined;
 
@@ -47,7 +49,6 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     requireDailyPlan: on("requireDailyPlan"),
     requireDailyReport: on("requireDailyReport"),
     weeklyReportPenalty: penalty,
-    hrCanRunPayroll: on("hrCanRunPayroll"),
     requireTwoStep: on("requireTwoStep"),
     emailNotifications: on("emailNotifications"),
     birthdayWishes: on("birthdayWishes"),
@@ -55,6 +56,39 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     // Turning the penalty back on must not punish weeks that passed while it was off.
     ...(penalty && !current.weeklyReportPenalty && { weeklyPenaltyFrom: new Date() }),
   });
+  return { ok: true };
+}
+
+export async function saveModuleAccess(_state: SettingsState, formData: FormData): Promise<SettingsState> {
+  await requireRole(["ADMIN"]);
+  // Only differences from the standard allocation are stored, so modules added later get theirs.
+  const changes: AccessChanges = {};
+  for (const role of ADJUSTABLE_ROLES) {
+    for (const key of ADJUSTABLE_KEYS) {
+      const wanted = formData.get(`${role}:${key}`) === "on";
+      if (wanted !== roleCan(role, key, {})) (changes[role] ??= {})[key] = wanted;
+    }
+  }
+  await save({ moduleAccess: Object.keys(changes).length ? JSON.stringify(changes) : null });
+  return { ok: true };
+}
+
+export async function resetModuleAccess() {
+  await requireRole(["ADMIN"]);
+  await save({ moduleAccess: null });
+}
+
+export async function setUserRole(employeeId: string, _state: SettingsState, formData: FormData): Promise<SettingsState> {
+  const session = await requireRole(["ADMIN"]);
+  const role = z.enum(UserRole).safeParse(formData.get("role"));
+  if (!role.success) return { error: "Choose a role." };
+  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { userId: true } });
+  if (!employee) return { error: "Person not found." };
+  // So there is always at least one admin left to undo a mistake.
+  if (employee.userId === session.userId) return { error: "Another admin has to change your role." };
+  // Roles are read fresh on every request, so this applies from their next click.
+  await prisma.user.update({ where: { id: employee.userId }, data: { role: role.data } });
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 

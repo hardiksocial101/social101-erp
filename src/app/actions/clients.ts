@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { canManageClients } from "@/lib/permissions";
@@ -42,6 +43,7 @@ function clientData(data: NonNullable<ReturnType<typeof parseClientForm>["data"]
 }
 
 export async function createClient(_state: ClientActionState, formData: FormData): Promise<ClientActionState> {
+  await requireModule("clients");
   await requireClientManager();
 
   const validated = parseClientForm(formData);
@@ -82,6 +84,7 @@ export async function updateClient(
   _state: ClientActionState,
   formData: FormData
 ): Promise<ClientActionState> {
+  await requireModule("clients");
   await requireClientManager();
 
   const validated = parseClientForm(formData);
@@ -99,6 +102,7 @@ export async function addClientContact(
   _state: ClientActionState,
   formData: FormData
 ): Promise<ClientActionState> {
+  await requireModule("clients");
   await requireClientManager();
 
   const validated = ClientContactSchema.safeParse({

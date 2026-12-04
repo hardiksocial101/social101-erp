@@ -4,10 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CommentForm } from "@/components/tasks/comment-form";
 import { TaskEditForm } from "@/components/tasks/task-edit-form";
+import { requireModule } from "@/lib/access";
 import { tagList } from "@/lib/work-tags";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
 import { awayNotes, leaveBetween, shortRange } from "@/lib/availability";
-import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
 import { dateOnly, formatDate, formatDateTime } from "@/lib/date";
@@ -16,7 +16,7 @@ import { humanize } from "@/lib/utils";
 
 export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("tasks");
 
   const task = await prisma.task.findUnique({
     where: { id },

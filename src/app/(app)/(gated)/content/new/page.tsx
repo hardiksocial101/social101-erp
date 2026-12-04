@@ -1,12 +1,12 @@
 import { createPost } from "@/app/actions/content";
 import { PostForm } from "@/components/content/post-form";
 import { Card, CardContent } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { awayNotes } from "@/lib/availability";
-import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewPostPage({ searchParams }: { searchParams: Promise<{ client?: string; date?: string }> }) {
-  await verifySession();
+  await requireModule("content");
   const { client, date } = await searchParams;
   const away = await awayNotes();
   const [clients, employees] = await Promise.all([

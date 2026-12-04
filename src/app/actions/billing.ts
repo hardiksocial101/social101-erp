@@ -1,9 +1,10 @@
 "use server";
 
-// Invoices, payments, the imported Tally ledger and client portal accounts. Managers only.
+// Retainers, invoices, payments, the imported Tally ledger and client portal accounts. Admins and accountants only.
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { parseLedger } from "@/lib/billing";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
@@ -13,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 
 type State = { error?: string; ok?: boolean; message?: string } | undefined;
 
-const DENIED = "Only managers can change billing.";
+const DENIED = "Only the admin or accountant can change billing.";
 
 async function allowed(clientId: string) {
   return Boolean((await clientAccess(await verifySession(), clientId))?.canSeeBilling);
@@ -21,7 +22,29 @@ async function allowed(clientId: string) {
 
 const refresh = (clientId: string) => revalidatePath(`/clients/${clientId}/billing`);
 
+const BillingDetails = {
+  legalName: field.text(200),
+  gstin: field.text(20),
+  billingEmail: field.text(150),
+  billingAddress: field.text(1000),
+  monthlyFee: z.union([z.literal(""), z.coerce.number().min(0).max(100_000_000)]),
+  billingTerms: field.text(1000),
+};
+
+export async function saveBillingDetails(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
+  if (!(await allowed(clientId))) return { error: DENIED };
+  const v = readForm(BillingDetails, formData);
+  if (!v.ok) return { error: v.error };
+  const { monthlyFee, ...rest } = v.data;
+  const blank = Object.fromEntries(Object.entries(rest).map(([k, value]) => [k, value || null]));
+  await prisma.client.update({ where: { id: clientId }, data: { ...blank, monthlyFee: monthlyFee === "" ? null : monthlyFee } });
+  refresh(clientId);
+  return { ok: true, message: "Billing details saved." };
+}
+
 export async function addInvoice(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return { error: DENIED };
   const v = readForm({ number: field.required(60, "Enter the invoice number."), date: field.date, dueDate: field.date, amount: field.money, periodStart: field.date, periodEnd: field.date, note: field.text(1000) }, formData);
   if (!v.ok) return { error: v.error };
@@ -46,6 +69,7 @@ export async function addInvoice(clientId: string, _s: State, formData: FormData
 }
 
 export async function addPayment(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return { error: DENIED };
   const v = readForm({ invoiceId: field.required(40, "Choose an invoice."), date: field.date, amount: field.money, reference: field.text(150) }, formData);
   if (!v.ok) return { error: v.error };
@@ -59,12 +83,14 @@ export async function addPayment(clientId: string, _s: State, formData: FormData
 }
 
 export async function removePayment(clientId: string, paymentId: string) {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return;
   await prisma.clientPayment.deleteMany({ where: { id: paymentId, invoice: { clientId } } });
   refresh(clientId);
 }
 
 export async function removeInvoice(clientId: string, invoiceId: string) {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return;
   // An invoice with money recorded against it stays.
   await prisma.clientInvoice.deleteMany({ where: { id: invoiceId, clientId, payments: { none: {} } } });
@@ -72,6 +98,7 @@ export async function removeInvoice(clientId: string, invoiceId: string) {
 }
 
 export async function importLedger(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return { error: DENIED };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose the CSV file." };
@@ -92,6 +119,7 @@ export async function importLedger(clientId: string, _s: State, formData: FormDa
 const PortalUserSchema = { name: field.required(100, "Enter their name."), email: z.string().trim().toLowerCase().email("Enter a valid email.").max(150), password: z.string().min(10, "Use at least 10 characters.").max(200) };
 
 export async function addPortalUser(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return { error: DENIED };
   const v = readForm(PortalUserSchema, formData);
   if (!v.ok) return { error: v.error };
@@ -102,6 +130,7 @@ export async function addPortalUser(clientId: string, _s: State, formData: FormD
 }
 
 export async function resetPortalPassword(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return { error: DENIED };
   const v = readForm({ userId: field.required(40, "Choose an account."), password: PortalUserSchema.password }, formData);
   if (!v.ok) return { error: v.error };
@@ -114,6 +143,7 @@ export async function resetPortalPassword(clientId: string, _s: State, formData:
 }
 
 export async function setPortalUserActive(clientId: string, userId: string, active: boolean) {
+  await requireModule("finance");
   if (!(await allowed(clientId))) return;
   await prisma.clientUser.updateMany({ where: { id: userId, clientId }, data: { active, sessionVersion: { increment: 1 } } });
   refresh(clientId);

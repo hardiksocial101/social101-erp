@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { verifySession } from "@/lib/dal";
 import { canManageClients, canManageProject } from "@/lib/permissions";
 import { ProjectFormSchema } from "@/lib/validations/project";
 
@@ -34,7 +34,7 @@ function projectData(data: NonNullable<ReturnType<typeof parseProjectForm>["data
 }
 
 export async function createProject(_state: ProjectActionState, formData: FormData): Promise<ProjectActionState> {
-  const session = await verifySession();
+  const session = await requireModule("projects");
   if (!canManageClients(session.role)) return { error: "Only managers, HR or admins can create projects." };
 
   const validated = parseProjectForm(formData);
@@ -58,7 +58,7 @@ export async function updateProject(
   _state: ProjectActionState,
   formData: FormData
 ): Promise<ProjectActionState> {
-  const session = await verifySession();
+  const session = await requireModule("projects");
   const existing = await prisma.project.findUnique({ where: { id: projectId } });
   if (!existing) return { error: "Project not found." };
   if (!canManageProject(session, existing)) return { error: "You can't edit this project." };

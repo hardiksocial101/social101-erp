@@ -61,18 +61,29 @@ export function openMatch(data: { phoneKey: string | null; email: string | null 
   return prisma.lead.findFirst({ where: { OR: either, stage: { in: OPEN_STAGES }, duplicateOfId: null, ...(notId && { id: { not: notId } }) }, orderBy: { createdAt: "asc" } });
 }
 
-export async function salesPeople() {
-  return (await prisma.employee.findMany({ where: { status: { not: "EXITED" }, OR: [{ jobRole: "SALES" }, { user: { role: "ADMIN" } }] }, select: { id: true } })).map((p) => p.id);
+/** Everyone allowed to see leads: the only people a lead can belong to or be announced to. */
+const mayHoldLeads = { status: { not: "EXITED" }, user: { status: "ACTIVE", role: { in: ["ADMIN", "BD_EXECUTIVE"] } } };
+
+export async function leadPeople() {
+  return prisma.employee.findMany({ where: mayHoldLeads, select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: "asc" } });
+}
+
+export async function leadOwner(id: string | null | undefined) {
+  return id ? prisma.employee.findFirst({ where: { id, ...mayHoldLeads } }) : null;
 }
 
 export async function defaultOwner() {
-  const id = (await getSettings()).leadOwnerId;
-  return id && (await prisma.employee.findFirst({ where: { id, status: { not: "EXITED" } }, select: { id: true } })) ? id : null;
+  return (await leadOwner((await getSettings()).leadOwnerId))?.id ?? null;
+}
+
+/** The owner if they still may see leads, otherwise everyone who can. */
+async function hearsAbout(ownerId: string | null) {
+  const owner = await leadOwner(ownerId);
+  return owner ? [owner.id] : (await leadPeople()).map((p) => p.id);
 }
 
 export async function announceLead(lead: { id: string; name: string; source: string; ownerId: string | null; phone: string | null; isTest: boolean }, again = false) {
-  const to = lead.ownerId ? [lead.ownerId] : await salesPeople();
-  await notify(to, {
+  await notify(await hearsAbout(lead.ownerId), {
     type: "LEAD",
     title: `${lead.isTest ? "Test lead" : again ? "Enquired again" : "New lead"}: ${lead.name} (${SOURCE_LABEL[lead.source] ?? lead.source})`,
     body: lead.phone ?? undefined,
@@ -103,6 +114,6 @@ export async function sendFollowUpAlerts() {
   for (const lead of due) {
     const claim = await prisma.lead.updateMany({ where: { id: lead.id, followUpAlertedAt: null }, data: { followUpAlertedAt: new Date() } });
     if (!claim.count) continue;
-    await notify(lead.ownerId ? [lead.ownerId] : await salesPeople(), { type: "LEAD_FOLLOW_UP", title: `Follow up: ${lead.name}`, body: lead.phone ?? lead.company ?? undefined, link: `/crm/${lead.id}` });
+    await notify(await hearsAbout(lead.ownerId), { type: "LEAD_FOLLOW_UP", title: `Follow up: ${lead.name}`, body: lead.phone ?? lead.company ?? undefined, link: `/crm/${lead.id}` });
   }
 }

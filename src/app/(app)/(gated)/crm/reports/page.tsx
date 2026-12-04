@@ -1,15 +1,13 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { saveSpend } from "@/app/actions/crm";
 import { ActionForm } from "@/components/agency/action-form";
 import { ProgressBar } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { isMonthKey, monthKey, monthRange, shiftMonth } from "@/lib/content";
-import { seesAllLeads } from "@/lib/crm";
 import { SOURCE_LABEL, SOURCES, STAGE_LABEL, STAGES } from "@/lib/crm-shared";
-import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
@@ -18,8 +16,7 @@ import { cn } from "@/lib/utils";
 const IST = 5.5 * 3600_000;
 
 export default async function SalesReportPage({ searchParams }: { searchParams: Promise<{ month?: string; span?: string }> }) {
-  const session = await verifySession();
-  if (!(await seesAllLeads(session))) redirect("/crm");
+  await requireModule("leads");
   const s = await searchParams;
   const current = monthKey(dateOnly());
   const month = isMonthKey(s.month) ? s.month : current;

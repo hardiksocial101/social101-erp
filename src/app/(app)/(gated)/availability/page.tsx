@@ -2,16 +2,16 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { leaveBetween, shortRange } from "@/lib/availability";
 import { isMonthKey, monthKey, monthRange, shiftMonth } from "@/lib/content";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 import { isWorkday } from "@/lib/week";
 
 export default async function AvailabilityPage({ searchParams }: { searchParams: Promise<{ month?: string; team?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("availability");
   const params = await searchParams;
   const today = dateOnly();
   const month = isMonthKey(params.month) ? params.month : monthKey(today);

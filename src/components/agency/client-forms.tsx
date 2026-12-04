@@ -25,31 +25,15 @@ function Field({ name, label, area, ...props }: React.ComponentProps<"input"> & 
   );
 }
 
-type Onboarding = Record<"legalName" | "gstin" | "billingEmail" | "billingAddress" | "monthlyFee" | "billingTerms" | "driveFolderUrl" | "brief" | "goals", string>;
+type Onboarding = Record<"driveFolderUrl" | "brief" | "goals", string>;
 
-export function OnboardingForm({ clientId, values, billing }: { clientId: string; values: Onboarding; billing: boolean }) {
+export function OnboardingForm({ clientId, values }: { clientId: string; values: Onboarding }) {
   const [state, action, pending] = useActionState(saveOnboarding.bind(null, clientId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
       <Field name="brief" label="Company brief" area defaultValue={values.brief} />
       <Field name="goals" label="Overall goals and objectives" area defaultValue={values.goals} />
       <Field name="driveFolderUrl" label="Main Google Drive folder link" placeholder="https://drive.google.com/…" defaultValue={values.driveFolderUrl} />
-      {billing ? (
-        <fieldset className="space-y-4 border-t pt-4">
-          <legend className="text-sm font-semibold">Billing details</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field name="legalName" label="Legal name" defaultValue={values.legalName} />
-            <Field name="gstin" label="GSTIN" defaultValue={values.gstin} />
-            <Field name="billingEmail" label="Billing email" defaultValue={values.billingEmail} />
-            <Field name="monthlyFee" label="Monthly fee (₹)" type="number" min={0} step="any" defaultValue={values.monthlyFee} />
-          </div>
-          <Field name="billingAddress" label="Billing address" area defaultValue={values.billingAddress} />
-          <Field name="billingTerms" label="Payment terms" defaultValue={values.billingTerms} />
-        </fieldset>
-      ) : (
-        // Kept empty so the server's validation sees every field.
-        ["legalName", "gstin", "billingEmail", "billingAddress", "monthlyFee", "billingTerms"].map((n) => <input key={n} type="hidden" name={n} value="" />)
-      )}
       <Feedback state={state} />
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save onboarding"}</Button>
     </form>

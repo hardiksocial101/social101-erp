@@ -3,14 +3,14 @@ import { raiseTicket } from "@/app/actions/workplace";
 import { ActionForm } from "@/components/agency/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { formatDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { AUDIENCE_LABEL, STAFF_CATEGORIES, visibleTickets } from "@/lib/tickets";
 import { humanize } from "@/lib/utils";
 
 export default async function SupportPage() {
-  const session = await verifySession();
+  const session = await requireModule("support");
   const tickets = await prisma.ticket.findMany({
     where: visibleTickets(session),
     include: { raisedBy: true, client: { select: { name: true } } },

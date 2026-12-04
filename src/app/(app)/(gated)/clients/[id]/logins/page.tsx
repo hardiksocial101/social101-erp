@@ -1,15 +1,15 @@
 import { notFound } from "next/navigation";
 import { CredentialForm, CredentialRow } from "@/components/agency/client-forms";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
-import { verifySession } from "@/lib/dal";
 import { formatDateTime } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export default async function LoginsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("clients");
   const a = await clientAccess(session, id);
   if (!a) notFound();
 

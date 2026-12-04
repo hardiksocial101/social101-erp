@@ -4,9 +4,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { isWebAddress, ReportArea } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
-import { verifySession } from "@/lib/dal";
 import { contentSignOffIds, notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { periodFor } from "@/lib/report-periods";
@@ -23,7 +23,7 @@ const ReportSchema = z.object({
 });
 
 export async function submitClientReport(_state: ReportState, formData: FormData): Promise<ReportState> {
-  const session = await verifySession();
+  const session = await requireModule("client-reports");
   const v = ReportSchema.safeParse(Object.fromEntries(["clientId", "cadence", "area", "date", "summary", "url"].map((k) => [k, formData.get(k) ?? ""])));
   if (!v.success) return { error: v.error.issues[0]?.message ?? "Invalid input." };
   const { date, url, clientId, cadence, area, summary } = v.data;
@@ -41,7 +41,7 @@ export async function submitClientReport(_state: ReportState, formData: FormData
 }
 
 export async function reviewReport(reportId: string, _state: ReportState, formData: FormData): Promise<ReportState> {
-  const session = await verifySession();
+  const session = await requireModule("client-reports");
   const report = await prisma.clientReport.findUnique({ where: { id: reportId } });
   const a = report && (await clientAccess(session, report.clientId));
   if (!report || !a?.canReview) return { error: "Only the team leader or a manager can review reports." };

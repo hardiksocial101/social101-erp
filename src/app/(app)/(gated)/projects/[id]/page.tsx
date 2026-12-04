@@ -7,8 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NewTaskForm } from "@/components/tasks/new-task-form";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
+import { requireModule } from "@/lib/access";
 import { awayNotes } from "@/lib/availability";
-import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { canCreateTask, canManageProject, canUpdateTaskProgress } from "@/lib/permissions";
 import { dateOnly, formatDate } from "@/lib/date";
@@ -18,7 +18,7 @@ import { humanize } from "@/lib/utils";
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("projects");
   const today = dateOnly();
 
   const project = await prisma.project.findUnique({

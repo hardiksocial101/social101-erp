@@ -3,6 +3,7 @@
 // Vendor payment requests and the cash register.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
 import { sniffDocumentType } from "@/lib/documents";
@@ -37,7 +38,7 @@ function refresh() {
 }
 
 export async function createVendorRequest(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("payments");
   const v = readForm(
     {
       kind: z.enum(["PAYMENT", "REMINDER"]),
@@ -86,7 +87,7 @@ export async function createVendorRequest(_s: State, formData: FormData): Promis
 /** A request the signed-in accountant or admin may act on. People can't decide their own, apart from admins. */
 async function actionable(id: string) {
   const session = await verifySession();
-  if (!(await isFinance(session))) return { error: "Only the accountant or CEO can do that." } as const;
+  if (!isFinance(session)) return { error: "Only the accountant or CEO can do that." } as const;
   const request = await prisma.vendorRequest.findUnique({ where: { id } });
   if (!request || !["PENDING", "APPROVED"].includes(request.status)) return { error: "This has already been dealt with." } as const;
   if (request.requestedById === session.employeeId && session.role !== "ADMIN") return { error: "Someone else has to act on your own request." } as const;
@@ -94,6 +95,7 @@ async function actionable(id: string) {
 }
 
 export async function decideVendorRequest(id: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
   const found = await actionable(id);
   if ("error" in found) return { error: found.error };
   const { session, request } = found;
@@ -114,6 +116,7 @@ async function nextVoucher(tx: Tx) {
 }
 
 export async function payVendorRequest(id: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("finance");
   const found = await actionable(id);
   if ("error" in found) return { error: found.error };
   const { session, request } = found;
@@ -149,7 +152,7 @@ export async function payVendorRequest(id: string, _s: State, formData: FormData
 }
 
 export async function nudgeVendorRequest(id: string) {
-  const session = await verifySession();
+  const session = await requireModule("payments");
   const claim = await prisma.vendorRequest.updateMany({
     where: { id, requestedById: session.employeeId, status: { in: ["PENDING", "APPROVED"] }, OR: [{ lastNudgeAt: null }, { lastNudgeAt: { lt: new Date(Date.now() - 12 * 3600_000) } }] },
     data: { lastNudgeAt: new Date() },
@@ -161,14 +164,14 @@ export async function nudgeVendorRequest(id: string) {
 }
 
 export async function withdrawVendorRequest(id: string) {
-  const session = await verifySession();
+  const session = await requireModule("payments");
   await prisma.vendorRequest.deleteMany({ where: { id, requestedById: session.employeeId, status: "PENDING" } });
   revalidatePath("/payments");
 }
 
 export async function addCashEntry(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
-  if (!(await isFinance(session))) return { error: "Only the accountant or CEO can record cash." };
+  const session = await requireModule("finance");
+  if (!isFinance(session)) return { error: "Only the accountant or CEO can record cash." };
   const v = readForm(
     { entry: field.required(80, "Choose what it was."), date: field.date, amount: field.required(20, "Enter an amount."), party: field.required(150, "Who was it from or to?"), description: field.text(2000), clientId: field.text(40) },
     formData
@@ -204,8 +207,8 @@ export async function addCashEntry(_s: State, formData: FormData): Promise<State
 }
 
 export async function voidCashEntry(id: string, _s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
-  if (!(await isFinance(session))) return { error: "Only the accountant or CEO can void entries." };
+  const session = await requireModule("finance");
+  if (!isFinance(session)) return { error: "Only the accountant or CEO can void entries." };
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 500);
   if (!reason) return { error: "Say why this entry is being voided." };
   const entry = await prisma.cashEntry.findUnique({ where: { id } });

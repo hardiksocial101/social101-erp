@@ -1,9 +1,9 @@
 import { ChannelList } from "@/components/chat/channel-list";
+import { requireModule } from "@/lib/access";
 import { chatOverview, ensureGeneral } from "@/lib/chat";
-import { verifySession } from "@/lib/dal";
 
 export default async function ChatLayout({ children }: { children: React.ReactNode }) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   await ensureGeneral(session.employeeId);
 
   return (

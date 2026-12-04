@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate } from "@/lib/date";
 import { dueBucket, priorityVariant, type DueBucket } from "@/lib/tasks";
@@ -16,7 +16,7 @@ const SECTIONS: { key: DueBucket; title: string }[] = [
 ];
 
 export default async function MyTasksPage() {
-  const session = await verifySession();
+  const session = await requireModule("tasks");
   const today = dateOnly();
 
   const tasks = await prisma.task.findMany({

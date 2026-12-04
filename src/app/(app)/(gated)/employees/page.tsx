@@ -2,12 +2,12 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { verifySession } from "@/lib/dal";
 import { humanize } from "@/lib/utils";
 
 export default async function EmployeesPage() {
-  const session = await verifySession();
+  const session = await requireModule("employees");
   const canManage = session.role === "ADMIN" || session.role === "HR";
 
   const employees = await prisma.employee.findMany({

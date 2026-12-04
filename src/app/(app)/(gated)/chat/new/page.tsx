@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { startDirect } from "@/app/actions/chat";
 import { NewChannelForm } from "@/components/chat/new-channel-form";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewConversationPage() {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const employees = await prisma.employee.findMany({
     where: { status: { not: "EXITED" }, id: { not: session.employeeId } },
     orderBy: { firstName: "asc" },

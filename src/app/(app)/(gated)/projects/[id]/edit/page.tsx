@@ -1,13 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { updateProject } from "@/app/actions/projects";
 import { ProjectForm } from "@/components/projects/project-form";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { canManageProject } from "@/lib/permissions";
 
 export default async function EditProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("projects");
 
   const [project, clients, employees] = await Promise.all([
     prisma.project.findUnique({ where: { id }, include: { members: true } }),

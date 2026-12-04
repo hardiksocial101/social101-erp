@@ -5,13 +5,13 @@ import { ProgressBar } from "@/components/agency/ui";
 import { moduleFields } from "@/components/learning/module-fields";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { JOB_LABEL, JobRole } from "@/lib/agency";
-import { verifySession } from "@/lib/dal";
 import { canManageLearning, LEARNING_CATEGORIES, LEARNING_LABEL, myModules } from "@/lib/learning";
 import { prisma } from "@/lib/prisma";
 
 export default async function LearningPage() {
-  const session = await verifySession();
+  const session = await requireModule("learning");
   const manage = canManageLearning(session.role);
   const { modules } = await myModules(session.employeeId);
   const unread = await prisma.documentIssue.count({ where: { employeeId: session.employeeId, revokedAt: null, acknowledgedAt: null, document: { requiresAck: true } } });

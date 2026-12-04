@@ -4,12 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { leadScope, seesAllLeads } from "@/lib/crm";
+import { requireModule } from "@/lib/access";
+import { leadScope as scope } from "@/lib/crm";
 import { OPEN_STAGES, SOURCE_LABEL, SOURCES, STAGE_LABEL } from "@/lib/crm-shared";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate, formatDateTime } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
-import { peopleOptions } from "@/lib/pickers";
+import { leadPeople } from "@/lib/leads";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
@@ -17,10 +17,8 @@ type Search = { view?: string; q?: string; source?: string; owner?: string };
 const VIEWS = [["", "Pipeline"], ["won", "Won"], ["lost", "Lost"], ["all", "Everything"]] as const;
 
 export default async function CrmPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   const s = await searchParams;
-  const all = await seesAllLeads(session);
-  const scope = await leadScope(session);
   const view = VIEWS.some(([v]) => v === s.view) ? (s.view ?? "") : "";
   const q = (s.q ?? "").trim().slice(0, 80);
   const where = {
@@ -29,7 +27,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     ...(view === "won" && { stage: "WON" }),
     ...(view === "lost" && { stage: "LOST" }),
     ...(s.source && SOURCE_LABEL[s.source] && { source: s.source }),
-    ...(s.owner && all && { ownerId: s.owner === "none" ? null : s.owner }),
+    ...(s.owner && { ownerId: s.owner === "none" ? null : s.owner }),
     ...(q && { OR: [{ name: { contains: q } }, { company: { contains: q } }, { phone: { contains: q } }, { email: { contains: q.toLowerCase() } }, { campaign: { contains: q } }] }),
   };
   const now = new Date();
@@ -40,7 +38,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     prisma.lead.count({ where: { ...scope, stage: { in: OPEN_STAGES }, nextFollowUpAt: { lte: now } } }),
     prisma.lead.aggregate({ where: { ...scope, stage: { in: OPEN_STAGES }, isTest: false }, _sum: { value: true }, _count: true }),
     prisma.lead.aggregate({ where: { ...scope, stage: "WON", isTest: false, wonAt: { gte: monthStart } }, _sum: { value: true }, _count: true }),
-    all ? peopleOptions() : [],
+    leadPeople(),
   ]);
   const tiles = [
     ["Not yet contacted", String(fresh)],
@@ -75,7 +73,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Leads</h1>
-          <p className="text-sm text-neutral-500">{all ? "Everyone who might work with Social101." : "Leads given to you. You can also pass new ones to sales."}</p>
+          <p className="text-sm text-neutral-500">Everyone who might work with Social101.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {session.role === "ADMIN" && <Button variant="outline" nativeButton={false} render={<Link href="/crm/connect">Website &amp; ads</Link>} />}
@@ -92,7 +90,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
         <input type="hidden" name="view" value={view} />
         <Input name="q" defaultValue={q} placeholder="Name, company, phone, campaign" aria-label="Search" className="w-full sm:w-72" />
         <select name="source" defaultValue={s.source ?? ""} aria-label="Source" className={cn(selectClass, "w-40")}><option value="">All sources</option>{SOURCES.map((x) => <option key={x} value={x}>{SOURCE_LABEL[x]}</option>)}</select>
-        {all && <select name="owner" defaultValue={s.owner ?? ""} aria-label="Owner" className={cn(selectClass, "w-52")}><option value="">Anyone</option><option value="none">Unassigned</option>{people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>}
+        <select name="owner" defaultValue={s.owner ?? ""} aria-label="Owner" className={cn(selectClass, "w-52")}><option value="">Anyone</option><option value="none">Unassigned</option>{people.map((p) => <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>)}</select>
         <Button type="submit" variant="outline">Filter</Button>
       </form>
       {leads.length === 0 && <p className="text-sm text-neutral-500">No leads here.</p>}

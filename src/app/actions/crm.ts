@@ -3,17 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { Service } from "@/lib/agency";
 import { fetchMetaDetails } from "@/lib/ad-leads";
 import { parseCsv } from "@/lib/billing";
-import { seesAllLeads, workableLead } from "@/lib/crm";
+import { workableLead } from "@/lib/crm";
 import { CONTACT_KINDS, SOURCES, STAGE_LABEL, STAGES } from "@/lib/crm-shared";
-import { requireRole, verifySession } from "@/lib/dal";
+import { requireRole } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { field, readForm } from "@/lib/forms";
 import { fromIstInput } from "@/lib/ist";
 import { websiteEnquiry } from "@/lib/lead-intake";
-import { defaultOwner, openMatch, tidy } from "@/lib/leads";
+import { financeIds } from "@/lib/finance";
+import { defaultOwner, leadOwner, openMatch, tidy } from "@/lib/leads";
 import { notify } from "@/lib/notify";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -63,7 +65,7 @@ function parseLead(formData: FormData) {
 }
 
 export async function saveLead(leadId: string | null, _s: CrmState, formData: FormData): Promise<CrmState> {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   const parsed = parseLead(formData);
   if ("error" in parsed) return { error: parsed.error };
   const { data } = parsed;
@@ -75,20 +77,12 @@ export async function saveLead(leadId: string | null, _s: CrmState, formData: Fo
   }
   const repeat = await openMatch(data);
   if (repeat) return { error: `${repeat.name} is already in the pipeline with that phone or email.` };
-  const sales = await seesAllLeads(session);
-  const ownerId = sales ? session.employeeId : await defaultOwner();
-  const lead = await prisma.lead.create({ data: { ...data, ownerId, activities: { create: { kind: "NOTE", body: "Added by hand", byId: session.employeeId } } } });
-  if (!sales) {
-    const to = ownerId ? [ownerId] : (await prisma.employee.findMany({ where: { OR: [{ jobRole: "SALES" }, { user: { role: "ADMIN" } }] }, select: { id: true } })).map((p) => p.id);
-    await notify(to, { type: "LEAD", title: `${session.name} passed on a lead: ${lead.name}`, link: `/crm/${lead.id}` }, session.employeeId);
-    refresh();
-    return { ok: true, message: "Thank you. It has been passed to sales." };
-  }
+  const lead = await prisma.lead.create({ data: { ...data, ownerId: session.employeeId, activities: { create: { kind: "NOTE", body: "Added by hand", byId: session.employeeId } } } });
   redirect(`/crm/${lead.id}`);
 }
 
 export async function setStage(leadId: string, _s: CrmState, formData: FormData): Promise<CrmState> {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   const lead = await workableLead(session, leadId);
   if (!lead) return { error: "Lead not found." };
   const v = readForm({ stage: z.enum(STAGES), lostReason: field.text(500) }, formData);
@@ -115,7 +109,7 @@ export async function setStage(leadId: string, _s: CrmState, formData: FormData)
 }
 
 export async function logActivity(leadId: string, _s: CrmState, formData: FormData): Promise<CrmState> {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   const lead = await workableLead(session, leadId);
   if (!lead) return { error: "Lead not found." };
   const v = readForm({ kind: z.enum(["NOTE", "CALL", "WHATSAPP", "EMAIL", "MEETING"]), body: field.text(5000), followUp: field.text(20) }, formData);
@@ -142,11 +136,12 @@ export async function logActivity(leadId: string, _s: CrmState, formData: FormDa
 }
 
 export async function assignLead(leadId: string, formData: FormData) {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   const lead = await workableLead(session, leadId);
-  if (!lead || !(await seesAllLeads(session))) return;
+  if (!lead) return;
   const wanted = String(formData.get("ownerId") ?? "");
-  const owner = wanted ? await prisma.employee.findFirst({ where: { id: wanted, status: { not: "EXITED" } } }) : null;
+  const owner = await leadOwner(wanted);
+  if (wanted && !owner) return;
   if ((owner?.id ?? null) === lead.ownerId) return;
   await prisma.lead.update({ where: { id: leadId }, data: { ownerId: owner?.id ?? null, activities: { create: { kind: "STAGE", body: owner ? `Given to ${owner.firstName} ${owner.lastName}` : "Left unassigned", byId: session.employeeId } } } });
   if (owner) await notify([owner.id], { type: "LEAD", title: `Lead for you: ${lead.name}`, body: lead.phone ?? undefined, link: `/crm/${leadId}` }, session.employeeId);
@@ -155,9 +150,9 @@ export async function assignLead(leadId: string, formData: FormData) {
 
 /** Turns a won lead into a client, carrying over what's already known, and opens onboarding. */
 export async function convertLead(leadId: string) {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   const lead = await workableLead(session, leadId);
-  if (!lead || lead.stage !== "WON" || lead.clientId || !canManageClients(session.role)) return;
+  if (!lead || lead.stage !== "WON" || lead.clientId) return;
   const services = (lead.services ?? "").split(",").filter(Boolean);
   const client = await prisma.$transaction(async (tx) => {
     const created = await tx.client.create({
@@ -173,12 +168,13 @@ export async function convertLead(leadId: string) {
     if (!claimed.count) throw new Error("already converted");
     return created;
   });
+  await notify(await financeIds(), { type: "NEW_CLIENT", title: `New client: ${client.name}. Add the retainer and billing details.`, link: `/clients/${client.id}/billing` }, session.employeeId);
   refresh(leadId);
-  redirect(`/clients/${client.id}/onboarding`);
+  redirect(canManageClients(session.role) ? `/clients/${client.id}/onboarding` : `/clients/${client.id}`);
 }
 
 export async function retryMetaLead(leadId: string): Promise<CrmState> {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   if (!(await workableLead(session, leadId))) return { error: "Lead not found." };
   const problem = await fetchMetaDetails(leadId);
   refresh(leadId);
@@ -187,6 +183,7 @@ export async function retryMetaLead(leadId: string): Promise<CrmState> {
 
 /** For spam and test entries. */
 export async function deleteLead(leadId: string) {
+  await requireModule("leads");
   await requireRole(["ADMIN"]);
   await prisma.lead.deleteMany({ where: { OR: [{ id: leadId }, { duplicateOfId: leadId }] } });
   refresh();
@@ -194,8 +191,7 @@ export async function deleteLead(leadId: string) {
 }
 
 export async function saveSpend(_s: CrmState, formData: FormData): Promise<CrmState> {
-  const session = await verifySession();
-  if (!(await seesAllLeads(session))) return { error: "Only sales and managers can record spend." };
+  await requireModule("leads");
   const v = readForm({ month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, "Pick a month."), source: z.enum(SOURCES), amount: field.money }, formData);
   if (!v.ok) return { error: v.error };
   const key = { month: v.data.month, source: v.data.source };
@@ -206,9 +202,9 @@ export async function saveSpend(_s: CrmState, formData: FormData): Promise<CrmSt
 }
 
 export async function setDefaultLeadOwner(formData: FormData) {
+  await requireModule("leads");
   await requireRole(["ADMIN"]);
-  const wanted = String(formData.get("ownerId") ?? "");
-  const owner = wanted ? await prisma.employee.findFirst({ where: { id: wanted, status: { not: "EXITED" } } }) : null;
+  const owner = await leadOwner(String(formData.get("ownerId") ?? ""));
   await getSettings();
   await prisma.companySettings.update({ where: { id: "singleton" }, data: { leadOwnerId: owner?.id ?? null } });
   revalidatePath("/crm/connect");
@@ -224,8 +220,7 @@ const COLUMNS: Record<string, string[]> = {
 };
 
 export async function importLeads(_s: CrmState, formData: FormData): Promise<CrmState> {
-  const session = await verifySession();
-  if (!(await seesAllLeads(session))) return { error: "Only sales and managers can import leads." };
+  await requireModule("leads");
   const file = formData.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose a CSV file." };
   if (file.size > 1024 * 1024) return { error: "The file must be 1 MB or smaller." };

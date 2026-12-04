@@ -4,8 +4,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { PostFormat } from "@/lib/content";
-import { requireRole, verifySession } from "@/lib/dal";
+import { requireRole } from "@/lib/dal";
 import { formatDate } from "@/lib/date";
 import { addStandardDays } from "@/lib/days";
 import { SECTORS } from "@/lib/festivals";
@@ -28,7 +29,7 @@ const DaySchema = {
 };
 
 export async function saveDay(dayId: string | null, _s: State, formData: FormData): Promise<State> {
-  await verifySession();
+  await requireModule("festivals");
   const v = readForm(DaySchema, formData);
   if (!v.ok) return { error: v.error };
   const known = new Set<string>(SECTORS.map(([key]) => key));
@@ -43,6 +44,7 @@ export async function saveDay(dayId: string | null, _s: State, formData: FormDat
 }
 
 export async function removeDay(dayId: string) {
+  await requireModule("festivals");
   await requireRole(["ADMIN", "HR", "MANAGER"]);
   await prisma.festival.deleteMany({ where: { id: dayId } });
   refresh();
@@ -50,6 +52,7 @@ export async function removeDay(dayId: string) {
 }
 
 export async function restoreStandardDays() {
+  await requireModule("festivals");
   await requireRole(["ADMIN", "HR", "MANAGER"]);
   await addStandardDays();
   refresh();
@@ -57,7 +60,7 @@ export async function restoreStandardDays() {
 
 /** Creates a draft post for every chosen day on every chosen client's calendar, skipping ones already there. */
 export async function planDays(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("festivals");
   const mine = new Set((await workClients(session)).map((c) => c.id));
   const clientIds = [...new Set(formData.getAll("clientId").map(String))].filter((id) => mine.has(id));
   const dayIds = [...new Set(formData.getAll("dayId").map(String))];
@@ -99,7 +102,7 @@ export async function planDays(_s: State, formData: FormData): Promise<State> {
 }
 
 export async function dayToIdea(dayId: string, formData: FormData) {
-  const session = await verifySession();
+  const session = await requireModule("festivals");
   const day = await prisma.festival.findUnique({ where: { id: dayId } });
   if (!day) return;
   const asked = String(formData.get("clientId") ?? "");

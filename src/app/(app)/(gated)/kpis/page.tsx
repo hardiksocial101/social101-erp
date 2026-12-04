@@ -2,26 +2,30 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { KpiBoard } from "@/components/agency/kpi-board";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { companyMetrics, formatMetric } from "@/lib/company-metrics";
 import { isMonthKey, monthKey, monthRange, shiftMonth } from "@/lib/content";
-import { verifySession } from "@/lib/dal";
+import { canUseLeads } from "@/lib/crm";
 import { dateOnly } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
+import { isFinance } from "@/lib/finance";
 import { achievement, periodLabel } from "@/lib/kpis";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export default async function KpisPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("kpis");
   const manager = canManageClients(session.role);
+  const money = isFinance(session);
+  const leads = canUseLeads(session);
   const current = monthKey(dateOnly());
   const asked = (await searchParams).month;
   const month = isMonthKey(asked) && asked <= current ? asked : current;
   const { start, end } = monthRange(month);
 
   const [metrics, before, own, clients, deliverables] = await Promise.all([
-    companyMetrics(month, manager),
-    companyMetrics(shiftMonth(month, -1), manager),
+    companyMetrics(month, money, leads),
+    companyMetrics(shiftMonth(month, -1), money, leads),
     prisma.kpi.findMany({ where: { clientId: null }, include: { values: { orderBy: { periodStart: "desc" }, take: 6 } }, orderBy: { name: "asc" } }),
     prisma.client.findMany({
       where: { status: "ACTIVE", ...(!manager && { OR: [{ teamLeaderId: session.employeeId }, { accountManagerId: session.employeeId }, { allocations: { some: { employeeId: session.employeeId } } }] }) },

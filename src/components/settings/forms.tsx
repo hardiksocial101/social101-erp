@@ -47,7 +47,6 @@ const RULES = [
   { name: "requireDailyPlan", label: "Require the daily to-do list", help: "Staff fill it in the pop-up before using the app. Admins can always skip." },
   { name: "requireDailyReport", label: "Require a work report before check-out", help: "Applies to everyone except admins." },
   { name: "weeklyReportPenalty", label: "Mark a day absent when the weekly report is missed", help: "That absence also reduces pay in payroll." },
-  { name: "hrCanRunPayroll", label: "Let HR run payroll and see salaries", help: "Admins always can." },
   { name: "emailNotifications", label: "Email a copy of notifications", help: "Needs a sending mailbox set in the hosting settings." },
   { name: "birthdayWishes", label: "Wish people on their birthday", help: "Posts a message in #general on the day and tells the person." },
   { name: "requireTwoStep", label: "Require two-step sign-in for everyone", help: "Off: each person chooses under My account. On: anyone without it, including you, is signed out and sets it up at next sign-in." },

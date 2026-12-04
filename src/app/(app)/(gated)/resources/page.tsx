@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FileLink } from "@/components/viewer/file-link";
+import { requireModule } from "@/lib/access";
 import { JOB_LABEL, JobRole } from "@/lib/agency";
-import { verifySession } from "@/lib/dal";
 import { canManageLearning } from "@/lib/learning";
 import { prisma } from "@/lib/prisma";
 
@@ -25,7 +25,7 @@ const fields = (r?: Resource): FieldSpec[] => [
 ];
 
 export default async function ResourcesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("resources");
   const manage = canManageLearning(session.role);
   const q = ((await searchParams).q ?? "").trim().slice(0, 80);
   const links = await prisma.resource.findMany({

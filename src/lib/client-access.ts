@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isFinanceRole } from "@/lib/modules";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -27,7 +28,7 @@ export async function clientAccess(session: SessionPayload, clientId: string) {
     /** See or change saved logins. Deliberately narrower than "manager". */
     canUseLogins: session.role === "ADMIN" || onTeam,
     canEditLogins: session.role === "ADMIN" || leader || roles.includes("BRAND_STRATEGIST"),
-    canSeeBilling: canManageClients(session.role),
+    canSeeBilling: isFinanceRole(session.role),
   };
 }
 
@@ -35,7 +36,7 @@ export async function myJobRole(employeeId: string) {
   return (await prisma.employee.findUnique({ where: { id: employeeId }, select: { jobRole: true } }))?.jobRole ?? null;
 }
 
-/** The production head (or an admin) schedules shoots and records their costs. */
+/** The production head (or an admin) schedules shoots. Their costs are money, so they sit with accounts. */
 export async function canRunProduction(session: SessionPayload) {
   return session.role === "ADMIN" || (await myJobRole(session.employeeId)) === "PRODUCTION_HEAD";
 }

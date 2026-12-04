@@ -13,7 +13,7 @@ import { humanize } from "@/lib/utils";
 
 export default async function PayrollPage() {
   const session = await verifySession();
-  const manage = await canRunPayroll(session.role);
+  const manage = canRunPayroll(session.role);
 
   const mine = await prisma.payslip.findMany({
     where: { employeeId: session.employeeId, payrollRun: { status: { in: ["FINAL", "PAID"] } } },
@@ -46,8 +46,8 @@ export default async function PayrollPage() {
     return (
       <div className="max-w-2xl space-y-6">
         <div>
-          <h1 className="page-title">Payroll</h1>
-          <p className="text-sm text-neutral-500">Your payslips</p>
+          <h1 className="page-title">My payslips</h1>
+          <p className="text-sm text-neutral-500">Only you, the admins and the accountant can see these.</p>
         </div>
         {myPayslips}
       </div>

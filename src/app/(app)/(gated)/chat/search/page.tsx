@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { requireModule } from "@/lib/access";
 import { channelTitle } from "@/lib/chat";
-import { verifySession } from "@/lib/dal";
 import { formatDateTime } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const q = ((await searchParams).q ?? "").trim().slice(0, 100);
 
   const results =

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireModule } from "@/lib/access";
 import { JOB_LABEL, type JobRole } from "@/lib/agency";
 import { resetAuthenticator } from "@/app/actions/employees";
 import { notFound } from "next/navigation";
@@ -6,12 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
-import { verifySession } from "@/lib/dal";
 import { humanize } from "@/lib/utils";
 
 export default async function EmployeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("employees");
   const canManage = session.role === "ADMIN" || session.role === "HR";
 
   const employee = await prisma.employee.findUnique({

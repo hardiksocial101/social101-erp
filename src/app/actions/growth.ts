@@ -3,6 +3,7 @@
 // Brand kits, websites, SEO and ad campaigns. Anyone on the client's team may keep these up to date.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
@@ -25,6 +26,7 @@ const refresh = (clientId: string) => {
 };
 
 export async function saveBrandKit(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("clients");
   if (!(await canWork(clientId))) return { error: DENIED };
   const v = readForm({ colors: field.text(2000), fonts: field.text(1000), voice: field.text(4000), dos: field.text(4000), donts: field.text(4000), guidelines: field.text(8000), assetsUrl: field.link }, formData);
   if (!v.ok) return { error: v.error };
@@ -35,6 +37,7 @@ export async function saveBrandKit(clientId: string, _s: State, formData: FormDa
 }
 
 export async function addBrandAsset(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("clients");
   if (!(await canWork(clientId))) return { error: DENIED };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a file." };
@@ -65,14 +68,17 @@ async function saveWebsite(clientId: string, id: string | null, formData: FormDa
 }
 
 export async function addWebsite(clientId: string, _s: State, formData: FormData) {
+  await requireModule("clients");
   return saveWebsite(clientId, null, formData);
 }
 
 export async function updateWebsite(clientId: string, websiteId: string, _s: State, formData: FormData) {
+  await requireModule("clients");
   return saveWebsite(clientId, websiteId, formData);
 }
 
 export async function addKeyword(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("clients");
   if (!(await canWork(clientId))) return { error: DENIED };
   const v = readForm({ keyword: field.required(190, "Enter the keyword."), targetUrl: field.link, goalRank: z.union([z.literal(""), z.coerce.number().int().min(1).max(100)]) }, formData);
   if (!v.ok) return { error: v.error };
@@ -82,6 +88,7 @@ export async function addKeyword(clientId: string, _s: State, formData: FormData
 }
 
 export async function recordRank(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("clients");
   if (!(await canWork(clientId))) return { error: DENIED };
   const v = readForm({ keywordId: field.required(40, "Choose a keyword."), date: field.date, position: z.coerce.number().int("Use a whole number.").min(1, "Position starts at 1.").max(200) }, formData);
   if (!v.ok) return { error: v.error };
@@ -93,6 +100,7 @@ export async function recordRank(clientId: string, _s: State, formData: FormData
 }
 
 export async function addSeoItem(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("clients");
   if (!(await canWork(clientId))) return { error: DENIED };
   const v = readForm({ title: field.required(190, "Describe the work."), type: z.enum(["ON_PAGE", "TECHNICAL", "BACKLINK", "BLOG", "OTHER"]), url: field.link }, formData);
   if (!v.ok) return { error: v.error };
@@ -102,12 +110,14 @@ export async function addSeoItem(clientId: string, _s: State, formData: FormData
 }
 
 export async function moveSeoItem(clientId: string, itemId: string, status: "TODO" | "DOING" | "DONE") {
+  await requireModule("clients");
   if (!(await canWork(clientId)) || !["TODO", "DOING", "DONE"].includes(status)) return;
   await prisma.seoItem.updateMany({ where: { id: itemId, clientId }, data: { status } });
   refresh(clientId);
 }
 
 export async function addCampaign(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("ads");
   if (!(await canWork(clientId))) return { error: DENIED };
   const v = readForm({ name: field.required(150, "Name the campaign."), platform: z.enum(["META", "GOOGLE", "OTHER"]), objective: field.text(500), startDate: field.date, endDate: field.date, budget: field.money }, formData);
   if (!v.ok) return { error: v.error };
@@ -120,6 +130,7 @@ export async function addCampaign(clientId: string, _s: State, formData: FormDat
 }
 
 export async function addAdResult(clientId: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("ads");
   if (!(await canWork(clientId))) return { error: DENIED };
   const v = readForm({ campaignId: field.required(40, "Choose a campaign."), date: field.date, spend: field.money, impressions: field.count, clicks: field.count, leads: field.count }, formData);
   if (!v.ok) return { error: v.error };
@@ -132,6 +143,7 @@ export async function addAdResult(clientId: string, _s: State, formData: FormDat
 }
 
 export async function setCampaignStatus(clientId: string, campaignId: string, status: "LIVE" | "PAUSED" | "ENDED") {
+  await requireModule("ads");
   if (!(await canWork(clientId)) || !["LIVE", "PAUSED", "ENDED"].includes(status)) return;
   await prisma.adCampaign.updateMany({ where: { id: campaignId, clientId }, data: { status } });
   refresh(clientId);

@@ -4,16 +4,17 @@ import { CLIENT_ROLES, JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/
 import { allocationSheet, SHORT_ROLE } from "@/lib/allocation";
 import { grade, periodRange, scorecards } from "@/lib/appraisal";
 import { monthKey, monthRange } from "@/lib/content";
-import { seesAllLeads } from "@/lib/crm";
+import { canUseLeads } from "@/lib/crm";
 import { SOURCE_LABEL, STAGE_LABEL } from "@/lib/crm-shared";
 import { dateOnly } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
 import { isFinance, MODE_LABEL, VENDOR_STATUS } from "@/lib/finance";
+import { ROLE_LABEL } from "@/lib/modules";
 import { monthLabel, type Breakdown } from "@/lib/payroll";
 import { canRunPayroll } from "@/lib/payroll-data";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/session";
+import type { Role, SessionPayload } from "@/lib/session";
 
 type Who = Pick<SessionPayload, "role" | "employeeId">;
 type Params = { from: Date; to: Date; period: string };
@@ -31,6 +32,8 @@ const time = (d: Date | null) => (d ? d.toLocaleTimeString("en-IN", { hour: "2-d
 const full = (e: { firstName: string; lastName: string } | null | undefined) => (e ? `${e.firstName} ${e.lastName}` : "");
 const role = (r: string | null) => (r ? (JOB_LABEL[r as JobRole] ?? r) : "");
 const managers = (who: Who) => canManageClients(who.role);
+// Accountants need these to bill clients and run payroll.
+const managersOrAccounts = (who: Who) => managers(who) || isFinance(who);
 const hr = (who: Who) => who.role === "ADMIN" || who.role === "HR";
 
 export const EXPORTS: Record<string, ExportInfo> = {
@@ -43,7 +46,7 @@ export const EXPORTS: Record<string, ExportInfo> = {
       const people = await prisma.employee.findMany({ include: { user: true, department: true, manager: true }, orderBy: { employeeCode: "asc" } });
       return [
         ["Code", "Name", "Email", "Phone", "Designation", "Department", "Team role", "Access", "Employment type", "Status", "Joined", "Left", "Manager", "Birthday"],
-        ...people.map((e) => [e.employeeCode, full(e), e.user.email, e.phone ?? "", e.designation, e.department?.name ?? "", role(e.jobRole), e.user.role, e.employmentType, e.status, day(e.dateOfJoining), day(e.dateOfExit), full(e.manager), e.dateOfBirth ? e.dateOfBirth.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : ""]),
+        ...people.map((e) => [e.employeeCode, full(e), e.user.email, e.phone ?? "", e.designation, e.department?.name ?? "", role(e.jobRole), ROLE_LABEL[e.user.role as Role] ?? e.user.role, e.employmentType, e.status, day(e.dateOfJoining), day(e.dateOfExit), full(e.manager), e.dateOfBirth ? e.dateOfBirth.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : ""]),
       ];
     },
   },
@@ -64,9 +67,9 @@ export const EXPORTS: Record<string, ExportInfo> = {
     title: "Clients",
     description: "Services, team, delivery against promises and ratings. Fees and money columns appear for admins and the accountant.",
     filter: "range",
-    allowed: managers,
+    allowed: managersOrAccounts,
     rows: async (who, { from, to }) => {
-      const money = await isFinance(who);
+      const money = isFinance(who);
       const month = monthKey(to);
       const [clients, progress] = await Promise.all([
         prisma.client.findMany({
@@ -179,7 +182,7 @@ export const EXPORTS: Record<string, ExportInfo> = {
     title: "Attendance",
     description: "Daily in and out times.",
     filter: "range",
-    allowed: managers,
+    allowed: managersOrAccounts,
     rows: async (_who, { from, to }) => {
       const records = await prisma.attendanceRecord.findMany({ where: { date: { gte: from, lte: to } }, include: { employee: true }, orderBy: [{ date: "asc" }, { employeeId: "asc" }] });
       return [["Date", "Code", "Name", "Status", "In", "Out", "Note"], ...records.map((a) => [day(a.date), a.employee.employeeCode, full(a.employee), a.status, time(a.checkIn), time(a.checkOut), a.notes ?? ""])];
@@ -189,7 +192,7 @@ export const EXPORTS: Record<string, ExportInfo> = {
     title: "Leave",
     description: "Leave requests that fall in the dates chosen.",
     filter: "range",
-    allowed: hr,
+    allowed: (who) => hr(who) || isFinance(who),
     rows: async (_who, { from, to }) => {
       const list = await prisma.leaveRequest.findMany({ where: { startDate: { lte: to }, endDate: { gte: from } }, include: { employee: true, leaveType: true, approver: true }, orderBy: { startDate: "asc" } });
       return [["Code", "Name", "Type", "From", "To", "Days", "Status", "Decided by", "Reason"], ...list.map((l) => [l.employee.employeeCode, full(l.employee), l.leaveType.name, day(l.startDate), day(l.endDate), l.days, l.status, full(l.approver), l.reason])];
@@ -199,7 +202,7 @@ export const EXPORTS: Record<string, ExportInfo> = {
     title: "Leads",
     description: "Enquiries received in the dates chosen, with source, campaign, stage and value.",
     filter: "range",
-    allowed: seesAllLeads,
+    allowed: canUseLeads,
     rows: async (_who, { from, to }) => {
       const list = await prisma.lead.findMany({ where: { duplicateOfId: null, createdAt: { gte: new Date(from.getTime() - 5.5 * 3600_000), lt: new Date(to.getTime() + 18.5 * 3600_000) } }, include: { owner: true }, orderBy: { createdAt: "asc" } });
       return [["Received", "Name", "Company", "Phone", "Email", "City", "Source", "Campaign", "Stage", "Value", "Owner", "First contacted", "Won on", "Why lost", "Test"], ...list.map((l) => [day(dateOnly(l.createdAt)), l.name, l.company ?? "", l.phone ?? "", l.email ?? "", l.city ?? "", SOURCE_LABEL[l.source] ?? l.source, l.campaign ?? l.utmCampaign ?? "", STAGE_LABEL[l.stage], l.value ?? "", full(l.owner), l.firstContactedAt ? day(dateOnly(l.firstContactedAt)) : "", l.wonAt ? day(dateOnly(l.wonAt)) : "", l.lostReason ?? "", l.isTest ? "Yes" : ""])];

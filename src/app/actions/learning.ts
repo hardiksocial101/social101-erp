@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { JobRole } from "@/lib/agency";
 import { verifySession } from "@/lib/dal";
 import { sniffDocumentType } from "@/lib/documents";
@@ -30,6 +31,7 @@ const ModuleSchema = {
 };
 
 export async function saveModule(moduleId: string | null, _s: State, formData: FormData): Promise<State> {
+  await requireModule("learning");
   const session = await manager();
   if (!session) return { error: "Only HR, managers and admins can change modules." };
   const v = readForm(ModuleSchema, formData);
@@ -45,6 +47,7 @@ export async function saveModule(moduleId: string | null, _s: State, formData: F
 }
 
 export async function setPublished(moduleId: string, published: boolean) {
+  await requireModule("learning");
   const session = await manager();
   if (!session) return;
   const m = await prisma.learningModule.findUnique({ where: { id: moduleId }, include: { _count: { select: { lessons: true } } } });
@@ -58,6 +61,7 @@ export async function setPublished(moduleId: string, published: boolean) {
 }
 
 export async function deleteModule(moduleId: string) {
+  await requireModule("learning");
   if (!(await manager())) return;
   await prisma.learningModule.deleteMany({ where: { id: moduleId } });
   redirect("/learning");
@@ -71,6 +75,7 @@ const LessonSchema = {
 };
 
 export async function saveLesson(moduleId: string, lessonId: string | null, _s: State, formData: FormData): Promise<State> {
+  await requireModule("learning");
   if (!(await manager())) return { error: "Only HR, managers and admins can change lessons." };
   const v = readForm(LessonSchema, formData);
   if (!v.ok) return { error: v.error };
@@ -97,6 +102,7 @@ export async function saveLesson(moduleId: string, lessonId: string | null, _s: 
 }
 
 export async function moveLessonUp(moduleId: string, lessonId: string) {
+  await requireModule("learning");
   if (!(await manager())) return;
   const lessons = await prisma.lesson.findMany({ where: { moduleId }, orderBy: { position: "asc" }, select: { id: true } });
   const at = lessons.findIndex((l) => l.id === lessonId);
@@ -107,13 +113,14 @@ export async function moveLessonUp(moduleId: string, lessonId: string) {
 }
 
 export async function removeLesson(moduleId: string, lessonId: string) {
+  await requireModule("learning");
   if (!(await manager())) return;
   await prisma.lesson.deleteMany({ where: { id: lessonId, moduleId } });
   refresh();
 }
 
 export async function setLessonDone(lessonId: string, done: boolean) {
-  const session = await verifySession();
+  const session = await requireModule("learning");
   const me = await prisma.employee.findUniqueOrThrow({ where: { id: session.employeeId }, select: { jobRole: true } });
   const lesson = await prisma.lesson.findFirst({ where: { id: lessonId, module: forRole(me.jobRole) } });
   if (!lesson) return;
@@ -134,6 +141,7 @@ const ResourceSchema = {
 };
 
 export async function saveResource(resourceId: string | null, _s: State, formData: FormData): Promise<State> {
+  await requireModule("resources");
   const session = await manager();
   if (!session) return { error: "Only HR, managers and admins can change links." };
   const v = readForm(ResourceSchema, formData);
@@ -146,6 +154,7 @@ export async function saveResource(resourceId: string | null, _s: State, formDat
 }
 
 export async function removeResource(resourceId: string) {
+  await requireModule("resources");
   if (!(await manager())) return;
   await prisma.resource.deleteMany({ where: { id: resourceId } });
   revalidatePath("/resources");

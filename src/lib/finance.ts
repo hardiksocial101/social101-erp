@@ -2,6 +2,7 @@ import "server-only";
 
 import { PAY_MODE_OPTIONS } from "@/components/finance/modes";
 import { dateOnly } from "@/lib/date";
+import { isFinanceRole } from "@/lib/modules";
 import { notify } from "@/lib/notify";
 import { rupees } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
@@ -14,17 +15,20 @@ export const CASH_CATEGORIES = {
 } as const;
 export const VENDOR_STATUS: Record<string, string> = { PENDING: "Waiting", APPROVED: "Approved, to be paid", PAID: "Paid", REJECTED: "Declined", DONE: "Done" };
 
-/** Money records belong to the admins and whoever has the Accountant team role. */
-export async function isFinance(session: Pick<SessionPayload, "role" | "employeeId">) {
-  if (session.role === "ADMIN") return true;
-  return (await prisma.employee.findUnique({ where: { id: session.employeeId }, select: { jobRole: true } }))?.jobRole === "ACCOUNTANT";
+/** Money belongs to admins and accountants, and to nobody else. */
+export function isFinance(session: Pick<SessionPayload, "role">) {
+  return isFinanceRole(session.role);
+}
+
+export async function financeIds() {
+  return (await prisma.employee.findMany({ where: { status: { not: "EXITED" }, user: { role: { in: ["ADMIN", "ACCOUNTANT"] } } }, select: { id: true } })).map((p) => p.id);
 }
 
 /** Who a vendor request goes to. With no accountant named, the CEO gets it. */
 export async function vendorRecipients(audience: string) {
   const active = { status: { not: "EXITED" } };
   const [accountants, admins] = await Promise.all([
-    prisma.employee.findMany({ where: { ...active, jobRole: "ACCOUNTANT" }, select: { id: true } }),
+    prisma.employee.findMany({ where: { ...active, user: { role: "ACCOUNTANT" } }, select: { id: true } }),
     prisma.employee.findMany({ where: { ...active, user: { role: "ADMIN" } }, select: { id: true } }),
   ]);
   const wanted = [...(audience !== "CEO" ? accountants : []), ...(audience !== "ACCOUNTANT" || !accountants.length ? admins : [])];

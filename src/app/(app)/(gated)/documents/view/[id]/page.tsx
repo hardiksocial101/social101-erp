@@ -9,6 +9,7 @@ import { PrintButton } from "@/components/payroll/buttons";
 import { Card, CardContent } from "@/components/ui/card";
 import { verifySession } from "@/lib/dal";
 import { formatDateTime } from "@/lib/date";
+import { isFinanceRole } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 
@@ -26,6 +27,8 @@ export default async function IssuedDocumentPage({ params }: { params: Promise<{
   const own = issue?.employeeId === session.employeeId;
   // A withdrawn copy is visible only to HR.
   if (!issue || (!isHr && (!own || issue.revokedAt))) notFound();
+  // A letter that states a salary stays between that person, the admins and the accountant.
+  if (issue.hasPay && !own && !isFinanceRole(session.role)) notFound();
 
   const { document } = issue;
   const video = document.videoUrl ? viewOf(document.videoUrl) : null;

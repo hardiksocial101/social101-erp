@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { StatusChip } from "@/components/content/status-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import {
   isMonthKey,
   isReviewOverdue,
@@ -14,7 +15,6 @@ import {
   shiftMonth,
   STATUS_META,
 } from "@/lib/content";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
 import { ensureDaysList } from "@/lib/days";
 import { onCalendar, sectorsForIndustry } from "@/lib/festivals";
@@ -29,7 +29,7 @@ const chipOn = "border-primary bg-primary text-primary-foreground";
 const chipOff = "border-input bg-card text-neutral-600 hover:bg-accent";
 
 export default async function ContentPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await verifySession();
+  await requireModule("content");
   const params = await searchParams;
   const today = dateOnly();
   const month = isMonthKey(params.month) ? params.month : monthKey(today);

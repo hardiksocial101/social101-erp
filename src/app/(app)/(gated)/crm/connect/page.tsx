@@ -5,10 +5,11 @@ import { selectClass } from "@/components/agency/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { googleConfigured, metaStatus } from "@/lib/ad-leads";
 import { requireRole } from "@/lib/dal";
 import { formatDateTime } from "@/lib/date";
-import { peopleOptions } from "@/lib/pickers";
+import { leadPeople } from "@/lib/leads";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
@@ -20,12 +21,13 @@ function Code({ children }: { children: string }) {
 const Ready = ({ ok, label }: { ok: boolean; label: string }) => <Badge variant={ok ? "default" : "outline"}>{label}: {ok ? "set" : "not set"}</Badge>;
 
 export default async function ConnectPage() {
+  await requireModule("leads");
   await requireRole(["ADMIN"]);
   const h = await headers();
   const origin = process.env.APP_URL?.replace(/\/+$/, "") || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const [settings, people, latest] = await Promise.all([
     getSettings(),
-    peopleOptions(),
+    leadPeople(),
     prisma.lead.findMany({ where: { source: { in: ["WEBSITE", "META_AD", "GOOGLE_AD"] } }, orderBy: { createdAt: "desc" }, take: 8 }),
   ]);
   const meta = metaStatus();
@@ -60,7 +62,7 @@ export default async function ConnectPage() {
         <CardHeader><CardTitle>Who gets new enquiries</CardTitle></CardHeader>
         <CardContent>
           <form action={setDefaultLeadOwner} className="flex flex-wrap gap-2">
-            <select key={settings.leadOwnerId ?? ""} name="ownerId" aria-label="Default owner" defaultValue={settings.leadOwnerId ?? ""} className={cn(selectClass, "w-72")}><option value="">Nobody: alert all of sales and admins</option>{people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+            <select key={settings.leadOwnerId ?? ""} name="ownerId" aria-label="Default owner" defaultValue={settings.leadOwnerId ?? ""} className={cn(selectClass, "w-72")}><option value="">Nobody: alert all BD executives and admins</option>{people.map((p) => <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>)}</select>
             <Button type="submit" variant="outline">Save</Button>
           </form>
         </CardContent>

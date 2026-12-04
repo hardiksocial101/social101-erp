@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireModule } from "@/lib/access";
 import { aiConfigured, aiErrorMessage, answerStaff } from "@/lib/ai";
 import { ASSISTANT_INSTRUCTIONS, assistantData } from "@/lib/assistant";
-import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
@@ -12,7 +12,7 @@ const DAILY_LIMIT = 60;
 export type AskState = { error?: string; question?: string } | undefined;
 
 export async function askAssistant(_s: AskState, formData: FormData): Promise<AskState> {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   const question = String(formData.get("question") ?? "").trim().slice(0, 4000);
   if (!question) return;
   const fail = (error: string) => ({ error, question });
@@ -42,7 +42,7 @@ export async function askAssistant(_s: AskState, formData: FormData): Promise<As
 }
 
 export async function clearAssistant() {
-  const session = await verifySession();
+  const session = await requireModule("chat");
   // Questions asked today are hidden rather than deleted, so clearing doesn't reset the daily limit.
   const since = new Date(dateOnly().getTime() - 5.5 * 3600_000);
   await prisma.assistantTurn.deleteMany({ where: { employeeId: session.employeeId, createdAt: { lt: since } } });

@@ -7,19 +7,20 @@ import { Input } from "@/components/ui/input";
 import { DayForm } from "@/components/workplace/day-form";
 import { DayRow } from "@/components/workplace/day-row";
 import { PlanDaysForm } from "@/components/workplace/plan-days-form";
+import { requireModule } from "@/lib/access";
 import { monthKey, monthRange, shiftMonth } from "@/lib/content";
-import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { filteredDays, type DayFilter } from "@/lib/days";
 import { KINDS, SECTOR_LABEL, SECTORS } from "@/lib/festivals";
 import { workClients } from "@/lib/pickers";
+import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
 const monthName = (key: string) => monthRange(key).start.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export default async function FestivalsPage({ searchParams }: { searchParams: Promise<DayFilter> }) {
-  const session = await verifySession();
+  const session = await requireModule("festivals");
   const filter = await searchParams;
   const { days, client, industry, narrow } = await filteredDays(filter);
   const clients = await workClients(session);
@@ -29,7 +30,7 @@ export default async function FestivalsPage({ searchParams }: { searchParams: Pr
   const months = [...new Set(days.map((d) => monthKey(d.date)))];
   const thisMonth = monthKey(dateOnly());
   const options = Array.from({ length: 13 }, (_, i) => shiftMonth(thisMonth, i));
-  const manager = session.role !== "EMPLOYEE";
+  const manager = canManageClients(session.role);
   const download = new URLSearchParams(Object.entries(filter).filter((e): e is [string, string] => Boolean(e[1])));
 
   const list = months.map((m) => (

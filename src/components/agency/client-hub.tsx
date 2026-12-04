@@ -4,6 +4,7 @@ import { FolderOpen } from "lucide-react";
 import { ProgressList } from "@/components/agency/progress-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { JOB_LABEL, REQUEST_STATUS, SERVICE_LABEL, SHOOT_STATUS, AREA_LABEL, type JobRole, type Service } from "@/lib/agency";
+import { allowedModules } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
 import { monthKey } from "@/lib/content";
 import { dateOnly, formatDate } from "@/lib/date";
@@ -16,6 +17,7 @@ import { humanize } from "@/lib/utils";
 export async function ClientHub({ session, clientId }: { session: SessionPayload; clientId: string }) {
   const a = await clientAccess(session, clientId);
   if (!a) return null;
+  const allowed = await allowedModules(session.role);
   const c = a.client;
   const today = dateOnly();
   const [progress, posts, shoots, reports, requests, leader, members] = await Promise.all([
@@ -69,13 +71,13 @@ export async function ClientHub({ session, clientId }: { session: SessionPayload
           <p className="border-t pt-2 text-neutral-500">Services: {c.services.length ? c.services.map((s) => SERVICE_LABEL[s.service as Service]).join(", ") : "none selected"}</p>
         </CardContent>
       </Card>
-      <Card>
+      {allowed.includes("deliverables") && <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>This month&apos;s deliverables</CardTitle>
           <Link href={`/clients/${clientId}/targets`} className="text-xs font-semibold text-primary hover:underline">Open</Link>
         </CardHeader>
         <CardContent>{progress.length ? <ProgressList rows={progress} canRecord={a.canWork} /> : <p className="text-sm text-neutral-500">None set yet.</p>}</CardContent>
-      </Card>
+      </Card>}
       <Card>
         <CardHeader><CardTitle>Drive folders and brief</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -99,10 +101,10 @@ export async function ClientHub({ session, clientId }: { session: SessionPayload
           ))}
         </CardContent>
       </Card>
-      {list("Upcoming content", `/content?client=${clientId}`, posts.map((p) => ({ key: p.id, href: `/content/${p.id}`, text: p.title, meta: formatDate(p.scheduledFor) })), "Nothing scheduled.")}
-      {list("Open requests", `/requests?client=${clientId}`, requests.map((r) => ({ key: r.id, href: `/requests/${r.id}`, text: r.title, meta: REQUEST_STATUS[r.status] })), "No open requests.")}
-      {list("Shoots", `/shoots?client=${clientId}`, shoots.map((s) => ({ key: s.id, href: `/shoots/${s.id}`, text: s.title, meta: s.date ? formatDate(s.date) : SHOOT_STATUS[s.status] })), "No shoots yet.")}
-      {list("Reports", `/client-reports?client=${clientId}`, reports.map((r) => ({ key: r.id, href: `/client-reports/${r.id}`, text: `${humanize(r.cadence)} ${AREA_LABEL[r.area].toLowerCase()}`, meta: formatDate(r.periodStart) })), "No reports yet.")}
+      {allowed.includes("content") && list("Upcoming content", `/content?client=${clientId}`, posts.map((p) => ({ key: p.id, href: `/content/${p.id}`, text: p.title, meta: formatDate(p.scheduledFor) })), "Nothing scheduled.")}
+      {allowed.includes("requests") && list("Open requests", `/requests?client=${clientId}`, requests.map((r) => ({ key: r.id, href: `/requests/${r.id}`, text: r.title, meta: REQUEST_STATUS[r.status] })), "No open requests.")}
+      {allowed.includes("shoots") && list("Shoots", `/shoots?client=${clientId}`, shoots.map((s) => ({ key: s.id, href: `/shoots/${s.id}`, text: s.title, meta: s.date ? formatDate(s.date) : SHOOT_STATUS[s.status] })), "No shoots yet.")}
+      {allowed.includes("client-reports") && list("Reports", `/client-reports?client=${clientId}`, reports.map((r) => ({ key: r.id, href: `/client-reports/${r.id}`, text: `${humanize(r.cadence)} ${AREA_LABEL[r.area].toLowerCase()}`, meta: formatDate(r.periodStart) })), "No reports yet.")}
     </div>
   );
 }

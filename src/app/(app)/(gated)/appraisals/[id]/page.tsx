@@ -4,11 +4,13 @@ import { saveAppraisal } from "@/app/actions/appraisals";
 import { ScoreParts } from "@/components/agency/scorecard";
 import { AppraisalForm } from "@/components/agency/appraisal-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { grade, periodOptions, periodRange, scorecards } from "@/lib/appraisal";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function AppraisalPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ period?: string }> }) {
+  await requireModule("appraisals");
   const session = await requireRole(["ADMIN", "HR"]);
   const { id } = await params;
   const period = periodRange((await searchParams).period ?? "") ?? periodOptions()[0];

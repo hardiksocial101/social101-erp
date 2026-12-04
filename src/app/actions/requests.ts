@@ -4,9 +4,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireModule } from "@/lib/access";
 import { isWebAddress, RequestType } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
-import { verifySession } from "@/lib/dal";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { TaskPriority } from "@/lib/validations/task";
@@ -28,7 +28,7 @@ const RequestSchema = z.object({
 });
 
 export async function createRequest(_state: RequestState, formData: FormData): Promise<RequestState> {
-  const session = await verifySession();
+  const session = await requireModule("requests");
   const v = RequestSchema.safeParse({
     clientId: formData.get("clientId") ?? "",
     type: formData.get("type"),
@@ -61,7 +61,7 @@ const STEPS = {
 } as const;
 
 export async function moveRequest(requestId: string, _state: RequestState, formData: FormData): Promise<RequestState> {
-  const session = await verifySession();
+  const session = await requireModule("requests");
   const key = String(formData.get("step"));
   if (!Object.hasOwn(STEPS, key)) return { error: "Unknown action." };
   const step = STEPS[key as keyof typeof STEPS];
@@ -98,7 +98,7 @@ export async function moveRequest(requestId: string, _state: RequestState, formD
 }
 
 export async function addRequestNote(requestId: string, _state: RequestState, formData: FormData): Promise<RequestState> {
-  const session = await verifySession();
+  const session = await requireModule("requests");
   const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
   if (!body) return { error: "Write something first." };
   const request = await prisma.workRequest.findUnique({ where: { id: requestId } });

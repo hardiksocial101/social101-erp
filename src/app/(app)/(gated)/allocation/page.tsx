@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { requireModule } from "@/lib/access";
 import { CLIENT_ROLES, SERVICE_LABEL, Service } from "@/lib/agency";
 import { allocationSheet, fullName, SHORT_ROLE, workload } from "@/lib/allocation";
 import { awayNotes } from "@/lib/availability";
@@ -17,6 +18,7 @@ import { cn, humanize } from "@/lib/utils";
 type Search = { view?: string; status?: string; service?: string; person?: string; q?: string; gaps?: string; edit?: string };
 
 export default async function AllocationPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireModule("allocation");
   await requireRole(["ADMIN"]);
   const s = await searchParams;
   const view = s.view === "people" ? "people" : "clients";

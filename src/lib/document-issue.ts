@@ -35,6 +35,9 @@ export async function letterValues(employeeId: string): Promise<LetterValues> {
   };
 }
 
+/** Whether a template prints anyone's salary. */
+export const statesSalary = (body: string | null) => /\{\{\s*(monthly|annual)Salary\s*\}\}/.test(body ?? "");
+
 /**
  * Gives a document to people. The text is filled in and fixed now, so later edits to the template
  * never change what someone has already received. Non-letters aren't issued twice.
@@ -56,9 +59,11 @@ export async function issueTo(documentId: string, employeeIds: string[], issuedB
   ).filter((e) => !already.has(e.id));
 
   for (const { id } of targets) {
-    const renderedBody = document.body ? fillTemplate(document.body, await letterValues(id)) : null;
+    const values = document.body ? await letterValues(id) : null;
+    const renderedBody = values && document.body ? fillTemplate(document.body, values) : null;
+    const hasPay = statesSalary(document.body) && Boolean(values?.monthlySalary);
     const issue = await prisma.documentIssue.create({
-      data: { documentId, employeeId: id, issuedById, title: document.title, renderedBody },
+      data: { documentId, employeeId: id, issuedById, title: document.title, renderedBody, hasPay },
     });
     await notify([id], { type: "DOCUMENT", title: `New document: ${document.title}`, link: `/documents/view/${issue.id}` }, issuedById);
   }

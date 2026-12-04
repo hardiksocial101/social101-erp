@@ -6,9 +6,10 @@ import { CostForm, FinishShootForm, ScheduleForm } from "@/components/agency/wor
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
+import { isFinance } from "@/lib/finance";
 import { SHOOT_STATUS } from "@/lib/agency";
-import { canRunProduction, clientAccess } from "@/lib/client-access";
-import { verifySession } from "@/lib/dal";
+import { canRunProduction } from "@/lib/client-access";
 import { formatDate } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
 import { peopleOptions } from "@/lib/pickers";
@@ -16,14 +17,14 @@ import { prisma } from "@/lib/prisma";
 
 export default async function ShootPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("shoots");
   const s = await prisma.shoot.findUnique({
     where: { id },
     include: { client: true, requestedBy: true, crew: { include: { employee: true } }, costs: true },
   });
   if (!s) notFound();
   const production = await canRunProduction(session);
-  const seesCosts = production || Boolean((await clientAccess(session, s.clientId))?.canReview);
+  const money = isFinance(session);
   const total = s.costs.reduce((t, c) => t + c.amount, 0);
   const open = s.status === "REQUESTED" || s.status === "SCHEDULED";
 
@@ -51,7 +52,7 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
               {s.driveUrl && <FileLink href={s.driveUrl} name="Footage" className="block font-semibold text-primary hover:underline">Footage folder</FileLink>}
             </CardContent>
           </Card>
-          {seesCosts && (
+          {money && (
             <Card>
               <CardHeader><CardTitle>Costs · {rupees(total)}</CardTitle></CardHeader>
               <CardContent className="space-y-3">
@@ -61,15 +62,13 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
                       <span>{c.label}</span>
                       <span className="flex items-center gap-2 tabular-nums">
                         {rupees(c.amount)}
-                        {production && (
-                          <form action={removeShootCost.bind(null, s.id, c.id)}><Button type="submit" size="xs" variant="ghost">Remove</Button></form>
-                        )}
+                        <form action={removeShootCost.bind(null, s.id, c.id)}><Button type="submit" size="xs" variant="ghost">Remove</Button></form>
                       </span>
                     </li>
                   ))}
                 </ul>
                 {s.costs.length === 0 && <p className="text-sm text-neutral-500">No costs recorded.</p>}
-                {production && <CostForm shootId={s.id} count={s.costs.length} />}
+                <CostForm shootId={s.id} count={s.costs.length} />
               </CardContent>
             </Card>
           )}

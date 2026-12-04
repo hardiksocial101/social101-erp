@@ -8,6 +8,8 @@ import { LearningCard } from "@/components/learning/learning-card";
 import { ReminderCard } from "@/components/agency/reminder-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { allowedModules } from "@/lib/access";
+import type { ModuleKey } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate, formatTime } from "@/lib/date";
@@ -28,6 +30,8 @@ function formatToday() {
 export default async function DashboardPage() {
   const session = await verifySession();
   const today = dateOnly();
+  const allowed = await allowedModules(session.role);
+  const has = (key: ModuleKey) => allowed.includes(key);
 
   const [myAttendance, openTasks, myProjects, employeeCount, presentToday, pendingLeaveCount, upcomingHolidays] =
     await Promise.all([
@@ -59,9 +63,13 @@ export default async function DashboardPage() {
 
   const stats = [
     { label: "In time today", value: myAttendance?.checkIn ? formatTime(myAttendance.checkIn) : "—", icon: Sunrise },
-    { label: "Open tasks", value: openTasks.length, icon: ListChecks },
-    { label: "Due today", value: dueToday, icon: AlarmClock },
-    { label: "Overdue", value: overdue, alert: overdue > 0, icon: CircleAlert },
+    ...(has("tasks")
+      ? [
+          { label: "Open tasks", value: openTasks.length, icon: ListChecks },
+          { label: "Due today", value: dueToday, icon: AlarmClock },
+          { label: "Overdue", value: overdue, alert: overdue > 0, icon: CircleAlert },
+        ]
+      : []),
   ];
 
   const companyStats = [
@@ -102,85 +110,89 @@ export default async function DashboardPage() {
         ))}
       </div>
 
-      <ReminderCard employeeId={session.employeeId} />
-      <LeadsCard employeeId={session.employeeId} />
-      <ContentQueue session={session} />
-      <LearningCard employeeId={session.employeeId} />
-      <AwayCard />
+      {has("reminders") && <ReminderCard employeeId={session.employeeId} />}
+      {has("leads") && <LeadsCard employeeId={session.employeeId} />}
+      {has("content") && <ContentQueue session={session} />}
+      {has("learning") && <LearningCard employeeId={session.employeeId} />}
+      {has("availability") && <AwayCard />}
       <BirthdayCard />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Pending &amp; due tasks</CardTitle>
-            <Link href="/tasks" className="text-xs font-semibold text-primary hover:underline">
-              View all
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {topTasks.length === 0 ? (
-              <p className="text-sm text-neutral-500">No open tasks assigned to you.</p>
-            ) : (
-              <ul className="space-y-3">
-                {topTasks.map(({ task, bucket }) => (
-                  <li key={task.id} className="flex items-center justify-between gap-3 text-sm">
-                    <div>
-                      <Link href={`/tasks/${task.id}`} className="font-medium text-neutral-900 hover:underline">
-                        {task.title}
-                      </Link>
-                      <p className="text-xs text-neutral-500">
-                        {task.project.client.name} / {task.project.name}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={priorityVariant(task.priority)}>{humanize(task.priority)}</Badge>
-                      {task.dueDate && (
-                        <span className={`text-xs ${bucket === "overdue" ? "text-destructive" : "text-neutral-500"}`}>
-                          {bucket === "today" ? "Today" : formatDate(task.dueDate)}
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Projects I&apos;m working on</CardTitle>
-            <Link href="/projects" className="text-xs font-semibold text-primary hover:underline">
-              View all
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {myProjects.length === 0 ? (
-              <p className="text-sm text-neutral-500">You aren&apos;t on any active projects.</p>
-            ) : (
-              <ul className="space-y-3">
-                {myProjects.map((p) => {
-                  const done = p.tasks.filter((t) => t.status === "DONE").length;
-                  const pct = p.tasks.length ? Math.round((done / p.tasks.length) * 100) : 0;
-                  return (
-                    <li key={p.id} className="text-sm">
-                      <div className="flex justify-between">
-                        <Link href={`/projects/${p.id}`} className="font-medium text-neutral-900 hover:underline">
-                          {p.name}
+        {has("tasks") && (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">Pending &amp; due tasks</CardTitle>
+              <Link href="/tasks" className="text-xs font-semibold text-primary hover:underline">
+                View all
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {topTasks.length === 0 ? (
+                <p className="text-sm text-neutral-500">No open tasks assigned to you.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {topTasks.map(({ task, bucket }) => (
+                    <li key={task.id} className="flex items-center justify-between gap-3 text-sm">
+                      <div>
+                        <Link href={`/tasks/${task.id}`} className="font-medium text-neutral-900 hover:underline">
+                          {task.title}
                         </Link>
-                        <span className="text-neutral-500">{pct}%</span>
+                        <p className="text-xs text-neutral-500">
+                          {task.project.client.name} / {task.project.name}
+                        </p>
                       </div>
-                      <p className="text-xs text-neutral-500">{p.client.name}</p>
-                      <div className="mt-1 h-1.5 rounded-full bg-neutral-100">
-                        <div className="h-1.5 rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                      <div className="flex items-center gap-2">
+                        <Badge variant={priorityVariant(task.priority)}>{humanize(task.priority)}</Badge>
+                        {task.dueDate && (
+                          <span className={`text-xs ${bucket === "overdue" ? "text-destructive" : "text-neutral-500"}`}>
+                            {bucket === "today" ? "Today" : formatDate(task.dueDate)}
+                          </span>
+                        )}
                       </div>
                     </li>
-                  );
-                })}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {has("projects") && (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">Projects I&apos;m working on</CardTitle>
+              <Link href="/projects" className="text-xs font-semibold text-primary hover:underline">
+                View all
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {myProjects.length === 0 ? (
+                <p className="text-sm text-neutral-500">You aren&apos;t on any active projects.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {myProjects.map((p) => {
+                    const done = p.tasks.filter((t) => t.status === "DONE").length;
+                    const pct = p.tasks.length ? Math.round((done / p.tasks.length) * 100) : 0;
+                    return (
+                      <li key={p.id} className="text-sm">
+                        <div className="flex justify-between">
+                          <Link href={`/projects/${p.id}`} className="font-medium text-neutral-900 hover:underline">
+                            {p.name}
+                          </Link>
+                          <span className="text-neutral-500">{pct}%</span>
+                        </div>
+                        <p className="text-xs text-neutral-500">{p.client.name}</p>
+                        <div className="mt-1 h-1.5 rounded-full bg-neutral-100">
+                          <div className="h-1.5 rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

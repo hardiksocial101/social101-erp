@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import { removeTarget } from "@/app/actions/agency";
 import { TargetForm } from "@/components/agency/client-forms";
 import { ProgressList } from "@/components/agency/progress-list";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
 import { monthKey } from "@/lib/content";
 import { verifySession } from "@/lib/dal";
@@ -12,6 +13,7 @@ import { dateOnly } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
 
 export default async function TargetsPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("clients", "deliverables");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a) notFound();

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireModule } from "@/lib/access";
 import { EDITABLE_STATUSES, MAX_IMAGE_BYTES, MAX_IMAGES_PER_POST, type PostStatus } from "@/lib/content";
 import { verifySession } from "@/lib/dal";
 import { sniffImageType } from "@/lib/images";
@@ -45,7 +46,7 @@ function refresh(postId: string) {
 }
 
 export async function createPost(_state: ContentActionState, formData: FormData): Promise<ContentActionState> {
-  const session = await verifySession();
+  const session = await requireModule("content");
   const validated = parsePost(formData);
   if (!validated.success) return { error: validated.error.issues[0]?.message ?? "Invalid input." };
 
@@ -72,7 +73,7 @@ export async function createPost(_state: ContentActionState, formData: FormData)
 }
 
 export async function updatePost(postId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
-  const session = await verifySession();
+  const session = await requireModule("content");
   const post = await loadPost(postId);
   if (!post) return { error: "Post not found." };
   if (!canEditPost(session, post)) return { error: "You can't edit this post." };
@@ -99,7 +100,7 @@ export async function updatePost(postId: string, _state: ContentActionState, for
 }
 
 export async function addImage(postId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
-  const session = await verifySession();
+  const session = await requireModule("content");
   const post = await loadPost(postId);
   if (!post) return { error: "Post not found." };
   if (!canEditPost(session, post)) return { error: "You can't edit this post." };
@@ -134,7 +135,7 @@ export async function addImage(postId: string, _state: ContentActionState, formD
 }
 
 export async function removeImage(postId: string, mediaId: string) {
-  const session = await verifySession();
+  const session = await requireModule("content");
   const post = await loadPost(postId);
   if (!post || !canEditPost(session, post)) return { error: "You can't edit this post." };
 
@@ -168,7 +169,7 @@ export async function movePost(
   _state: ContentActionState,
   formData: FormData
 ): Promise<ContentActionState> {
-  const session = await verifySession();
+  const session = await requireModule("content");
   const step = String(formData.get("step")) as PostStep;
   const rule = Object.hasOwn(STEPS, step) ? STEPS[step] : null;
   if (!rule) return { error: "Unknown action." };
@@ -226,7 +227,7 @@ export async function movePost(
 }
 
 export async function addPostComment(postId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
-  const session = await verifySession();
+  const session = await requireModule("content");
   const post = await loadPost(postId);
   if (!post) return { error: "Post not found." };
 
@@ -245,7 +246,7 @@ export async function addPostComment(postId: string, _state: ContentActionState,
 }
 
 export async function deletePost(postId: string) {
-  const session = await verifySession();
+  const session = await requireModule("content");
   const post = await loadPost(postId);
   if (!post) return { error: "Post not found." };
   if (!canSignOffContent(session, post.client) && post.createdById !== session.employeeId) {
@@ -265,6 +266,7 @@ async function signOffClient(clientId: string) {
 }
 
 export async function createReviewLink(clientId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
+  await requireModule("content");
   const allowed = await signOffClient(clientId);
   if (!allowed) return { error: "You can't manage links for this client." };
 
@@ -277,12 +279,14 @@ export async function createReviewLink(clientId: string, _state: ContentActionSt
 }
 
 export async function revokeReviewLink(clientId: string, linkId: string) {
+  await requireModule("content");
   if (!(await signOffClient(clientId))) return { error: "You can't manage links for this client." };
   await prisma.reviewLink.updateMany({ where: { id: linkId, clientId, revokedAt: null }, data: { revokedAt: new Date() } });
   revalidatePath(`/clients/${clientId}`);
 }
 
 export async function updateApprovalRules(clientId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
+  await requireModule("content");
   if (!(await signOffClient(clientId))) return { error: "You can't change the rules for this client." };
   const validated = ApprovalRulesSchema.safeParse({
     maxRevisionRounds: formData.get("maxRevisionRounds"),

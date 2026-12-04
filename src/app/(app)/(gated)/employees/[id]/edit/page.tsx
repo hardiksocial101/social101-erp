@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import { updateEmployee } from "@/app/actions/employees";
 import { EmployeeForm } from "@/components/employees/employee-form";
+import { requireModule } from "@/lib/access";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import type { EmployeeFormValues } from "@/lib/validations/employee";
 
 export default async function EditEmployeePage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("employees");
   await requireRole(["ADMIN", "HR"]);
   const { id } = await params;
 

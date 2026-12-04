@@ -46,7 +46,7 @@ model CompanySettings {
   requireDailyPlan    Boolean   @default(true) // to-do pop-up must be filled before using the app
   requireDailyReport  Boolean   @default(true) // report needed before check-out
   weeklyReportPenalty Boolean   @default(true) // a missed weekly report marks one day absent
-  hrCanRunPayroll     Boolean   @default(true)
+  hrCanRunPayroll     Boolean   @default(true) // no longer used: payroll belongs to admins and accountants
   weeklyPenaltyFrom   DateTime? // weeks starting before this are never penalised
   lastReminderSweep   DateTime?
   requireTwoStep      Boolean   @default(false) // when off, authenticator codes are each person's choice
@@ -63,13 +63,14 @@ model CompanySettings {
   birthdayWishes      Boolean   @default(true) // post a wish in #general on the day
   leadOwnerId         String? // who new enquiries are given to
   lastBirthdaySweep   DateTime?
+  moduleAccess        String? @db.Text // JSON of per-role changes to the standard module access, see src/lib/modules.ts
 }
 
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
-  role         String // ADMIN | HR | MANAGER | EMPLOYEE
+  role         String // ADMIN | HR | MANAGER | EMPLOYEE | ACCOUNTANT | BD_EXECUTIVE
   status       String   @default("ACTIVE") // ACTIVE | INACTIVE
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -779,6 +780,7 @@ model DocumentIssue {
 
   title          String @db.VarChar(300) // as issued
   renderedBody   String? @db.Text // text with this person's details filled in, fixed at issue time
+  hasPay         Boolean   @default(false) // states a salary, so only the person, admins and accountants may open it
   issuedAt       DateTime  @default(now())
   viewedAt       DateTime?
   acknowledgedAt DateTime?

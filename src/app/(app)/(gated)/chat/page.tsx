@@ -1,4 +1,7 @@
-export default function ChatHome() {
+import { requireModule } from "@/lib/access";
+
+export default async function ChatHome() {
+  await requireModule("chat");
   return (
     <div className="hidden flex-1 items-center justify-center p-8 text-center md:flex">
       <div>

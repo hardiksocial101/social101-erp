@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requireModule } from "@/lib/access";
 import { AREA_LABEL } from "@/lib/agency";
-import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function ClientReportsPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
-  await verifySession();
+  await requireModule("client-reports");
   const { client } = await searchParams;
   const reports = await prisma.clientReport.findMany({
     where: client ? { clientId: client } : {},

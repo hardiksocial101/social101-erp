@@ -1,5 +1,6 @@
 import "server-only";
 
+import { allowedModules } from "@/lib/access";
 import { JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/agency";
 import { monthKey } from "@/lib/content";
 import { dateOnly, formatDate, formatDateTime } from "@/lib/date";
@@ -8,6 +9,7 @@ import { leaveBetween, shortRange } from "@/lib/availability";
 import { ensureDaysList } from "@/lib/days";
 import { forRole } from "@/lib/learning";
 import { workClients } from "@/lib/pickers";
+import { ROLE_LABEL, type ModuleKey } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -30,7 +32,10 @@ export async function assistantData(session: SessionPayload) {
   const me = session.employeeId;
   const today = dateOnly();
   const hr = session.role === "ADMIN" || session.role === "HR";
-  const clientIds = (await workClients(session)).map((c) => c.id);
+  const allowed = await allowedModules(session.role);
+  // The assistant only reads from modules this role can open itself.
+  const when = <T,>(key: ModuleKey, lines: T[]) => (allowed.includes(key) ? lines : []);
+  const clientIds = when("clients", (await workClients(session)).map((c) => c.id));
   const settings = await getSettings();
   await ensureDaysList();
 
@@ -74,17 +79,17 @@ export async function assistantData(session: SessionPayload) {
   const parts = [
     `Today is ${formatDate(today)} (India).`,
     section("Who is asking", [
-      `${name(employee)}, ${employee.designation}${employee.jobRole ? ` (${JOB_LABEL[employee.jobRole as JobRole] ?? employee.jobRole})` : ""}, access level ${session.role}.`,
+      `${name(employee)}, ${employee.designation}${employee.jobRole ? ` (${JOB_LABEL[employee.jobRole as JobRole] ?? employee.jobRole})` : ""}, access level ${ROLE_LABEL[session.role]}.`,
       employee.manager ? `Reports to ${name(employee.manager)}.` : "",
     ].filter(Boolean)),
     section("Work rules", [`At least ${settings.minDailyTodos} to-dos each day. Office starts ${settings.officeStart} with ${settings.graceMinutes} minutes grace.`]),
-    section("My open tasks", tasks.map((t) => `- ${t.title} [${t.status}] ${t.project.client.name}${t.dueDate ? `, due ${formatDate(t.dueDate)}` : ""}`)),
-    section("My reminders", reminders.map((r) => `- ${r.title}, ${formatDateTime(r.dueAt)}`)),
-    section("My upcoming meetings", events.map((e) => `- ${e.title}, ${formatDateTime(e.startsAt)}`)),
+    section("My open tasks", when("tasks", tasks).map((t) => `- ${t.title} [${t.status}] ${t.project.client.name}${t.dueDate ? `, due ${formatDate(t.dueDate)}` : ""}`)),
+    section("My reminders", when("reminders", reminders).map((r) => `- ${r.title}, ${formatDateTime(r.dueAt)}`)),
+    section("My upcoming meetings", when("calendar", events).map((e) => `- ${e.title}, ${formatDateTime(e.startsAt)}`)),
     section("My leave left this year", balances.map((b) => `- ${b.leaveType.name}: ${b.allocated + b.carriedOver - b.used} days`)),
-    section("Who is on leave in the next 30 days", (await leaveBetween(today, new Date(today.getTime() + 30 * 86_400_000))).map((l) => `- ${l.employee.firstName} ${l.employee.lastName}: ${shortRange(l.startDate, l.endDate)}`)),
+    section("Who is on leave in the next 30 days", when("availability", await leaveBetween(today, new Date(today.getTime() + 30 * 86_400_000))).map((l) => `- ${l.employee.firstName} ${l.employee.lastName}: ${shortRange(l.startDate, l.endDate)}`)),
     section("Upcoming holidays", holidays.map((h) => `- ${formatDate(h.date)} ${h.name}`)),
-    section("Festivals and special days, next 90 days", festivals.map((f) => `- ${formatDate(f.date)} ${f.name}${f.check ? " (date to be confirmed)" : ""}`)),
+    section("Festivals and special days, next 90 days", when("festivals", festivals).map((f) => `- ${formatDate(f.date)} ${f.name}${f.check ? " (date to be confirmed)" : ""}`)),
     section("People", people.map((p) => `- ${name(p)}: ${p.designation}${p.department ? `, ${p.department.name}` : ""}`)),
     ...clients.map((c) =>
       section(`Client: ${c.name}`, [
@@ -103,9 +108,9 @@ export async function assistantData(session: SessionPayload) {
         ...c.posts.map((p) => `Planned ${formatDate(p.scheduledFor)}: ${p.title} (${p.format}, ${p.status})`),
       ].filter(Boolean))
     ),
-    section("Open ideas", ideas.map((i) => `- ${i.client?.name ?? "Social101"}: ${i.title}${i.body ? ` — ${clip(i.body, 200)}` : ""}`)),
-    section("Team links", (await prisma.resource.findMany({ orderBy: { title: "asc" }, take: 60 })).map((r) => `- ${r.title} (${r.category}): ${r.url}${r.description ? ` — ${clip(r.description, 150)}` : ""}`)),
-    ...(await prisma.learningModule.findMany({ where: forRole(employee.jobRole), include: { lessons: { orderBy: { position: "asc" }, select: { title: true, body: true } } }, orderBy: { title: "asc" }, take: 40 }))
+    section("Open ideas", when("ideas", ideas).map((i) => `- ${i.client?.name ?? "Social101"}: ${i.title}${i.body ? ` — ${clip(i.body, 200)}` : ""}`)),
+    section("Team links", when("resources", await prisma.resource.findMany({ orderBy: { title: "asc" }, take: 60 })).map((r) => `- ${r.title} (${r.category}): ${r.url}${r.description ? ` — ${clip(r.description, 150)}` : ""}`)),
+    ...when("learning", await prisma.learningModule.findMany({ where: forRole(employee.jobRole), include: { lessons: { orderBy: { position: "asc" }, select: { title: true, body: true } } }, orderBy: { title: "asc" }, take: 40 }))
       .map((m) => section(`Learning module: ${m.title}`, m.lessons.map((l) => `${l.title}: ${clip(l.body, 3000) || "(video or file)"}`))),
     ...documents.map((d) => section(`Document: ${d.title} (${d.category})`, [clip(d.issues[0]?.renderedBody ?? (d.category === "LETTER" ? "" : d.body), 8000) || clip(d.description, 500) || "No text, only an attached file or video."])),
   ];

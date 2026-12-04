@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const COLUMN_TYPES = {
+  "CompanySettings.moduleAccess": "Text",
   "Task.tags": "Text",
   "Reimbursement.description": "Text",
   "Reimbursement.decisionNote": "Text",

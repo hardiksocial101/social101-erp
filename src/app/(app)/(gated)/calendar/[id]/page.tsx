@@ -6,16 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EventForm } from "@/components/workplace/event-form";
 import { MeetingNotes } from "@/components/workplace/meeting-notes";
+import { requireModule } from "@/lib/access";
 import { aiConfigured } from "@/lib/ai";
 import { canEditEvent, canSeeEvent, googleCalendarLink } from "@/lib/calendar";
-import { verifySession } from "@/lib/dal";
 import { formatDateTime, formatTime } from "@/lib/date";
 import { toIstInput } from "@/lib/ist";
 import { peopleOptions, workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const e = await prisma.calendarEvent.findUnique({
     where: { id: (await params).id },
     include: { owner: true, attendees: { include: { employee: { include: { user: { select: { email: true } } } } } } },

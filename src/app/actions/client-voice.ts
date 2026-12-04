@@ -72,7 +72,7 @@ export async function submitClientTicket(token: string | null, _s: VoiceState, f
 
   const ticket = await prisma.ticket.create({ data: { subject, body, audience, category, clientId: from.clientId, clientName: from.name } });
   const client = await prisma.client.findUniqueOrThrow({ where: { id: from.clientId } });
-  await notify(await ticketHandlers(audience, client.id), { type: "CLIENT_TICKET", title: `${category === "COMPLAINT" ? "Complaint" : "Message"} from ${client.name}: ${subject}`, body: from.name, link: `/support/${ticket.id}` });
+  await notify(await ticketHandlers(audience, client.id, category), { type: "CLIENT_TICKET", title: `${category === "COMPLAINT" ? "Complaint" : "Message"} from ${client.name}: ${subject}`, body: from.name, link: `/support/${ticket.id}` });
   revalidatePath("/support");
   revalidatePath("/portal");
   return { ok: true, message: "Sent. We'll get back to you." };
@@ -88,7 +88,7 @@ export async function replyAsClient(ticketId: string, _s: VoiceState, formData: 
   if (!ticket || !body) return { error: "Write your message." };
   await prisma.ticketMessage.create({ data: { ticketId, clientName: user.name, body } });
   await prisma.ticket.update({ where: { id: ticketId }, data: { status: ticket.status === "RESOLVED" ? "OPEN" : ticket.status, updatedAt: new Date() } });
-  await notify([ticket.assigneeId, ...(await ticketHandlers(ticket.audience, ticket.clientId))], { type: "CLIENT_TICKET", title: `Client replied: ${ticket.subject}`, body, link: `/support/${ticketId}` });
+  await notify([ticket.assigneeId, ...(await ticketHandlers(ticket.audience, ticket.clientId, ticket.category))], { type: "CLIENT_TICKET", title: `Client replied: ${ticket.subject}`, body, link: `/support/${ticketId}` });
   revalidatePath(`/portal/support/${ticketId}`);
   return { ok: true, message: "Sent." };
 }

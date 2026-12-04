@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate } from "@/lib/date";
 import { getDailyProductivity, averageScore } from "@/lib/productivity";
@@ -16,7 +16,7 @@ function scoreVariant(score: number) {
 }
 
 export default async function ProductivityPage() {
-  const session = await verifySession();
+  const session = await requireModule("productivity");
   const today = dateOnly();
   const from = new Date(today);
   from.setUTCDate(from.getUTCDate() - (WINDOW_DAYS - 1));

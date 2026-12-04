@@ -2,13 +2,13 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProgressList } from "@/components/agency/progress-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { isMonthKey, monthKey, monthRange, shiftMonth } from "@/lib/content";
-import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
 
 export default async function DeliverablesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  await verifySession();
+  await requireModule("deliverables");
   const current = monthKey(dateOnly());
   const asked = (await searchParams).month;
   const month = isMonthKey(asked) ? asked : current;

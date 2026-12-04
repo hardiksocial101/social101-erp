@@ -1,14 +1,16 @@
 import { notFound } from "next/navigation";
 import { addWebsite, updateWebsite } from "@/app/actions/growth";
 import { ActionForm, type FieldSpec } from "@/components/agency/action-form";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export default async function WebPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireModule("clients");
   const { id } = await params;
   const a = await clientAccess(await verifySession(), id);
   if (!a) notFound();

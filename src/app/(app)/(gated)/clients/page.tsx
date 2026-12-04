@@ -2,13 +2,13 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/permissions";
 import { humanize } from "@/lib/utils";
 
 export default async function ClientsPage() {
-  const session = await verifySession();
+  const session = await requireModule("clients");
 
   const clients = await prisma.client.findMany({
     include: {

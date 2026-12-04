@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const EmploymentType = ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"] as const;
 export const EmployeeStatus = ["ACTIVE", "ON_LEAVE", "EXITED"] as const;
-export const UserRole = ["ADMIN", "HR", "MANAGER", "EMPLOYEE"] as const;
+export const UserRole = ["ADMIN", "HR", "MANAGER", "EMPLOYEE", "ACCOUNTANT", "BD_EXECUTIVE"] as const;
 
 export const EmployeeFormSchema = z.object({
   email: z.string().trim().email({ message: "Enter a valid email." }),

@@ -6,23 +6,21 @@ import { ActivityForm, LeadForm, RetryMeta, StageForm } from "@/components/crm/f
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { SERVICE_LABEL, Service } from "@/lib/agency";
-import { seesAllLeads, workableLead } from "@/lib/crm";
+import { workableLead } from "@/lib/crm";
 import { ACTIVITY_LABEL, OPEN_STAGES, SOURCE_LABEL, STAGE_LABEL, whatsappLink } from "@/lib/crm-shared";
-import { verifySession } from "@/lib/dal";
 import { formatDateTime } from "@/lib/date";
-import { canManageClients } from "@/lib/permissions";
-import { peopleOptions } from "@/lib/pickers";
+import { leadPeople } from "@/lib/leads";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("leads");
   const { id } = await params;
   const lead = await workableLead(session, id);
   if (!lead) notFound();
   if (lead.duplicateOfId) redirect(`/crm/${lead.duplicateOfId}`);
-  const all = await seesAllLeads(session);
   const activities = await prisma.leadActivity.findMany({ where: { leadId: id }, include: { by: true }, orderBy: { createdAt: "desc" } });
   const services = (lead.services ?? "").split(",").filter(Boolean);
   const origin = [
@@ -92,17 +90,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <StageForm key={lead.stage} leadId={id} stage={lead.stage} />
               {lead.lostReason && <p className="text-neutral-600">Lost: {lead.lostReason}</p>}
               {lead.nextFollowUpAt && OPEN_STAGES.includes(lead.stage) && <p>Next follow-up: <strong>{formatDateTime(lead.nextFollowUpAt)}</strong></p>}
-              {all ? (
-                <form action={assignLead.bind(null, id)} className="flex flex-wrap gap-2">
-                  <select key={lead.ownerId ?? ""} name="ownerId" aria-label="Owner" defaultValue={lead.ownerId ?? ""} className={cn(selectClass, "w-56")}><option value="">Unassigned</option>{(await peopleOptions()).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
-                  <Button type="submit" variant="outline">Assign</Button>
-                </form>
-              ) : null}
+              <form action={assignLead.bind(null, id)} className="flex flex-wrap gap-2">
+                <select key={lead.ownerId ?? ""} name="ownerId" aria-label="Owner" defaultValue={lead.ownerId ?? ""} className={cn(selectClass, "w-56")}><option value="">Unassigned</option>{(await leadPeople()).map((p) => <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>)}</select>
+                <Button type="submit" variant="outline">Assign</Button>
+              </form>
               {lead.stage === "WON" && (lead.clientId ? (
                 <Link href={`/clients/${lead.clientId}`} className="block font-semibold text-primary hover:underline">Open the client</Link>
-              ) : canManageClients(session.role) ? (
-                <form action={convertLead.bind(null, id)}><Button type="submit">Make them a client and onboard</Button></form>
-              ) : <p className="text-neutral-500">A manager can now set them up as a client.</p>)}
+              ) : (
+                <form action={convertLead.bind(null, id)}><Button type="submit">Make them a client</Button></form>
+              ))}
             </CardContent>
           </Card>
           {origin.length > 0 && (

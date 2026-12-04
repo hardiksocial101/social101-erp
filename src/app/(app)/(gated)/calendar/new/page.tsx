@@ -1,11 +1,11 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { EventForm } from "@/components/workplace/event-form";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { nextFullHour, toIstInput } from "@/lib/ist";
 import { peopleOptions } from "@/lib/pickers";
 
 export default async function NewEventPage({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("calendar");
   const people = await peopleOptions();
   const who = (await searchParams).who;
   const chooseOwner = session.role === "ADMIN" || session.role === "HR";

@@ -14,6 +14,7 @@ import {
 import { EmploymentType, EmployeeStatus, UserRole, type EmployeeFormValues } from "@/lib/validations/employee";
 import type { EmployeeFormState } from "@/app/actions/employees";
 import { JOB_LABEL, JobRole } from "@/lib/agency";
+import { ROLE_LABEL } from "@/lib/modules";
 import { humanize } from "@/lib/utils";
 
 type Option = { id: string; label: string };
@@ -37,7 +38,7 @@ export function EmployeeForm({
   const managerItems = { none: "No manager", ...Object.fromEntries(managers.map((m) => [m.id, m.label])) };
   const employmentTypeItems = Object.fromEntries(EmploymentType.map((t) => [t, humanize(t)]));
   const statusItems = Object.fromEntries(EmployeeStatus.map((s) => [s, humanize(s)]));
-  const roleItems = Object.fromEntries(UserRole.map((r) => [r, r]));
+  const roleItems = Object.fromEntries(UserRole.map((r) => [r, ROLE_LABEL[r]]));
 
   return (
     <form action={formAction} className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
@@ -76,7 +77,7 @@ export function EmployeeForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="jobRole">Team role</Label>
+        <Label htmlFor="jobRole">Client team function</Label>
         <select id="jobRole" name="jobRole" defaultValue={defaultValues?.jobRole ?? ""} className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-sm">
           <option value="">Not part of a client team</option>
           {JobRole.map((r) => (
@@ -155,7 +156,7 @@ export function EmployeeForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="role">System role</Label>
+        <Label htmlFor="role">Role (decides what they can open)</Label>
         <Select name="role" items={roleItems} defaultValue={defaultValues?.role ?? "EMPLOYEE"}>
           <SelectTrigger id="role" className="w-full">
             <SelectValue />
@@ -163,7 +164,7 @@ export function EmployeeForm({
           <SelectContent>
             {UserRole.map((r) => (
               <SelectItem key={r} value={r}>
-                {r}
+                {ROLE_LABEL[r]}
               </SelectItem>
             ))}
           </SelectContent>

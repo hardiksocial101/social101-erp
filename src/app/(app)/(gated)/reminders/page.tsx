@@ -2,14 +2,14 @@ import { completeReminder, createReminder, deleteReminder } from "@/app/actions/
 import { ActionForm } from "@/components/agency/action-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { formatDateTime } from "@/lib/date";
 import { toIstInput } from "@/lib/ist";
 import { peopleOptions } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 
 export default async function RemindersPage() {
-  const session = await verifySession();
+  const session = await requireModule("reminders");
   const me = session.employeeId;
   const [mine, set, people] = await Promise.all([
     prisma.reminder.findMany({ where: { assigneeId: me, doneAt: null }, include: { createdBy: true }, orderBy: { dueAt: "asc" } }),

@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AddContactForm } from "@/components/clients/add-contact-form";
 import { ClientHub } from "@/components/agency/client-hub";
-import { ClientHeader } from "@/components/agency/ui";
+import { ClientHeader } from "@/components/agency/client-header";
 import { ClientApprovals } from "@/components/content/client-approvals";
-import { verifySession } from "@/lib/dal";
+import { allowedModules, requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { canManageClients, canSignOffContent } from "@/lib/permissions";
 import { formatDate } from "@/lib/date";
@@ -15,8 +15,9 @@ import { humanize } from "@/lib/utils";
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("clients");
   const canManage = canManageClients(session.role);
+  const allowed = await allowedModules(session.role);
 
   const client = await prisma.client.findUnique({
     where: { id },
@@ -106,59 +107,63 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Projects ({client.projects.length})</CardTitle>
-          {canManage && (
-            <Button
-              size="sm"
-              variant="outline"
-              nativeButton={false}
-              render={<Link href={`/projects/new?clientId=${client.id}`}>New project</Link>}
-            />
-          )}
-        </CardHeader>
-        <CardContent>
-          {client.projects.length === 0 ? (
-            <p className="text-sm text-neutral-500">No projects yet.</p>
-          ) : (
-            <ul className="space-y-2">
-              {client.projects.map((p) => {
-                const done = p.tasks.filter((t) => t.status === "DONE").length;
-                return (
-                  <li key={p.id} className="flex items-center justify-between text-sm">
-                    <Link href={`/projects/${p.id}`} className="font-medium text-neutral-900 hover:underline">
-                      {p.name}
-                    </Link>
-                    <span className="text-neutral-500">
-                      {done}/{p.tasks.length} tasks · {humanize(p.status)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      {allowed.includes("projects") && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Projects ({client.projects.length})</CardTitle>
+            {canManage && (
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={<Link href={`/projects/new?clientId=${client.id}`}>New project</Link>}
+              />
+            )}
+          </CardHeader>
+          <CardContent>
+            {client.projects.length === 0 ? (
+              <p className="text-sm text-neutral-500">No projects yet.</p>
+            ) : (
+              <ul className="space-y-2">
+                {client.projects.map((p) => {
+                  const done = p.tasks.filter((t) => t.status === "DONE").length;
+                  return (
+                    <li key={p.id} className="flex items-center justify-between text-sm">
+                      <Link href={`/projects/${p.id}`} className="font-medium text-neutral-900 hover:underline">
+                        {p.name}
+                      </Link>
+                      <span className="text-neutral-500">
+                        {done}/{p.tasks.length} tasks · {humanize(p.status)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Content approvals</CardTitle>
-          <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`/content?client=${client.id}`}>Content calendar</Link>} />
-        </CardHeader>
-        <CardContent>
-          {signOff ? (
-            <ClientApprovals
-              clientId={client.id}
-              links={reviewLinks.map((l) => ({ id: l.id, label: l.label, token: l.token, created: formatDate(l.createdAt) }))}
-              maxRevisionRounds={client.maxRevisionRounds}
-              reviewWindowHours={client.reviewWindowHours}
-            />
-          ) : (
-            <p className="text-sm text-neutral-500">Review links are managed by the account manager.</p>
-          )}
-        </CardContent>
-      </Card>
+      {allowed.includes("content") && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Content approvals</CardTitle>
+            <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`/content?client=${client.id}`}>Content calendar</Link>} />
+          </CardHeader>
+          <CardContent>
+            {signOff ? (
+              <ClientApprovals
+                clientId={client.id}
+                links={reviewLinks.map((l) => ({ id: l.id, label: l.label, token: l.token, created: formatDate(l.createdAt) }))}
+                maxRevisionRounds={client.maxRevisionRounds}
+                reviewWindowHours={client.reviewWindowHours}
+              />
+            ) : (
+              <p className="text-sm text-neutral-500">Review links are managed by the account manager.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

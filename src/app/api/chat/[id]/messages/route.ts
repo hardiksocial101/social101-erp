@@ -1,8 +1,9 @@
+import { moduleAccount } from "@/lib/access";
 import { NextRequest } from "next/server";
-import { accessibleChannel, apiAccount, channelMessages, channelPresence } from "@/lib/chat";
+import { accessibleChannel, channelMessages, channelPresence } from "@/lib/chat";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const account = await apiAccount();
+  const account = await moduleAccount("chat");
   if (!account) return Response.json({ error: "Signed out" }, { status: 401 });
 
   const { id } = await params;

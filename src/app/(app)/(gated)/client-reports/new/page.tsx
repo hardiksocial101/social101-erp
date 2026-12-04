@@ -1,10 +1,12 @@
 import { ReportForm } from "@/components/agency/work-forms";
 import { Card, CardContent } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { workClients } from "@/lib/pickers";
 
 export default async function NewReportPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
+  await requireModule("client-reports");
   const clients = await workClients(await verifySession());
   // Defaults to last week, which is what Monday's report covers.
   const lastWeek = new Date(dateOnly().getTime() - 7 * 86_400_000).toISOString().slice(0, 10);

@@ -5,9 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { requireModule } from "@/lib/access";
 import { CLAIM_CATEGORIES } from "@/lib/claims";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
+import { isFinance } from "@/lib/finance";
 import { rupees } from "@/lib/payroll";
 import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
@@ -16,12 +17,12 @@ import { humanize } from "@/lib/utils";
 const select = { id: true, employeeId: true, category: true, amount: true, spentOn: true, description: true, status: true, decisionNote: true, receiptName: true, receiptMime: true, employee: true, client: { select: { name: true } } } as const;
 
 export default async function ReimbursementsPage() {
-  const session = await verifySession();
-  const hr = session.role === "ADMIN" || session.role === "HR";
+  const session = await requireModule("reimbursements");
+  const finance = isFinance(session);
   const [mine, pending, awaitingPay, clients] = await Promise.all([
     prisma.reimbursement.findMany({ where: { employeeId: session.employeeId }, select, orderBy: { createdAt: "desc" }, take: 50 }),
-    hr ? prisma.reimbursement.findMany({ where: { status: "PENDING" }, select, orderBy: { createdAt: "asc" } }) : [],
-    hr ? prisma.reimbursement.aggregate({ where: { status: "APPROVED" }, _sum: { amount: true }, _count: true }) : null,
+    finance ? prisma.reimbursement.findMany({ where: { status: "PENDING" }, select, orderBy: { createdAt: "asc" } }) : [],
+    finance ? prisma.reimbursement.aggregate({ where: { status: "APPROVED" }, _sum: { amount: true }, _count: true }) : null,
     workClients(session),
   ]);
 
@@ -31,7 +32,7 @@ export default async function ReimbursementsPage() {
       <p className="text-xs text-neutral-500">{formatDate(c.spentOn)}{c.client && ` · ${c.client.name}`}</p>
       <p className="break-words text-neutral-700">{c.description}</p>
       {c.receiptName && <FileLink href={`/api/receipts/${c.id}`} mime={c.receiptMime} name={c.receiptName} className="text-xs font-semibold text-primary hover:underline">View receipt</FileLink>}
-      {c.decisionNote && <p className="text-xs text-neutral-500">HR: {c.decisionNote}</p>}
+      {c.decisionNote && <p className="text-xs text-neutral-500">Accounts: {c.decisionNote}</p>}
     </div>
   );
 
@@ -41,7 +42,7 @@ export default async function ReimbursementsPage() {
         <h1 className="page-title">Reimbursements</h1>
         <p className="text-sm text-neutral-500">Approved claims are paid with your next salary.</p>
       </div>
-      {hr && (
+      {finance && (
         <Card>
           <CardHeader><CardTitle>Waiting for approval ({pending.length})</CardTitle></CardHeader>
           <CardContent>
@@ -70,7 +71,7 @@ export default async function ReimbursementsPage() {
       <Card>
         <CardHeader><CardTitle>New claim</CardTitle></CardHeader>
         <CardContent>
-          <ActionForm action={submitClaim} submit="Send to HR" resetKey={mine.length} fields={[
+          <ActionForm action={submitClaim} submit="Send to accounts" resetKey={mine.length} fields={[
             { name: "category", label: "Type", type: "select", options: CLAIM_CATEGORIES.map((c) => [c, humanize(c)]) },
             { name: "amount", label: "Amount (₹)", type: "number", required: true },
             { name: "spentOn", label: "Spent on", type: "date", required: true, defaultValue: dateOnly().toISOString().slice(0, 10) },

@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireModule } from "@/lib/access";
 import { periodRange, scorecards, THANKS_PER_WEEK, thanksWeekStart } from "@/lib/appraisal";
-import { requireRole, verifySession } from "@/lib/dal";
+import { requireRole } from "@/lib/dal";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
@@ -10,7 +11,7 @@ import { getSettings } from "@/lib/settings";
 type State = { error?: string; ok?: boolean; message?: string } | undefined;
 
 export async function giveThanks(_s: State, formData: FormData): Promise<State> {
-  const session = await verifySession();
+  const session = await requireModule("appraisals");
   const toId = String(formData.get("toId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 300);
   if (!reason) return { error: "Say what they helped with." };
@@ -41,6 +42,7 @@ export async function giveThanks(_s: State, formData: FormData): Promise<State> 
 }
 
 export async function saveAppraisal(employeeId: string, periodKey: string, _s: State, formData: FormData): Promise<State> {
+  await requireModule("appraisals");
   const session = await requireRole(["ADMIN", "HR"]);
   const period = periodRange(periodKey);
   const person = await prisma.employee.findUnique({ where: { id: employeeId }, include: { user: true } });

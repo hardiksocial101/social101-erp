@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { requireModule } from "@/lib/access";
 import { REQUEST_LABEL, REQUEST_STATUS, type RequestType } from "@/lib/agency";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate } from "@/lib/date";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("requests");
   const { client } = await searchParams;
   const me = session.employeeId;
   const include = { client: { select: { name: true } }, assignee: true } as const;

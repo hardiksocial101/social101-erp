@@ -1,10 +1,11 @@
+import { moduleAccount } from "@/lib/access";
 import { fileResponse } from "@/lib/file-response";
 import { NextRequest } from "next/server";
-import { accessibleChannel, apiAccount } from "@/lib/chat";
+import { accessibleChannel } from "@/lib/chat";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const account = await apiAccount();
+  const account = await moduleAccount("chat");
   if (!account) return new Response("Sign in first", { status: 401 });
 
   const { id } = await params;

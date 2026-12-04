@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRole, verifySession } from "@/lib/dal";
-import { issueTo } from "@/lib/document-issue";
+import { issueTo, statesSalary } from "@/lib/document-issue";
 import { DocumentCategory, JOINING_LETTER, MAX_FILE_BYTES, sniffDocumentType } from "@/lib/documents";
+import { isFinanceRole } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 
 export type DocumentState = { error?: string; ok?: boolean; message?: string } | undefined;
@@ -88,6 +89,8 @@ export async function issueDocument(id: string, _state: DocumentState, formData:
       ? (await prisma.employee.findMany({ where: { status: { not: "EXITED" } }, select: { id: true } })).map((e) => e.id)
       : formData.getAll("employeeIds").map(String);
   if (ids.length === 0) return { error: "Choose at least one person." };
+  const template = await prisma.document.findUnique({ where: { id }, select: { body: true } });
+  if (statesSalary(template?.body ?? null) && !isFinanceRole(session.role)) return { error: "This letter prints the salary, so an admin has to issue it." };
   const count = await issueTo(id, ids, session.employeeId);
   revalidatePath(`/documents/${id}`);
   revalidatePath("/documents");

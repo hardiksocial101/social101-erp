@@ -10,13 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileLink } from "@/components/viewer/file-link";
 import { MediaFrame } from "@/components/viewer/media-frame";
-import { verifySession } from "@/lib/dal";
+import { requireModule } from "@/lib/access";
 import { canManageLearning, forRole, LEARNING_LABEL } from "@/lib/learning";
 import { viewOf } from "@/lib/media";
 import { prisma } from "@/lib/prisma";
 
 export default async function ModulePage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await verifySession();
+  const session = await requireModule("learning");
   const manage = canManageLearning(session.role);
   const me = await prisma.employee.findUniqueOrThrow({ where: { id: session.employeeId }, select: { jobRole: true } });
   const { id } = await params;

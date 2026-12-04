@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { CampaignCard } from "@/components/agency/campaign-card";
+import { requireModule } from "@/lib/access";
 import { campaignStats } from "@/lib/ads";
-import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
 
 export default async function AdsDeskPage() {
-  await verifySession();
+  await requireModule("ads");
   const campaigns = await prisma.adCampaign.findMany({
     where: { status: { in: ["LIVE", "PAUSED"] } },
     include: { results: true, client: { select: { id: true, name: true } } },

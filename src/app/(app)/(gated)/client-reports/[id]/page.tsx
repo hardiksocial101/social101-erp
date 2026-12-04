@@ -3,16 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReviewReportForm } from "@/components/agency/work-forms";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireModule } from "@/lib/access";
 import { AREA_LABEL } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
-import { verifySession } from "@/lib/dal";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await verifySession();
+  const session = await requireModule("client-reports");
   const r = await prisma.clientReport.findUnique({ where: { id }, include: { client: true, createdBy: true } });
   if (!r) notFound();
   const a = await clientAccess(session, r.clientId);

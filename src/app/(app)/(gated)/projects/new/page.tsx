@@ -1,9 +1,11 @@
 import { createProject } from "@/app/actions/projects";
 import { ProjectForm } from "@/components/projects/project-form";
+import { requireModule } from "@/lib/access";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewProjectPage({ searchParams }: { searchParams: Promise<{ clientId?: string }> }) {
+  await requireModule("projects");
   const session = await requireRole(["ADMIN", "HR", "MANAGER"]);
   const { clientId } = await searchParams;
 
