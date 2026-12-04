@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireModule } from "@/lib/access";
-import { isFinance } from "@/lib/finance";
+import { canHandleShootCosts } from "@/lib/client-access";
 import { SHOOT_STATUS } from "@/lib/agency";
 import { dateOnly, formatDate } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 export default async function ShootsPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
   const session = await requireModule("shoots");
   const { client } = await searchParams;
-  const money = isFinance(session);
+  const money = await canHandleShootCosts(session);
   const where = client ? { clientId: client } : {};
   const include = { client: { select: { name: true } }, crew: { include: { employee: true } }, costs: money } as const;
   const today = dateOnly();

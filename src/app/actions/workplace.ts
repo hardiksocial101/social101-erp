@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireModule } from "@/lib/access";
-import { financeIds } from "@/lib/finance";
+import { payrollIds } from "@/lib/payroll-data";
 import { CLAIM_CATEGORIES } from "@/lib/claims";
 import { clientAccess } from "@/lib/client-access";
 import { formatDate } from "@/lib/date";
@@ -83,13 +83,13 @@ export async function submitClaim(_s: State, formData: FormData): Promise<State>
       receiptData,
     },
   });
-  await notify(await financeIds(), { type: "CLAIM", title: `${session.name} claimed ${rupees(v.data.amount)}`, body: v.data.description, link: "/reimbursements" }, session.employeeId);
+  await notify(await payrollIds(), { type: "CLAIM", title: `${session.name} claimed ${rupees(v.data.amount)}`, body: v.data.description, link: "/reimbursements" }, session.employeeId);
   revalidatePath("/reimbursements");
-  return { ok: true, message: "Sent to accounts." };
+  return { ok: true, message: "Sent for approval." };
 }
 
 export async function decideClaim(claimId: string, formData: FormData) {
-  const session = await requireModule("finance");
+  const session = await requireModule("payroll");
   const approve = formData.get("decision") === "approve";
   const claim = await prisma.reimbursement.findUnique({ where: { id: claimId } });
   if (!claim || claim.status !== "PENDING") return;

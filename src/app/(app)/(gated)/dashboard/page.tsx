@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlarmClock, CircleAlert, ListChecks, Sunrise } from "lucide-react";
 import { ContentQueue } from "@/components/content/content-queue";
 import { LeadsCard } from "@/components/crm/leads-card";
+import { RetainerApprovals } from "@/components/finance/retainers";
 import { AwayCard } from "@/components/leave/away-card";
 import { BirthdayCard } from "@/components/layout/birthday-card";
 import { LearningCard } from "@/components/learning/learning-card";
@@ -110,6 +111,7 @@ export default async function DashboardPage() {
         ))}
       </div>
 
+      {session.role === "ADMIN" && <RetainerApprovals />}
       {has("reminders") && <ReminderCard employeeId={session.employeeId} />}
       {has("leads") && <LeadsCard employeeId={session.employeeId} />}
       {has("content") && <ContentQueue session={session} />}

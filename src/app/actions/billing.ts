@@ -7,10 +7,12 @@ import { z } from "zod";
 import { requireModule } from "@/lib/access";
 import { parseLedger } from "@/lib/billing";
 import { clientAccess } from "@/lib/client-access";
-import { verifySession } from "@/lib/dal";
+import { requireRole, verifySession } from "@/lib/dal";
 import { field, readForm } from "@/lib/forms";
 import { rupees } from "@/lib/payroll";
+import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
+import { adminIds } from "@/lib/retainers";
 
 type State = { error?: string; ok?: boolean; message?: string } | undefined;
 
@@ -27,7 +29,6 @@ const BillingDetails = {
   gstin: field.text(20),
   billingEmail: field.text(150),
   billingAddress: field.text(1000),
-  monthlyFee: z.union([z.literal(""), z.coerce.number().min(0).max(100_000_000)]),
   billingTerms: field.text(1000),
 };
 
@@ -36,11 +37,77 @@ export async function saveBillingDetails(clientId: string, _s: State, formData: 
   if (!(await allowed(clientId))) return { error: DENIED };
   const v = readForm(BillingDetails, formData);
   if (!v.ok) return { error: v.error };
-  const { monthlyFee, ...rest } = v.data;
-  const blank = Object.fromEntries(Object.entries(rest).map(([k, value]) => [k, value || null]));
-  await prisma.client.update({ where: { id: clientId }, data: { ...blank, monthlyFee: monthlyFee === "" ? null : monthlyFee } });
+  const blank = Object.fromEntries(Object.entries(v.data).map(([k, value]) => [k, value || null]));
+  await prisma.client.update({ where: { id: clientId }, data: blank });
   refresh(clientId);
   return { ok: true, message: "Billing details saved." };
+}
+
+// ----- The monthly retainer. It changes only when an admin approves, or sets it themselves. -----
+
+function refreshRetainer(clientId: string) {
+  refresh(clientId);
+  for (const path of ["/dashboard", "/allocation", "/kpis"]) revalidatePath(path);
+}
+
+const Retainer = {
+  amount: z.string().trim().min(1, "Enter the amount, or 0 for no retainer.").transform(Number).pipe(z.number("Enter a number.").min(0, "Amounts can't be negative.").max(100_000_000)),
+  note: field.text(500),
+};
+
+export async function proposeRetainer(clientId: string, _s: State, formData: FormData): Promise<State> {
+  const session = await requireModule("finance");
+  if (!(await allowed(clientId))) return { error: DENIED };
+  const v = readForm(Retainer, formData);
+  if (!v.ok) return { error: v.error };
+  const client = await prisma.client.findUnique({ where: { id: clientId }, select: { name: true, monthlyFee: true } });
+  if (!client) return { error: "Client not found." };
+  const { amount, note } = v.data;
+  const previous = client.monthlyFee ?? 0;
+  if (amount === previous) return { error: "That is already the retainer." };
+  const approver = session.role === "ADMIN";
+  const now = new Date();
+  await prisma.$transaction([
+    // Only the latest figure is ever up for approval.
+    prisma.retainerRequest.updateMany({ where: { clientId, status: "PENDING" }, data: { status: "REPLACED", decidedAt: now } }),
+    prisma.retainerRequest.create({
+      data: { clientId, amount, previous, note: note || null, requestedById: session.employeeId, ...(approver && { status: "APPROVED", decidedById: session.employeeId, decidedAt: now }) },
+    }),
+    ...(approver ? [prisma.client.update({ where: { id: clientId }, data: { monthlyFee: amount || null } })] : []),
+  ]);
+  if (!approver) {
+    await notify(await adminIds(), { type: "RETAINER", title: `Retainer to approve: ${client.name}, ${rupees(amount)} a month`, body: note || session.name, link: `/clients/${clientId}/billing` }, session.employeeId);
+  }
+  refreshRetainer(clientId);
+  return { ok: true, message: approver ? "Retainer updated." : "Sent to the admin for approval." };
+}
+
+export async function decideRetainer(requestId: string, formData: FormData) {
+  await requireModule("finance");
+  const session = await requireRole(["ADMIN"]);
+  const decision = String(formData.get("decision"));
+  if (decision !== "approve" && decision !== "reject") return;
+  const request = await prisma.retainerRequest.findUnique({ where: { id: requestId }, include: { client: { select: { name: true } } } });
+  if (!request || request.status !== "PENDING") return;
+  const status = decision === "approve" ? "APPROVED" : "REJECTED";
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500);
+  const done = await prisma.$transaction(async (tx) => {
+    // Claiming it first means a figure that was replaced or withdrawn meanwhile can't slip through.
+    const claim = await tx.retainerRequest.updateMany({ where: { id: requestId, status: "PENDING" }, data: { status, decidedById: session.employeeId, decidedAt: new Date(), decisionNote: note || null } });
+    if (claim.count && status === "APPROVED") await tx.client.update({ where: { id: request.clientId }, data: { monthlyFee: request.amount || null } });
+    return claim.count > 0;
+  });
+  if (!done) return;
+  await notify([request.requestedById], { type: "RETAINER", title: `Retainer for ${request.client.name} ${status === "APPROVED" ? "approved" : "declined"}`, body: note || undefined, link: `/clients/${request.clientId}/billing` }, session.employeeId);
+  refreshRetainer(request.clientId);
+}
+
+export async function withdrawRetainer(requestId: string) {
+  const session = await requireModule("finance");
+  const request = await prisma.retainerRequest.findUnique({ where: { id: requestId } });
+  if (!request || (request.requestedById !== session.employeeId && session.role !== "ADMIN")) return;
+  await prisma.retainerRequest.updateMany({ where: { id: requestId, status: "PENDING" }, data: { status: "WITHDRAWN", decidedAt: new Date() } });
+  refreshRetainer(request.clientId);
 }
 
 export async function addInvoice(clientId: string, _s: State, formData: FormData): Promise<State> {

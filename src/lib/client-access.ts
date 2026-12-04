@@ -36,9 +36,14 @@ export async function myJobRole(employeeId: string) {
   return (await prisma.employee.findUnique({ where: { id: employeeId }, select: { jobRole: true } }))?.jobRole ?? null;
 }
 
-/** The production head (or an admin) schedules shoots. Their costs are money, so they sit with accounts. */
+/** The production head (or an admin) schedules shoots. */
 export async function canRunProduction(session: SessionPayload) {
   return session.role === "ADMIN" || (await myJobRole(session.employeeId)) === "PRODUCTION_HEAD";
+}
+
+/** Shoot costs: whoever runs production, and accounts. */
+export async function canHandleShootCosts(session: SessionPayload) {
+  return isFinanceRole(session.role) || (await canRunProduction(session));
 }
 
 export async function productionHeadIds() {

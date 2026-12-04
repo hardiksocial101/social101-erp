@@ -7,9 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireModule } from "@/lib/access";
-import { isFinance } from "@/lib/finance";
 import { SHOOT_STATUS } from "@/lib/agency";
-import { canRunProduction } from "@/lib/client-access";
+import { canHandleShootCosts, canRunProduction } from "@/lib/client-access";
 import { formatDate } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
 import { peopleOptions } from "@/lib/pickers";
@@ -24,7 +23,7 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
   });
   if (!s) notFound();
   const production = await canRunProduction(session);
-  const money = isFinance(session);
+  const money = await canHandleShootCosts(session);
   const total = s.costs.reduce((t, c) => t + c.amount, 0);
   const open = s.status === "REQUESTED" || s.status === "SCHEDULED";
 

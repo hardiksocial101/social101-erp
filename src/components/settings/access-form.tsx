@@ -5,7 +5,7 @@ import { Lock } from "lucide-react";
 import { resetModuleAccess, saveModuleAccess, setUserRole } from "@/app/actions/settings";
 import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
-import { ADJUSTABLE_ROLES, FIXED, MODULE_GROUPS, MODULES, ROLE_LABEL, ROLES, roleCan, type AccessChanges, type AdjustableKey } from "@/lib/modules";
+import { ADJUSTABLE_ROLES, FIXED, MODULE_GROUPS, MODULES, OTHER_RULES, ROLE_LABEL, ROLES, roleCan, type AccessChanges, type AdjustableKey } from "@/lib/modules";
 import type { Role } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -15,15 +15,21 @@ function Feedback({ state }: { state: { error?: string; ok?: boolean; message?: 
   return null;
 }
 
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
+
 /** Rules that can't be switched, shown so nobody has to guess who sees money and leads. */
 export function FixedRules() {
+  const rules = [
+    ...Object.values(FIXED).map((rule) => ({ label: rule.label, who: `${listed(rule.roles.map((r) => ROLE_LABEL[r as Role]))} only`, hint: rule.hint })),
+    ...OTHER_RULES,
+  ];
   return (
     <ul className="space-y-2">
-      {Object.values(FIXED).map((rule) => (
+      {rules.map((rule) => (
         <li key={rule.label} className="flex items-start gap-3 rounded-xl border bg-muted p-3 text-sm">
           <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
           <span className="min-w-0">
-            <span className="block font-semibold">{rule.label}: {rule.roles.map((r) => ROLE_LABEL[r as Role]).join(" and ")} only</span>
+            <span className="block font-semibold">{rule.label}: {rule.who}</span>
             <span className="block text-xs text-neutral-500">{rule.hint}</span>
           </span>
         </li>

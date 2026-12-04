@@ -47,7 +47,7 @@ export default async function PayrollPage() {
       <div className="max-w-2xl space-y-6">
         <div>
           <h1 className="page-title">My payslips</h1>
-          <p className="text-sm text-neutral-500">Only you, the admins and the accountant can see these.</p>
+          <p className="text-sm text-neutral-500">Only you, HR, the admins and the accountant can see these.</p>
         </div>
         {myPayslips}
       </div>

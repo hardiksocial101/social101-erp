@@ -9,7 +9,7 @@ import { salaryDefaults, toSalary, requirePayroll } from "@/lib/payroll-data";
 import { prisma } from "@/lib/prisma";
 
 export default async function SalaryPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireModule("finance");
+  await requireModule("payroll");
   const { id } = await params;
   await requirePayroll();
   const employee = await prisma.employee.findUnique({

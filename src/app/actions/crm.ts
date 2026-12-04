@@ -168,7 +168,7 @@ export async function convertLead(leadId: string) {
     if (!claimed.count) throw new Error("already converted");
     return created;
   });
-  await notify(await financeIds(), { type: "NEW_CLIENT", title: `New client: ${client.name}. Add the retainer and billing details.`, link: `/clients/${client.id}/billing` }, session.employeeId);
+  await notify(await financeIds(), { type: "NEW_CLIENT", title: `New client: ${client.name}. Add billing details and send the retainer for approval.`, link: `/clients/${client.id}/billing` }, session.employeeId);
   refresh(leadId);
   redirect(canManageClients(session.role) ? `/clients/${client.id}/onboarding` : `/clients/${client.id}`);
 }

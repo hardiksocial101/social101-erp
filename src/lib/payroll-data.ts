@@ -2,13 +2,18 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
-import { isFinanceRole } from "@/lib/modules";
+import { FIXED, isPayrollRole } from "@/lib/modules";
 import { computePay, monthBounds, type Adjustments, type Breakdown, type Salary } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
 import type { Role } from "@/lib/session";
 
 export function canRunPayroll(role: Role) {
-  return isFinanceRole(role);
+  return isPayrollRole(role);
+}
+
+/** Everyone who runs payroll, and so approves claims. */
+export async function payrollIds() {
+  return (await prisma.employee.findMany({ where: { status: { not: "EXITED" }, user: { role: { in: FIXED.payroll.roles } } }, select: { id: true } })).map((p) => p.id);
 }
 
 /** For payroll pages and actions: sends anyone without access back to the dashboard. */

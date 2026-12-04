@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireModule("finance");
+  await requireModule("payroll");
   const { id } = await params;
   const session = await requirePayroll();
   const run = await prisma.payrollRun.findUnique({ where: { id }, include: { payslips: true } });

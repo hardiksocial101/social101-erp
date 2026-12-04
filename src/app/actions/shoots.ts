@@ -1,12 +1,12 @@
 "use server";
 
-// Strategists request shoots; the production head dates them and assigns the crew. Accounts record costs.
+// Strategists request shoots; the production head dates them, assigns the crew and records costs, as can accounts.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireModule } from "@/lib/access";
 import { isWebAddress } from "@/lib/agency";
-import { canRunProduction, clientAccess, productionHeadIds } from "@/lib/client-access";
+import { canHandleShootCosts, canRunProduction, clientAccess, productionHeadIds } from "@/lib/client-access";
 import { formatDate } from "@/lib/date";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
@@ -101,7 +101,8 @@ export async function finishShoot(shootId: string, _state: ShootState, formData:
 }
 
 export async function addShootCost(shootId: string, _state: ShootState, formData: FormData): Promise<ShootState> {
-  await requireModule("finance");
+  const session = await requireModule("shoots");
+  if (!(await canHandleShootCosts(session))) return { error: "Only the production head or accounts record costs." };
   const v = z
     .object({ label: z.string().trim().min(1, "What was it for?").max(150), amount: z.coerce.number().positive("Enter an amount.").max(100_000_000) })
     .safeParse({ label: formData.get("label"), amount: formData.get("amount") });
@@ -112,7 +113,8 @@ export async function addShootCost(shootId: string, _state: ShootState, formData
 }
 
 export async function removeShootCost(shootId: string, costId: string) {
-  await requireModule("finance");
+  const session = await requireModule("shoots");
+  if (!(await canHandleShootCosts(session))) return;
   await prisma.shootCost.deleteMany({ where: { id: costId, shootId } });
   refresh(shootId);
 }

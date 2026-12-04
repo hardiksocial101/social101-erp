@@ -38,7 +38,7 @@ export const MODULES = {
   deliverables: { label: "Deliverables", group: "Client work", hint: "Monthly promises and progress", defaults: DELIVERY },
   content: { label: "Content", group: "Client work", hint: "Content calendar and approvals", defaults: DELIVERY },
   requests: { label: "Requests", group: "Client work", hint: "Design, video and copy requests", defaults: DELIVERY },
-  shoots: { label: "Shoots", group: "Client work", hint: "Shoot planner (costs stay with accounts)", defaults: DELIVERY },
+  shoots: { label: "Shoots", group: "Client work", hint: "Shoot planner. Costs are for the production head and accounts", defaults: ["MANAGER", "EMPLOYEE", "ACCOUNTANT"] },
   ads: { label: "Ads desk", group: "Client work", hint: "Client campaigns, ad budgets and results", defaults: DELIVERY },
   ideas: { label: "Ideaboard", group: "Client work", hint: "Ideas and votes", defaults: ["HR", "MANAGER", "EMPLOYEE", "BD_EXECUTIVE"] },
   festivals: { label: "Festivals and days", group: "Client work", hint: "Topical content dates", defaults: ["HR", "MANAGER", "EMPLOYEE", "BD_EXECUTIVE"] },
@@ -48,7 +48,7 @@ export const MODULES = {
   availability: { label: "Who's away", group: "People", hint: "Approved leave, for planning", defaults: EVERYONE },
   learning: { label: "Learning", group: "People", hint: "Onboarding modules, SOPs and videos", defaults: EVERYONE },
   resources: { label: "Team links", group: "People", hint: "Important links", defaults: EVERYONE },
-  reimbursements: { label: "Reimbursement claims", group: "People", hint: "Claim own expenses. Approval stays with accounts", defaults: EVERYONE },
+  reimbursements: { label: "Reimbursement claims", group: "People", hint: "Claim own expenses. Approval is for HR and accounts", defaults: EVERYONE },
   payments: { label: "Vendor requests", group: "People", hint: "Ask accounts to pay a vendor. Others' requests stay with accounts", defaults: EVERYONE },
   appraisals: { label: "Appraisals", group: "People", hint: "Own appraisal and thank-yous", defaults: EVERYONE },
   hiring: { label: "Hiring", group: "People", hint: "Openings, candidates and resumes", defaults: ["HR"] },
@@ -61,9 +61,16 @@ export const MODULES = {
 /** Rules that are part of the product and have no switch. */
 export const FIXED = {
   leads: { label: "Leads and sales reports", roles: ["ADMIN", "BD_EXECUTIVE"], hint: "Every enquiry, pipeline value and marketing spend" },
-  finance: { label: "Retainers, billing and payments", roles: ["ADMIN", "ACCOUNTANT"], hint: "Client fees, invoices, ledgers, client portal logins, payroll and salaries, reimbursement approval, vendor payments, cash register, shoot costs" },
+  finance: { label: "Retainers, billing and payments", roles: ["ADMIN", "ACCOUNTANT"], hint: "Client fees, invoices, ledgers, client portal logins, vendor payments, cash register" },
+  payroll: { label: "Payroll and reimbursement approval", roles: ["ADMIN", "HR", "ACCOUNTANT"], hint: "Salary structures, payroll runs, everyone's payslips, claims and receipts" },
   allocation: { label: "Master client allocation", roles: ["ADMIN"], hint: "The CEO sheet" },
 } satisfies Record<string, { label: string; roles: Role[]; hint: string }>;
+
+/** Narrower rules inside a module, listed in settings beside the ones above. */
+export const OTHER_RULES = [
+  { label: "Approving a retainer", who: "Admin only", hint: "A retainer the accountant enters applies only once an admin approves it" },
+  { label: "Shoot costs", who: "Admin, Accountant and the production head", hint: "Seeing, adding and removing costs on a shoot" },
+];
 
 export type AdjustableKey = keyof typeof MODULES;
 export type ModuleKey = AdjustableKey | keyof typeof FIXED;
@@ -89,4 +96,5 @@ export function roleCan(role: Role, key: ModuleKey, changes: AccessChanges): boo
 }
 
 export const isFinanceRole = (role: Role) => (FIXED.finance.roles as Role[]).includes(role);
+export const isPayrollRole = (role: Role) => (FIXED.payroll.roles as Role[]).includes(role);
 export const isLeadsRole = (role: Role) => (FIXED.leads.roles as Role[]).includes(role);

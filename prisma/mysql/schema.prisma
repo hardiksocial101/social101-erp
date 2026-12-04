@@ -176,6 +176,8 @@ model Employee {
   lessonProgress     LessonProgress[]
   vendorRequests     VendorRequest[]    @relation("VendorRequester")
   vendorDecisions    VendorRequest[]    @relation("VendorDecider")
+  retainersAsked     RetainerRequest[]  @relation("RetainerRequester")
+  retainersDecided   RetainerRequest[]  @relation("RetainerApprover")
   cashRecorded       CashEntry[]        @relation("CashRecorder")
   leadsOwned         Lead[]             @relation("LeadOwner")
   leadActivities     LeadActivity[]
@@ -236,6 +238,7 @@ model Client {
   kpis           Kpi[]
   ratings        ClientRating[]
   vendorRequests VendorRequest[]
+  retainers      RetainerRequest[]
   cashEntries    CashEntry[]
   leads          Lead[]
 
@@ -780,7 +783,6 @@ model DocumentIssue {
 
   title          String @db.VarChar(300) // as issued
   renderedBody   String? @db.Text // text with this person's details filled in, fixed at issue time
-  hasPay         Boolean   @default(false) // states a salary, so only the person, admins and accountants may open it
   issuedAt       DateTime  @default(now())
   viewedAt       DateTime?
   acknowledgedAt DateTime?
@@ -1626,4 +1628,25 @@ model MarketingSpend {
   amount Float
 
   @@id([month, source])
+}
+
+// Every change to a client's monthly retainer. Client.monthlyFee only ever holds an approved one.
+model RetainerRequest {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  amount        Float // 0 means no retainer
+  previous      Float
+  status        String    @default("PENDING") // PENDING | APPROVED | REJECTED | WITHDRAWN | REPLACED
+  note          String? @db.Text
+  requestedById String
+  requestedBy   Employee  @relation("RetainerRequester", fields: [requestedById], references: [id])
+  decidedById   String?
+  decidedBy     Employee? @relation("RetainerApprover", fields: [decidedById], references: [id])
+  decisionNote  String? @db.Text
+  createdAt     DateTime  @default(now())
+  decidedAt     DateTime?
+
+  @@index([clientId, createdAt])
+  @@index([status])
 }

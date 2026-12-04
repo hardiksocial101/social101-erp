@@ -1,8 +1,9 @@
 import { FileLink } from "@/components/viewer/file-link";
 import { notFound } from "next/navigation";
-import { addInvoice, addPayment, addPortalUser, importLedger, removeInvoice, removePayment, resetPortalPassword, saveBillingDetails, setPortalUserActive } from "@/app/actions/billing";
+import { addInvoice, addPayment, addPortalUser, importLedger, removeInvoice, removePayment, proposeRetainer, resetPortalPassword, saveBillingDetails, setPortalUserActive } from "@/app/actions/billing";
 import { ActionForm } from "@/components/agency/action-form";
 import { ClientHeader } from "@/components/agency/client-header";
+import { PendingRetainer } from "@/components/finance/retainers";
 import { LedgerTable } from "@/components/portal/ledger-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,17 +11,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireModule } from "@/lib/access";
 import { invoiceState } from "@/lib/billing";
 import { clientAccess } from "@/lib/client-access";
-import { verifySession } from "@/lib/dal";
 import { dateOnly, formatDate, formatDateTime } from "@/lib/date";
 import { rupees } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
+import { pendingRetainers } from "@/lib/retainers";
 
 export default async function BillingPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireModule("finance");
+  const session = await requireModule("finance");
   const { id } = await params;
-  const a = await clientAccess(await verifySession(), id);
+  const a = await clientAccess(session, id);
   if (!a) notFound();
-  const [invoices, ledger, users] = await Promise.all([
+  const admin = session.role === "ADMIN";
+  const [pending, history, invoices, ledger, users] = await Promise.all([
+    pendingRetainers(id),
+    prisma.retainerRequest.findMany({ where: { clientId: id, status: { in: ["APPROVED", "REJECTED"] } }, include: { requestedBy: true, decidedBy: true }, orderBy: { createdAt: "desc" }, take: 6 }),
     prisma.clientInvoice.findMany({ where: { clientId: id }, select: { id: true, number: true, date: true, dueDate: true, amount: true, fileName: true, payments: true }, orderBy: { date: "desc" } }),
     prisma.ledgerEntry.findMany({ where: { clientId: id }, orderBy: [{ date: "asc" }, { position: "asc" }] }),
     prisma.clientUser.findMany({ where: { clientId: id }, select: { id: true, name: true, email: true, active: true, lastSignInAt: true }, orderBy: { name: "asc" } }),
@@ -39,10 +43,35 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
       <p className="text-sm text-neutral-500">Outstanding: <strong className="text-foreground">{rupees(open.reduce((t, i) => t + i.amount - i.paid, 0))}</strong>. The client sees these invoices, payments and the ledger in their portal.</p>
 
       <Card>
-        <CardHeader><CardTitle>Retainer and billing details</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Monthly retainer</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-2xl font-semibold tabular-nums">{a.client.monthlyFee ? rupees(a.client.monthlyFee) : "Not set"}</p>
+          {pending.map((r) => (
+            <div key={r.id} className="rounded-xl border border-primary/40 bg-accent p-3">
+              <PendingRetainer request={r} admin={admin} mine={r.requestedById === session.employeeId} />
+            </div>
+          ))}
+          <ActionForm action={proposeRetainer.bind(null, id)} submit={admin ? "Set retainer" : "Send for approval"} resetKey={`${history.length}-${pending[0]?.id ?? ""}`} fields={[
+            { name: "amount", label: "New monthly retainer (₹, 0 for none)", type: "number", required: true },
+            { name: "note", label: "Why it's changing (optional)" },
+          ]} />
+          {history.length > 0 && (
+            <ul className="divide-y border-t text-xs text-neutral-600">
+              {history.map((h) => (
+                <li key={h.id} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span className="min-w-0 break-words">{rupees(h.previous)} → <strong>{rupees(h.amount)}</strong>{h.note && ` · ${h.note}`}{h.decisionNote && ` · ${h.decisionNote}`}</span>
+                  <span>{h.status === "APPROVED" ? "Approved" : "Declined"} by {h.decidedBy?.firstName ?? "—"}, {formatDate(h.decidedAt ?? h.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Billing details</CardTitle></CardHeader>
         <CardContent>
           <ActionForm action={saveBillingDetails.bind(null, id)} submit="Save details" fields={[
-            { name: "monthlyFee", label: "Monthly retainer (₹)", type: "number", defaultValue: a.client.monthlyFee ?? "" },
             { name: "legalName", label: "Legal name", defaultValue: a.client.legalName ?? "" },
             { name: "gstin", label: "GSTIN", defaultValue: a.client.gstin ?? "" },
             { name: "billingEmail", label: "Billing email", type: "email", defaultValue: a.client.billingEmail ?? "" },
