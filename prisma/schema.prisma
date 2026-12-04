@@ -63,6 +63,15 @@ model CompanySettings {
   leadOwnerId         String? // who new enquiries are given to
   lastBirthdaySweep   DateTime?
   moduleAccess        String? // JSON of per-role changes to the standard module access, see src/lib/modules.ts
+
+  // Tally connection. The connector on the Tally computer signs in with a key; only its hash is kept.
+  tallyKeyHash  String?
+  tallyKeyAt    DateTime?
+  tallyCompany  String? // the company open in Tally, when it holds more than one
+  tallyFrom     DateTime? // sync from this date; the current financial year when empty
+  tallySyncedAt DateTime?
+  tallySyncNote String? // what the last import did
+  tallyLedgers  String? // JSON list of ledger names seen, offered when linking clients
 }
 
 model User {
@@ -249,6 +258,7 @@ model Client {
   gstin          String?
   billingEmail   String?
   monthlyFee     Float?
+  tallyLedger    String? // this client's ledger name in Tally
   billingTerms   String?
   driveFolderUrl String?
   brief          String?
@@ -1074,20 +1084,23 @@ model AdResult {
 // ---------- Client billing and portal ----------
 
 model ClientInvoice {
-  id          String          @id @default(cuid())
-  clientId    String
-  client      Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  number      String
-  date        DateTime
-  dueDate     DateTime
-  amount      Float
-  periodStart DateTime // work covered, for the work report
-  periodEnd   DateTime
-  note        String?
-  fileName    String?
-  fileData    Bytes?
-  payments    ClientPayment[]
-  createdAt   DateTime        @default(now())
+  id             String          @id @default(cuid())
+  clientId       String
+  client         Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  number         String
+  date           DateTime
+  dueDate        DateTime
+  amount         Float
+  periodStart    DateTime // work covered, for the work report
+  periodEnd      DateTime
+  note           String?
+  tallyId        String? // the Tally voucher it came from
+  awaitingReview Boolean         @default(false) // imported or changed in Tally: hidden from the client until checked
+  tallyNote      String? // why it is waiting
+  fileName       String?
+  fileData       Bytes?
+  payments       ClientPayment[]
+  createdAt      DateTime        @default(now())
 
   @@unique([clientId, number])
 }
@@ -1099,6 +1112,7 @@ model ClientPayment {
   date      DateTime
   amount    Float
   reference String?
+  tallyId   String? // the Tally voucher it came from; empty when recorded by hand
 
   @@index([invoiceId])
 }
@@ -1115,6 +1129,7 @@ model LedgerEntry {
   debit       Float    @default(0)
   credit      Float    @default(0)
   position    Int      @default(0)
+  tallyId     String? // the Tally voucher it came from
 
   @@index([clientId, date])
 }

@@ -1,4 +1,5 @@
 import { FileLink } from "@/components/viewer/file-link";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addInvoice, addPayment, addPortalUser, importLedger, removeInvoice, removePayment, proposeRetainer, resetPortalPassword, saveBillingDetails, setPortalUserActive } from "@/app/actions/billing";
 import { ActionForm } from "@/components/agency/action-form";
@@ -25,7 +26,7 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
   const [pending, history, invoices, ledger, users] = await Promise.all([
     pendingRetainers(id),
     prisma.retainerRequest.findMany({ where: { clientId: id, status: { in: ["APPROVED", "REJECTED"] } }, include: { requestedBy: true, decidedBy: true }, orderBy: { createdAt: "desc" }, take: 6 }),
-    prisma.clientInvoice.findMany({ where: { clientId: id }, select: { id: true, number: true, date: true, dueDate: true, amount: true, fileName: true, payments: true }, orderBy: { date: "desc" } }),
+    prisma.clientInvoice.findMany({ where: { clientId: id }, select: { id: true, number: true, date: true, dueDate: true, amount: true, fileName: true, tallyId: true, awaitingReview: true, payments: true }, orderBy: { date: "desc" } }),
     prisma.ledgerEntry.findMany({ where: { clientId: id }, orderBy: [{ date: "asc" }, { position: "asc" }] }),
     prisma.clientUser.findMany({ where: { clientId: id }, select: { id: true, name: true, email: true, active: true, lastSignInAt: true }, orderBy: { name: "asc" } }),
   ]);
@@ -36,6 +37,8 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
     return { ...i, paid, state: invoiceState(i.amount, paid, i.dueDate, today) };
   });
   const open = rows.filter((i) => i.state !== "Paid");
+  // Receipts for invoices that follow Tally are recorded there.
+  const payable = open.filter((i) => !i.tallyId);
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -90,12 +93,14 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="font-semibold">
                     {i.number} · {rupees(i.amount)}
+                    {i.tallyId && <Badge variant="outline" className="ml-2">Tally</Badge>}
+                    {i.awaitingReview && <Link href="/tally" className="ml-2 text-xs font-semibold text-destructive hover:underline">Hidden from client: review</Link>}
                     {i.fileName && <FileLink href={`/api/invoices/${i.id}`} mime="application/pdf" name={i.fileName} className="ml-2 text-xs text-primary hover:underline">PDF</FileLink>}
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="text-xs text-neutral-500">{formatDate(i.date)} · due {formatDate(i.dueDate)}</span>
                     <Badge variant={i.state === "Overdue" ? "destructive" : "secondary"}>{i.state}</Badge>
-                    {i.payments.length === 0 && (
+                    {i.payments.length === 0 && !i.tallyId && (
                       <form action={removeInvoice.bind(null, id, i.id)}><Button type="submit" size="xs" variant="ghost">Delete</Button></form>
                     )}
                   </span>
@@ -103,17 +108,17 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
                 {i.payments.map((p) => (
                   <div key={p.id} className="flex items-center justify-between gap-3 pl-4 text-xs text-neutral-600">
                     <span>Paid {rupees(p.amount)} on {formatDate(p.date)}{p.reference && ` · ${p.reference}`}</span>
-                    <form action={removePayment.bind(null, id, p.id)}><Button type="submit" size="xs" variant="ghost">Remove</Button></form>
+                    {!p.tallyId && <form action={removePayment.bind(null, id, p.id)}><Button type="submit" size="xs" variant="ghost">Remove</Button></form>}
                   </div>
                 ))}
               </li>
             ))}
           </ul>
           {rows.length === 0 && <p className="text-sm text-neutral-500">No invoices yet.</p>}
-          {open.length > 0 && (
+          {payable.length > 0 && (
             <div className="border-t pt-4">
               <p className="mb-3 text-sm font-semibold">Record a payment</p>
-              <ActionForm action={addPayment.bind(null, id)} submit="Record payment" resetKey={rows.reduce((t, i) => t + i.payments.length, 0)} fields={[{ name: "invoiceId", label: "Invoice", type: "select", options: open.map((i) => [i.id, `${i.number} (${rupees(i.amount - i.paid)} due)`]) }, { name: "date", label: "Paid on", type: "date", required: true, defaultValue: iso }, { name: "amount", label: "Amount (₹)", type: "number", required: true }, { name: "reference", label: "Reference" }]} />
+              <ActionForm action={addPayment.bind(null, id)} submit="Record payment" resetKey={rows.reduce((t, i) => t + i.payments.length, 0)} fields={[{ name: "invoiceId", label: "Invoice", type: "select", options: payable.map((i) => [i.id, `${i.number} (${rupees(i.amount - i.paid)} due)`]) }, { name: "date", label: "Paid on", type: "date", required: true, defaultValue: iso }, { name: "amount", label: "Amount (₹)", type: "number", required: true }, { name: "reference", label: "Reference" }]} />
             </div>
           )}
           <details className="border-t pt-4">
@@ -129,7 +134,7 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
         <CardHeader><CardTitle>Tally ledger</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {ledger.length > 0 ? <LedgerTable rows={ledger} /> : <p className="text-sm text-neutral-500">Nothing imported yet.</p>}
-          <p className="text-xs text-neutral-500">In Tally, open this client&apos;s ledger and export it to Excel, then save that file as CSV. Each import replaces the previous one.</p>
+          <p className="text-xs text-neutral-500">{a.client.tallyLedger ? <>Linked to “{a.client.tallyLedger}” and filled by <Link href="/tally" className="font-semibold text-primary hover:underline">Tally sync</Link>. A spreadsheet import replaces it until the next sync.</> : <>Link this client under <Link href="/tally" className="font-semibold text-primary hover:underline">Tally sync</Link> to fill this automatically, or export the ledger from Tally, save it as CSV and import it here. Each import replaces the previous one.</>}</p>
           <ActionForm action={importLedger.bind(null, id)} submit="Import ledger" resetKey={ledger[0]?.id} fields={[{ name: "file", label: "Ledger CSV", type: "file", required: true, accept: ".csv", wide: true }]} />
         </CardContent>
       </Card>

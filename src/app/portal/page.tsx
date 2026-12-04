@@ -27,7 +27,7 @@ export default async function PortalPage() {
   ]);
   const [invoices, ledger] = await Promise.all([
     prisma.clientInvoice.findMany({
-      where: { clientId },
+      where: { clientId, awaitingReview: false },
       select: { id: true, number: true, date: true, dueDate: true, amount: true, payments: true },
       orderBy: { date: "desc" },
     }),

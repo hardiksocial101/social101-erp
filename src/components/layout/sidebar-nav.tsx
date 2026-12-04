@@ -43,6 +43,7 @@ import {
   Settings,
   FileText,
   TrendingUp,
+  RefreshCw,
   type LucideIcon,
 } from "lucide-react";
 import { ChatUnreadBadge, NotificationBadge } from "@/components/chat/unread-badge";
@@ -111,6 +112,7 @@ const navGroups: { title: string | null; items: Item[] }[] = [
       { href: "/reimbursements", label: "Reimbursements", icon: Receipt, module: "reimbursements" },
       { href: "/payments", label: "Vendor payments", icon: HandCoins, module: "payments" },
       { href: "/cash", label: "Cash register", icon: Banknote, module: "finance" },
+      { href: "/tally", label: "Tally sync", icon: RefreshCw, module: "finance" },
     ],
   },
   {

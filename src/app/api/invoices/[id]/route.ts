@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const invoice = await prisma.clientInvoice.findUnique({ where: { id: (await params).id } });
   const client = await currentClientUser();
-  let allowed = Boolean(invoice && client && !client.mustChangePassword && client.clientId === invoice.clientId);
+  let allowed = Boolean(invoice && !invoice.awaitingReview && client && !client.mustChangePassword && client.clientId === invoice.clientId);
   if (invoice && !allowed) {
     allowed = Boolean(await moduleAccount("finance"));
   }

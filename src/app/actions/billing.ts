@@ -142,6 +142,7 @@ export async function addPayment(clientId: string, _s: State, formData: FormData
   if (!v.ok) return { error: v.error };
   const invoice = await prisma.clientInvoice.findFirst({ where: { id: v.data.invoiceId, clientId }, include: { payments: true } });
   if (!invoice) return { error: "Invoice not found." };
+  if (invoice.tallyId) return { error: "This invoice follows Tally. Record the receipt there." };
   const outstanding = invoice.amount - invoice.payments.reduce((t, p) => t + p.amount, 0);
   if (v.data.amount <= 0 || v.data.amount > outstanding + 0.5) return { error: `Enter an amount up to ${rupees(outstanding)}.` };
   await prisma.clientPayment.create({ data: { invoiceId: invoice.id, date: new Date(v.data.date), amount: v.data.amount, reference: v.data.reference || null } });
@@ -152,7 +153,7 @@ export async function addPayment(clientId: string, _s: State, formData: FormData
 export async function removePayment(clientId: string, paymentId: string) {
   await requireModule("finance");
   if (!(await allowed(clientId))) return;
-  await prisma.clientPayment.deleteMany({ where: { id: paymentId, invoice: { clientId } } });
+  await prisma.clientPayment.deleteMany({ where: { id: paymentId, tallyId: null, invoice: { clientId } } });
   refresh(clientId);
 }
 
@@ -160,7 +161,7 @@ export async function removeInvoice(clientId: string, invoiceId: string) {
   await requireModule("finance");
   if (!(await allowed(clientId))) return;
   // An invoice with money recorded against it stays.
-  await prisma.clientInvoice.deleteMany({ where: { id: invoiceId, clientId, payments: { none: {} } } });
+  await prisma.clientInvoice.deleteMany({ where: { id: invoiceId, clientId, tallyId: null, payments: { none: {} } } });
   refresh(clientId);
 }
 

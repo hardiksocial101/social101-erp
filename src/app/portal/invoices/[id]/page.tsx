@@ -13,7 +13,7 @@ import { workReport } from "@/lib/work-report";
 export default async function PortalInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireClientUser();
   const invoice = await prisma.clientInvoice.findFirst({
-    where: { id: (await params).id, clientId: user.clientId },
+    where: { id: (await params).id, clientId: user.clientId, awaitingReview: false },
     include: { payments: { orderBy: { date: "asc" } } },
   });
   if (!invoice) notFound();
