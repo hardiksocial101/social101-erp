@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Hash, Lock, Plus, Search } from "lucide-react";
+import { Bot, Hash, Lock, Plus, Search } from "lucide-react";
 import { useChatOverview } from "@/components/chat/overview-store";
 import type { ChatChannel } from "@/lib/chat-types";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,13 @@ export function ChannelList({ initial }: { initial: ChatChannel[] }) {
           <Plus className="size-4" />
         </Link>
       </div>
+      <Link
+        href="/chat/assistant"
+        aria-current={pathname === "/chat/assistant" ? "page" : undefined}
+        className={cn("mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold", pathname === "/chat/assistant" ? "bg-primary text-primary-foreground" : "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-primary/40")}
+      >
+        <Bot className="size-4" /> Social101 assistant
+      </Link>
       <Link href="/chat/search" className="mb-3 flex items-center gap-2 rounded-lg border border-sidebar-border px-3 py-1.5 text-sm hover:bg-sidebar-accent">
         <Search className="size-4" /> Search messages
       </Link>

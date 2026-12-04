@@ -30,7 +30,6 @@ import {
   CalendarClock,
   Trophy,
   Target,
-  Bot,
   Send,
   Settings,
   FileText,
