@@ -1,18 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { projectScope, taskScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
+import type { SessionPayload } from "@/lib/session";
 import { normalizeTags } from "@/lib/work-tags";
 import { canCreateTask, canEditTaskDetails, canUpdateTaskProgress } from "@/lib/permissions";
 import { TaskCommentSchema, TaskFormSchema, TaskStatus } from "@/lib/validations/task";
 
 export type TaskActionState = { error?: string } | undefined;
 
-async function loadTask(taskId: string) {
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
+async function loadTask(session: SessionPayload, taskId: string) {
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, AND: [taskScope(session)] },
     include: { project: true, assignees: true },
   });
   if (!task) return null;
@@ -42,7 +44,7 @@ export async function createTask(
 ): Promise<TaskActionState> {
   const session = await requireModule("tasks");
 
-  const project = await prisma.project.findUnique({ where: { id: projectId }, include: { members: true } });
+  const project = await prisma.project.findFirst({ where: { id: projectId, AND: [projectScope(session)] }, include: { members: true } });
   if (!project) return { error: "Project not found." };
   const memberIds = project.members.map((m) => m.employeeId);
   if (!canCreateTask(session, { ownerId: project.ownerId, memberIds })) {
@@ -83,7 +85,7 @@ export async function updateTaskStatus(taskId: string, status: string) {
   const session = await requireModule("tasks");
   if (!(TaskStatus as readonly string[]).includes(status)) return { error: "Invalid status." };
 
-  const task = await loadTask(taskId);
+  const task = await loadTask(session, taskId);
   if (!task) return { error: "Task not found." };
   if (!canUpdateTaskProgress(session, task)) return { error: "You can't update this task." };
 
@@ -105,7 +107,7 @@ export async function updateTaskDetails(
 ): Promise<TaskActionState> {
   const session = await requireModule("tasks");
 
-  const task = await loadTask(taskId);
+  const task = await loadTask(session, taskId);
   if (!task) return { error: "Task not found." };
   if (!canEditTaskDetails(session, task)) return { error: "You can't edit this task's details." };
 
@@ -152,7 +154,7 @@ export async function addTaskComment(
 ): Promise<TaskActionState> {
   const session = await requireModule("tasks");
 
-  const task = await loadTask(taskId);
+  const task = await loadTask(session, taskId);
   if (!task) return { error: "Task not found." };
   if (!canUpdateTaskProgress(session, task)) return { error: "You can't comment on this task." };
 

@@ -7,8 +7,9 @@ import { KIND_NAME, SECTOR_LABEL, sectorList } from "@/lib/festivals";
 const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
 
 export async function GET(request: NextRequest) {
-  if (!(await moduleAccount("festivals"))) return new Response("Not found", { status: 404 });
-  const { days } = await filteredDays(Object.fromEntries(request.nextUrl.searchParams));
+  const account = await moduleAccount("festivals");
+  if (!account) return new Response("Not found", { status: 404 });
+  const { days } = await filteredDays(Object.fromEntries(request.nextUrl.searchParams), account);
   const rows = [
     ["Date", "Day", "Name", "Type", "Suits", "Content idea", "Date to confirm"],
     ...days.map((d) => [

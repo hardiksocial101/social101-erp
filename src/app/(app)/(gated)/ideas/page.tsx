@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { requireModule } from "@/lib/access";
+import { clientScope, ideaScope, postScope } from "@/lib/client-scope";
+import { canOpen, requireModule } from "@/lib/access";
 import { dateOnly, formatDate } from "@/lib/date";
 import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
@@ -17,15 +18,21 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const session = await requireModule("ideas");
   const filter = (await searchParams).client;
   const [clients, plannable, ideas] = await Promise.all([
-    prisma.client.findMany({ where: { status: { not: "CHURNED" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: { status: { not: "CHURNED" }, AND: [clientScope(session)] }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     workClients(session),
     prisma.idea.findMany({
-      where: filter === "company" ? { clientId: null } : filter ? { clientId: filter } : {},
+      where: { ...(filter === "company" ? { clientId: null } : filter ? { clientId: filter } : {}), AND: [ideaScope(session)] },
       include: { author: true, client: { select: { name: true } }, votes: { select: { employeeId: true } } },
       orderBy: { createdAt: "desc" },
       take: 150,
     }),
   ]);
+  // Link to a planned post only for those who can open it.
+  const openable = new Set(
+    (await canOpen(session.role, "content"))
+      ? (await prisma.socialPost.findMany({ where: { id: { in: ideas.flatMap((i) => (i.postId ? [i.postId] : [])) }, AND: [postScope(session)] }, select: { id: true } })).map((x) => x.id)
+      : []
+  );
   ideas.sort((a, b) => Number(a.status !== "OPEN") - Number(b.status !== "OPEN") || b.votes.length - a.votes.length);
   const canPlan = new Set(plannable.map((c) => c.id));
   const chip = (href: string, label: string, active: boolean) => (
@@ -71,7 +78,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
                 <p className="text-xs text-neutral-500">{i.client?.name ?? "Company"} · {i.author.firstName} {i.author.lastName} · {formatDate(i.createdAt)}</p>
                 {i.body && <p className="break-words whitespace-pre-wrap text-neutral-700">{i.body}</p>}
                 {i.status === "PLANNED" ? (
-                  <p><Badge>On the calendar</Badge>{i.postId && <Link href={`/content/${i.postId}`} className="ml-2 text-xs font-semibold text-primary hover:underline">Open post</Link>}</p>
+                  <p><Badge>On the calendar</Badge>{i.postId && openable.has(i.postId) && <Link href={`/content/${i.postId}`} className="ml-2 text-xs font-semibold text-primary hover:underline">Open post</Link>}</p>
                 ) : planFor && (
                   <details>
                     <summary className="cursor-pointer text-xs font-semibold text-primary">Add to calendar</summary>

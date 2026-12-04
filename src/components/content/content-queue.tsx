@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { StatusChip } from "@/components/content/status-chip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { clientScope } from "@/lib/client-scope";
 import { isReviewOverdue } from "@/lib/content";
 import { dateOnly, formatDate } from "@/lib/date";
 import { canManageClients } from "@/lib/permissions";
@@ -12,7 +13,7 @@ export async function ContentQueue({ session }: { session: SessionPayload }) {
   const me = session.employeeId;
   const mine = { OR: [{ assigneeId: me }, { createdById: me }] };
   // Managers sign off everything; account managers sign off their own clients.
-  const signOff = canManageClients(session.role) ? {} : { client: { OR: [{ accountManagerId: me }, { teamLeaderId: me }] } };
+  const signOff = { client: canManageClients(session.role) ? clientScope(session) : { OR: [{ accountManagerId: me }, { teamLeaderId: me }] } };
 
   const posts = await prisma.socialPost.findMany({
     where: {

@@ -23,7 +23,7 @@ export default async function ReimbursementsPage() {
     prisma.reimbursement.findMany({ where: { employeeId: session.employeeId }, select, orderBy: { createdAt: "desc" }, take: 50 }),
     approver ? prisma.reimbursement.findMany({ where: { status: "PENDING" }, select, orderBy: { createdAt: "asc" } }) : [],
     approver ? prisma.reimbursement.aggregate({ where: { status: "APPROVED" }, _sum: { amount: true }, _count: true }) : null,
-    workClients(session),
+    workClients(session, { billing: true }),
   ]);
 
   const line = (c: (typeof mine)[number]) => (

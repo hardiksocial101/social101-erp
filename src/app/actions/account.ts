@@ -1,16 +1,17 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { allowAttempt, clearAttempts } from "@/lib/login-throttle";
 import { setPendingLogin } from "@/lib/pending-login";
+import { checkPassword, hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { seal, unseal } from "@/lib/secret-box";
 import { deleteSession } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { startSession } from "@/lib/sign-in";
+import { needsTwoStep } from "@/lib/sign-in-rules";
 import { hashBackupCode, matchTotp, newBackupCodes, newTotpSecret } from "@/lib/totp";
 import { NewPasswordSchema } from "@/lib/validations/password";
 
@@ -24,7 +25,7 @@ async function confirmPassword(password: string) {
   const rules = [{ key: `account:${session.userId}`, limit: 6 }];
   if (!(await allowAttempt(rules))) return { error: TOO_MANY } as const;
   const user = await prisma.user.findUniqueOrThrow({ where: { id: session.userId } });
-  if (!(await bcrypt.compare(password, user.passwordHash))) return { error: "Your current password is wrong." } as const;
+  if (!(await checkPassword(password, user.passwordHash))) return { error: "Your current password is wrong." } as const;
   await clearAttempts(rules);
   return { user } as const;
 }
@@ -38,8 +39,9 @@ export async function changePassword(_state: AccountState, formData: FormData): 
 
   await prisma.user.update({
     where: { id: confirmed.user.id },
-    data: { passwordHash: await bcrypt.hash(validated.data.password, 10), sessionVersion: { increment: 1 } },
+    data: { passwordHash: await hashPassword(validated.data.password), sessionVersion: { increment: 1 } },
   });
+  await prisma.userSession.deleteMany({ where: { userId: confirmed.user.id } });
   await startSession(confirmed.user.id); // other devices are signed out; this one stays
   return { ok: true };
 }
@@ -92,7 +94,8 @@ export async function replaceAuthenticator(_state: AccountState, formData: FormD
 }
 
 export async function turnOffTwoStep(_state: AccountState, formData: FormData): Promise<AccountState> {
-  if ((await getSettings()).requireTwoStep) return { error: "Two-step sign-in is required for everyone, so it can't be turned off." };
+  const { role } = await verifySession();
+  if (needsTwoStep(role, (await getSettings()).requireTwoStep)) return { error: "Two-step sign-in is required for your account, so it can't be turned off." };
   const confirmed = await confirmAuthenticatorOwner(formData);
   if ("error" in confirmed) return { error: confirmed.error };
   await prisma.user.update({
@@ -102,6 +105,12 @@ export async function turnOffTwoStep(_state: AccountState, formData: FormData): 
   await startSession(confirmed.user.id);
   revalidatePath("/account");
   return { ok: true };
+}
+
+export async function signOutOtherDevices() {
+  const session = await verifySession();
+  await prisma.userSession.deleteMany({ where: { userId: session.userId, id: { not: session.sid ?? "" } } });
+  revalidatePath("/account");
 }
 
 export async function setEmailPreference(wanted: boolean) {

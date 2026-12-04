@@ -1,5 +1,6 @@
 import { createProject } from "@/app/actions/projects";
 import { ProjectForm } from "@/components/projects/project-form";
+import { clientScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ export default async function NewProjectPage({ searchParams }: { searchParams: P
   const { clientId } = await searchParams;
 
   const [clients, employees] = await Promise.all([
-    prisma.client.findMany({ where: { status: { not: "CHURNED" } }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: { status: { not: "CHURNED" }, AND: [clientScope(session)] }, orderBy: { name: "asc" } }),
     prisma.employee.findMany({
       where: { status: "ACTIVE" },
       orderBy: { firstName: "asc" },

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { KpiBoard } from "@/components/agency/kpi-board";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { clientScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { companyMetrics, formatMetric } from "@/lib/company-metrics";
 import { isMonthKey, monthKey, monthRange, shiftMonth } from "@/lib/content";
@@ -28,7 +29,7 @@ export default async function KpisPage({ searchParams }: { searchParams: Promise
     companyMetrics(shiftMonth(month, -1), money, leads),
     prisma.kpi.findMany({ where: { clientId: null }, include: { values: { orderBy: { periodStart: "desc" }, take: 6 } }, orderBy: { name: "asc" } }),
     prisma.client.findMany({
-      where: { status: "ACTIVE", ...(!manager && { OR: [{ teamLeaderId: session.employeeId }, { accountManagerId: session.employeeId }, { allocations: { some: { employeeId: session.employeeId } } }] }) },
+      where: { status: "ACTIVE", AND: [clientScope(session)] },
       include: {
         kpis: { include: { values: { where: { periodStart: { gte: start, lt: end } }, orderBy: { periodStart: "desc" } } } },
         ratings: { where: { weekStart: { gte: start, lt: end } } },

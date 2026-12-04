@@ -9,6 +9,7 @@ import { PostForm } from "@/components/content/post-form";
 import { StatusChip } from "@/components/content/status-chip";
 import { WorkflowPanel } from "@/components/content/workflow-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { postScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { EDITABLE_STATUSES, isReviewOverdue, parsePlatforms, PLATFORM_LABEL, type PostStatus } from "@/lib/content";
 import { awayNotes } from "@/lib/availability";
@@ -21,8 +22,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const session = await requireModule("content");
 
-  const post = await prisma.socialPost.findUnique({
-    where: { id },
+  const post = await prisma.socialPost.findFirst({
+    where: { id, AND: [postScope(session)] },
     include: {
       client: true,
       assignee: true,

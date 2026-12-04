@@ -1,5 +1,6 @@
 import { after, NextRequest } from "next/server";
 import { fetchMetaDetails, holdAdLead, keepIds, sameSecret, validMetaSignature } from "@/lib/ad-leads";
+import { readLimited } from "@/lib/read-body";
 
 // Meta's webhook for lead ads. Setup is checked with a GET; each lead arrives as a signed POST.
 export async function GET(request: NextRequest) {
@@ -14,8 +15,9 @@ export async function GET(request: NextRequest) {
 type Notice = { entry?: { changes?: { field?: string; value?: { leadgen_id?: string; form_id?: string } }[] }[] };
 
 export async function POST(request: NextRequest) {
-  const raw = await request.text();
-  if (raw.length > 500_000) return new Response("Too large", { status: 413 });
+  const bytes = await readLimited(request, 500_000);
+  if (!bytes) return new Response("Too large", { status: 413 });
+  const raw = bytes.toString("utf8");
   if (!validMetaSignature(raw, request.headers.get("x-hub-signature-256"))) return new Response("Bad signature", { status: 401 });
   let notice: Notice;
   try {

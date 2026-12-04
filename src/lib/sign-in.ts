@@ -1,12 +1,15 @@
 import "server-only";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { canSignIn } from "@/lib/account";
 import { dateOnly } from "@/lib/date";
+import { rememberDevice } from "@/lib/known-device";
 import { clearPendingLogin } from "@/lib/pending-login";
 import { prisma } from "@/lib/prisma";
 import { createSession, type Role } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
+import { needsTwoStep, sessionLimits } from "@/lib/sign-in-rules";
 
 /**
  * Last step, once every required factor has been checked by the caller: choose a new password if
@@ -15,10 +18,11 @@ import { getSettings } from "@/lib/settings";
 export async function completeSignIn(userId: string): Promise<never> {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { employee: true } });
   if (!user?.employee || !canSignIn(user)) redirect("/login");
-  if (!user.totpEnabledAt && (await getSettings()).requireTwoStep) redirect("/login");
+  if (!user.totpEnabledAt && needsTwoStep(user.role as Role, (await getSettings()).requireTwoStep)) redirect("/login");
   if (user.mustChangePassword) redirect("/login/new-password");
 
   await startSession(user.id);
+  await rememberDevice(user.id);
 
   // First login of the day is the employee's in-time; later logins never overwrite it.
   const today = dateOnly();
@@ -38,7 +42,12 @@ export async function completeSignIn(userId: string): Promise<never> {
 
 export async function startSession(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { employee: true } });
+  // Sign-ins that have run out are cleared as new ones are made.
+  const limits = sessionLimits(user.role as Role);
+  await prisma.userSession.deleteMany({ where: { userId, OR: [{ lastSeenAt: { lt: new Date(Date.now() - limits.idle) } }, { createdAt: { lt: new Date(Date.now() - limits.longest) } }] } });
+  const device = await prisma.userSession.create({ data: { userId, device: (await headers()).get("user-agent")?.slice(0, 180) ?? null } });
   await createSession({
+    sid: device.id,
     userId: user.id,
     employeeId: user.employee!.id,
     role: user.role as Role,

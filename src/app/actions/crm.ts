@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isOnClient } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { Service } from "@/lib/agency";
 import { fetchMetaDetails } from "@/lib/ad-leads";
@@ -11,13 +12,13 @@ import { workableLead } from "@/lib/crm";
 import { CONTACT_KINDS, SOURCES, STAGE_LABEL, STAGES } from "@/lib/crm-shared";
 import { requireRole } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
+import { formTicketProblem } from "@/lib/form-ticket";
 import { field, readForm } from "@/lib/forms";
 import { fromIstInput } from "@/lib/ist";
 import { websiteEnquiry } from "@/lib/lead-intake";
 import { financeIds } from "@/lib/finance";
 import { defaultOwner, leadOwner, openMatch, tidy } from "@/lib/leads";
 import { notify } from "@/lib/notify";
-import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 
@@ -36,7 +37,9 @@ const chosenServices = (formData: FormData) => {
 
 /** The public enquiry form. */
 export async function publicEnquiry(_s: CrmState, formData: FormData): Promise<CrmState> {
-  const result = await websiteEnquiry((key) => formData.get(key), formData.getAll("services").map(String));
+  const problem = formTicketProblem(formData.get("ticket"));
+  if (problem) return { error: problem };
+  const result = await websiteEnquiry((key) => formData.get(key), formData.getAll("services").map(String), "form");
   return "error" in result ? { error: result.error } : { ok: true };
 }
 
@@ -168,9 +171,10 @@ export async function convertLead(leadId: string) {
     if (!claimed.count) throw new Error("already converted");
     return created;
   });
-  await notify(await financeIds(), { type: "NEW_CLIENT", title: `New client: ${client.name}. Add billing details and send the retainer for approval.`, link: `/clients/${client.id}/billing` }, session.employeeId);
+  await notify(await financeIds(), { type: "NEW_CLIENT", title: `New client: ${client.name}. Set up its team, billing details and retainer.`, link: `/clients/${client.id}/billing` }, session.employeeId);
   refresh(leadId);
-  redirect(canManageClients(session.role) ? `/clients/${client.id}/onboarding` : `/clients/${client.id}`);
+  // Whoever isn't on the new client stays with the lead; an admin sets up its team.
+  redirect((await isOnClient(session, client.id)) ? `/clients/${client.id}/onboarding` : `/crm/${leadId}`);
 }
 
 export async function retryMetaLead(leadId: string): Promise<CrmState> {

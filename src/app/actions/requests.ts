@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requestScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { isWebAddress, RequestType } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
@@ -66,15 +67,15 @@ export async function moveRequest(requestId: string, _state: RequestState, formD
   if (!Object.hasOwn(STEPS, key)) return { error: "Unknown action." };
   const step = STEPS[key as keyof typeof STEPS];
 
-  const request = await prisma.workRequest.findUnique({ where: { id: requestId } });
+  const request = await prisma.workRequest.findFirst({ where: { id: requestId, AND: [requestScope(session)] }, include: { client: true } });
   if (!request) return { error: "Request not found." };
+  // Null for someone outside the client's team who was given, or raised, this one request.
   const a = await clientAccess(session, request.clientId);
-  if (!a) return { error: "Client not found." };
   const allowed =
     step.by === "assignee"
-      ? request.assigneeId === session.employeeId || a.canReview
+      ? request.assigneeId === session.employeeId || a?.canReview
       : // Nobody signs off their own work unless they lead the client.
-        a.canReview || (request.requestedById === session.employeeId && request.assigneeId !== session.employeeId);
+        a?.canReview || (request.requestedById === session.employeeId && request.assigneeId !== session.employeeId);
   if (!allowed) return { error: "You can't do that on this request." };
 
   const note = String(formData.get("note") ?? "").trim().slice(0, 2000);
@@ -90,8 +91,8 @@ export async function moveRequest(requestId: string, _state: RequestState, formD
   if (moved.count === 0) return { error: "This request has moved on. Reload the page." };
   await prisma.workNote.create({ data: { requestId, authorId: session.employeeId, body: note ? `${step.log}: ${note}` : step.log } });
 
-  const to = key === "submit" ? [a.client.teamLeaderId, request.requestedById] : [request.assigneeId, request.requestedById];
-  await notify(to, { type: "REQUEST", title: `${step.log}: ${request.title}`, body: a.client.name, link: `/requests/${requestId}` }, session.employeeId);
+  const to = key === "submit" ? [request.client.teamLeaderId, request.requestedById] : [request.assigneeId, request.requestedById];
+  await notify(to, { type: "REQUEST", title: `${step.log}: ${request.title}`, body: request.client.name, link: `/requests/${requestId}` }, session.employeeId);
   revalidatePath(`/requests/${requestId}`);
   revalidatePath("/requests");
   return { ok: true };
@@ -101,7 +102,7 @@ export async function addRequestNote(requestId: string, _state: RequestState, fo
   const session = await requireModule("requests");
   const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
   if (!body) return { error: "Write something first." };
-  const request = await prisma.workRequest.findUnique({ where: { id: requestId } });
+  const request = await prisma.workRequest.findFirst({ where: { id: requestId, AND: [requestScope(session)] } });
   const a = request && (await clientAccess(session, request.clientId));
   if (!request || !(a?.canWork || request.assigneeId === session.employeeId)) return { error: "You can't comment here." };
   await prisma.workNote.create({ data: { requestId, authorId: session.employeeId, body } });

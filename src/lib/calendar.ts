@@ -20,7 +20,7 @@ export function googleCalendarLink(e: { title: string; startsAt: Date; endsAt: D
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 
-const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\;").slice(0, 800);
+const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;").slice(0, 800);
 
 export function toIcs(events: { id: string; title: string; startsAt: Date; endsAt: Date; location: string | null; meetUrl: string | null; updated: Date }[], allDay: { id: string; title: string; date: Date }[] = []) {
   return [

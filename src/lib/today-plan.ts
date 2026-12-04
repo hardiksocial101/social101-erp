@@ -1,5 +1,6 @@
 import "server-only";
 
+import { projectScope } from "@/lib/client-scope";
 import { dateOnly, formatDate } from "@/lib/date";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -11,9 +12,7 @@ import { dueBucket } from "@/lib/tasks";
 export function taskProjectsWhere(session: SessionPayload) {
   return {
     status: { in: ["PLANNING", "ACTIVE"] },
-    ...(!canManageClients(session.role) && {
-      OR: [{ ownerId: session.employeeId }, { members: { some: { employeeId: session.employeeId } } }],
-    }),
+    AND: [canManageClients(session.role) ? projectScope(session) : { OR: [{ ownerId: session.employeeId }, { members: { some: { employeeId: session.employeeId } } }] }],
   };
 }
 

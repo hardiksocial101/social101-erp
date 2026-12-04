@@ -1,12 +1,16 @@
 import { ShootRequestForm } from "@/components/agency/work-forms";
 import { Card, CardContent } from "@/components/ui/card";
+import { prisma } from "@/lib/prisma";
+import { canRunProduction } from "@/lib/client-access";
 import { requireModule } from "@/lib/access";
-import { verifySession } from "@/lib/dal";
 import { workClients } from "@/lib/pickers";
 
 export default async function NewShootPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
-  await requireModule("shoots");
-  const clients = await workClients(await verifySession());
+  const session = await requireModule("shoots");
+  // The production head books shoots for any client.
+  const clients = (await canRunProduction(session))
+    ? (await prisma.client.findMany({ where: { status: { not: "CHURNED" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })).map((c) => ({ id: c.id, label: c.name }))
+    : await workClients(session);
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="page-title">Request a shoot</h1>

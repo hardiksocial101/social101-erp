@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { clientScope, ideaScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { payrollIds } from "@/lib/payroll-data";
 import { CLAIM_CATEGORIES } from "@/lib/claims";
@@ -14,6 +15,7 @@ import { sniffImageType } from "@/lib/images";
 import { fromIstInput } from "@/lib/ist";
 import { notify } from "@/lib/notify";
 import { rupees } from "@/lib/payroll";
+import { workClients } from "@/lib/pickers";
 import { prisma } from "@/lib/prisma";
 import { findTicket, STAFF_CATEGORIES, ticketHandlers } from "@/lib/tickets";
 
@@ -76,7 +78,7 @@ export async function submitClaim(_s: State, formData: FormData): Promise<State>
     data: {
       ...rest,
       spentOn: new Date(spentOn),
-      clientId: clientId && (await prisma.client.findUnique({ where: { id: clientId } })) ? clientId : null,
+      clientId: clientId && (await workClients(session, { billing: true })).some((c) => c.id === clientId) ? clientId : null,
       employeeId: session.employeeId,
       receiptName: file.name.slice(0, 150),
       receiptMime,
@@ -156,7 +158,8 @@ export async function addIdea(_s: State, formData: FormData): Promise<State> {
   const session = await requireModule("ideas");
   const v = readForm({ title: field.required(150, "Name the idea."), body: field.text(4000), clientId: field.text(40) }, formData);
   if (!v.ok) return { error: v.error };
-  const client = v.data.clientId ? await prisma.client.findUnique({ where: { id: v.data.clientId }, include: { allocations: true } }) : null;
+  const client = v.data.clientId ? await prisma.client.findFirst({ where: { id: v.data.clientId, AND: [clientScope(session)] }, include: { allocations: true } }) : null;
+  if (v.data.clientId && !client) return { error: "Choose a client you work on." };
   await prisma.idea.create({ data: { title: v.data.title, body: v.data.body || null, clientId: client?.id ?? null, authorId: session.employeeId } });
   if (client) {
     const strategists = client.allocations.filter((a) => a.jobRole === "BRAND_STRATEGIST").map((a) => a.employeeId);
@@ -170,7 +173,7 @@ export async function voteIdea(ideaId: string) {
   const session = await requireModule("ideas");
   const key = { ideaId, employeeId: session.employeeId };
   const removed = await prisma.ideaVote.deleteMany({ where: key });
-  if (removed.count === 0 && (await prisma.idea.findUnique({ where: { id: ideaId } }))) {
+  if (removed.count === 0 && (await prisma.idea.findFirst({ where: { id: ideaId, AND: [ideaScope(session)] } }))) {
     await prisma.ideaVote.upsert({ where: { ideaId_employeeId: key }, update: {}, create: key });
   }
   revalidatePath("/ideas");
@@ -179,7 +182,7 @@ export async function voteIdea(ideaId: string) {
 /** A strategist turns an idea into a draft post on a client's calendar. */
 export async function planIdea(ideaId: string, formData: FormData) {
   const session = await requireModule("ideas");
-  const idea = await prisma.idea.findUnique({ where: { id: ideaId } });
+  const idea = await prisma.idea.findFirst({ where: { id: ideaId, AND: [ideaScope(session)] } });
   const clientId = idea?.clientId ?? String(formData.get("clientId") ?? "");
   const date = String(formData.get("date") ?? "");
   const access = idea && clientId ? await clientAccess(session, clientId) : null;

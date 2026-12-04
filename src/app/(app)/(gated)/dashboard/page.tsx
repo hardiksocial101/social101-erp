@@ -112,7 +112,7 @@ export default async function DashboardPage() {
       </div>
 
       {session.role === "ADMIN" && <RetainerApprovals />}
-      {has("reminders") && <ReminderCard employeeId={session.employeeId} />}
+      {has("reminders") && <ReminderCard employeeId={session.employeeId} allowed={allowed} />}
       {has("leads") && <LeadsCard employeeId={session.employeeId} />}
       {has("content") && <ContentQueue session={session} />}
       {has("learning") && <LearningCard employeeId={session.employeeId} />}

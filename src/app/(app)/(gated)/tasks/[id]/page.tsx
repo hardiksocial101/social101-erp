@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CommentForm } from "@/components/tasks/comment-form";
 import { TaskEditForm } from "@/components/tasks/task-edit-form";
-import { requireModule } from "@/lib/access";
+import { projectScope, taskScope } from "@/lib/client-scope";
+import { canOpen, requireModule } from "@/lib/access";
 import { tagList } from "@/lib/work-tags";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
 import { awayNotes, leaveBetween, shortRange } from "@/lib/availability";
@@ -18,8 +19,8 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const session = await requireModule("tasks");
 
-  const task = await prisma.task.findUnique({
-    where: { id },
+  const task = await prisma.task.findFirst({
+    where: { id, AND: [taskScope(session)] },
     include: {
       project: { include: { client: true, members: { include: { employee: true } } } },
       assignees: { include: { employee: true } },
@@ -27,6 +28,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     },
   });
   if (!task) notFound();
+  const openProject = (await canOpen(session.role, "projects")) && Boolean(await prisma.project.count({ where: { id: task.projectId, AND: [projectScope(session)] } }));
   const away = await awayNotes();
   // Leave that falls between now and the due date eats into the time left for this task.
   const clashes = task.dueDate && task.status !== "DONE" && task.dueDate >= dateOnly() && task.assignees.length
@@ -41,9 +43,13 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <p className="text-sm text-neutral-500">
+          {openProject ? (
           <Link href={`/projects/${task.projectId}`} className="hover:underline">
-            {task.project.client.name} / {task.project.name}
-          </Link>
+              {task.project.client.name} / {task.project.name}
+            </Link>
+          ) : (
+            <span>{task.project.client.name} / {task.project.name}</span>
+          )}
         </p>
         <h1 className="page-title">{task.title}</h1>
         <div className="mt-2 flex items-center gap-3">

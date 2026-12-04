@@ -11,6 +11,7 @@ export type SessionPayload = {
   role: Role;
   name: string;
   version?: number; // must match the account's, or the session is over
+  sid?: string; // the signed-in device, see UserSession
 };
 
 const secretKey = process.env.SESSION_SECRET;

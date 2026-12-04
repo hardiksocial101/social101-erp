@@ -1,16 +1,18 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { canSignIn } from "@/lib/account";
 import { allowAttempt, clearAttempts, clientIp } from "@/lib/login-throttle";
+import { isKnownDevice } from "@/lib/known-device";
+import { checkAgainstNobody, checkPassword, hashPassword, isWeakHash } from "@/lib/password";
 import { clearPendingLogin, pendingAccount, setPendingLogin } from "@/lib/pending-login";
 import { prisma } from "@/lib/prisma";
 import { seal, unseal } from "@/lib/secret-box";
-import { deleteSession } from "@/lib/session";
+import { deleteSession, getSession, type Role } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { completeSignIn } from "@/lib/sign-in";
+import { needsTwoStep } from "@/lib/sign-in-rules";
 import { hashBackupCode, matchTotp, newBackupCodes, newTotpSecret } from "@/lib/totp";
 import { NewPasswordSchema } from "@/lib/validations/password";
 
@@ -35,20 +37,21 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
 
   const ip = await clientIp();
   const account = email.toLowerCase().slice(0, 120);
-  // The per-account limit still holds if someone fakes their IP address.
+  let user = await prisma.user.findUnique({ where: { email }, include: { employee: true } });
+  // The per-account limit still holds if someone fakes their IP address. A browser that has signed
+  // in to this account before has its own allowance, so strangers can't lock the owner out of it.
   const ownRules = [
     { key: `login:${account}:${ip.slice(0, 45)}`, limit: 5 },
-    { key: `login:${account}`, limit: 20 },
+    user && (await isKnownDevice(user.id)) ? { key: `login-device:${account}`, limit: 20 } : { key: `login:${account}`, limit: 20 },
   ];
   if (!(await allowAttempt([...ownRules, { key: `login-ip:${ip.slice(0, 45)}`, limit: 60 }]))) {
     return { error: TOO_MANY };
   }
 
-  let user = await prisma.user.findUnique({ where: { email }, include: { employee: true } });
-  if (!user?.employee || !canSignIn(user) || !(await bcrypt.compare(password, user.passwordHash))) {
-    return { error: "Invalid email or password." };
-  }
+  const right = user?.employee && canSignIn(user) ? await checkPassword(password, user.passwordHash) : await checkAgainstNobody(password);
+  if (!user || !right) return { error: "Invalid email or password." };
   await clearAttempts(ownRules);
+  if (isWeakHash(user.passwordHash)) await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
 
   // Emergency way back in for the owner after a lost phone and lost recovery codes. It needs access
   // to the hosting settings. Remove the setting as soon as the new phone is set up.
@@ -66,7 +69,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     await setPendingLogin({ ...pending, verified: false });
     redirect("/login/verify");
   }
-  if ((await getSettings()).requireTwoStep) {
+  if (needsTwoStep(user.role as Role, (await getSettings()).requireTwoStep)) {
     await prisma.user.update({ where: { id: user.id }, data: { totpPendingSecret: seal(newTotpSecret()) } });
     await setPendingLogin({ ...pending, verified: false });
     redirect("/login/authenticator");
@@ -164,14 +167,14 @@ export async function chooseNewPassword(_state: LoginState, formData: FormData):
 
   const validated = NewPasswordSchema.safeParse({ password: formData.get("password"), confirm: formData.get("confirm") });
   if (!validated.success) return { error: validated.error.issues[0]?.message };
-  if (await bcrypt.compare(validated.data.password, user.passwordHash)) {
+  if (await checkPassword(validated.data.password, user.passwordHash)) {
     return { error: "Choose a password different from the one you were given." };
   }
 
   const updated = await prisma.user.update({
     where: { id: user.id },
     data: {
-      passwordHash: await bcrypt.hash(validated.data.password, 10),
+      passwordHash: await hashPassword(validated.data.password),
       mustChangePassword: false,
       sessionVersion: { increment: 1 },
     },
@@ -181,6 +184,9 @@ export async function chooseNewPassword(_state: LoginState, formData: FormData):
 }
 
 export async function logout() {
+  // Ended here as well as in the browser, so a copied cookie stops working too.
+  const current = await getSession();
+  if (current?.sid) await prisma.userSession.deleteMany({ where: { id: current.sid } });
   await deleteSession();
   await clearPendingLogin();
   redirect("/login");

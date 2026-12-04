@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SERVICE_LABEL, Service } from "@/lib/agency";
 
-export function EnquiryForm({ tracking }: { tracking: Record<string, string> }) {
+export function EnquiryForm({ tracking, ticket }: { tracking: Record<string, string>; ticket: string }) {
   const [state, action, pending] = useActionState(publicEnquiry, undefined);
 
   // Tells a page that embeds this form, so it can count the conversion for ads.
@@ -21,6 +21,7 @@ export function EnquiryForm({ tracking }: { tracking: Record<string, string> }) 
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       {Object.entries(tracking).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+      <input type="hidden" name="ticket" value={ticket} />
       <input name="company_website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px]" />
       <Input name="name" required placeholder="Your name" aria-label="Your name" autoComplete="name" />
       <div className="grid gap-3 sm:grid-cols-2">

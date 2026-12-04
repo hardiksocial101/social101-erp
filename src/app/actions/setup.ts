@@ -1,9 +1,9 @@
 "use server";
 
 import { createHash, timingSafeEqual } from "node:crypto";
-import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { dateOnly } from "@/lib/date";
 import { allowAttempt, clientIp } from "@/lib/login-throttle";
@@ -43,7 +43,7 @@ export async function setupFirstAdmin(_state: SetupState, formData: FormData): P
     return { error: "The setup code is not correct." };
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await hashPassword(password);
   const today = dateOnly();
 
   await prisma.$transaction(async (tx) => {

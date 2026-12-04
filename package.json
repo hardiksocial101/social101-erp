@@ -7,7 +7,8 @@
     "build": "node scripts/copy-pdf-worker.mjs && node scripts/db-prepare.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "package": "sh scripts/package-deploy.sh"
+    "package": "sh scripts/package-deploy.sh",
+    "backup": "sh scripts/backup.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -57,5 +58,8 @@
   },
   "engines": {
     "node": ">=20.19"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
   }
 }

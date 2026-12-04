@@ -16,7 +16,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const ADJUSTABLE_ROLES = ROLES.filter((r) => r !== "ADMIN");
 
 /** Giving or removing these, or changing their sign-in details, is for admins alone. */
-export const PROTECTED_ROLES: Role[] = ["ADMIN", "ACCOUNTANT", "BD_EXECUTIVE"];
+export const PROTECTED_ROLES: Role[] = ["ADMIN", "HR", "ACCOUNTANT", "BD_EXECUTIVE"];
 
 const EVERYONE: Role[] = ["HR", "MANAGER", "EMPLOYEE", "ACCOUNTANT", "BD_EXECUTIVE"];
 const DELIVERY: Role[] = ["MANAGER", "EMPLOYEE"];
@@ -34,7 +34,7 @@ export const MODULES = {
 
   tasks: { label: "Tasks", group: "Client work", hint: "My tasks and task search", defaults: EVERYONE },
   projects: { label: "Projects", group: "Client work", hint: "Project boards", defaults: DELIVERY },
-  clients: { label: "Clients", group: "Client work", hint: "Client list, hub, brand kit, websites, SEO", defaults: EVERYONE },
+  clients: { label: "Clients", group: "Client work", hint: "Hub, brand kit, websites, SEO, for the person's own clients", defaults: EVERYONE },
   deliverables: { label: "Deliverables", group: "Client work", hint: "Monthly promises and progress", defaults: DELIVERY },
   content: { label: "Content", group: "Client work", hint: "Content calendar and approvals", defaults: DELIVERY },
   requests: { label: "Requests", group: "Client work", hint: "Design, video and copy requests", defaults: DELIVERY },
@@ -68,6 +68,10 @@ export const FIXED = {
 
 /** Narrower rules inside a module, listed in settings beside the ones above. */
 export const OTHER_RULES = [
+  { label: "Client records", who: "The client's team and admins", hint: "Accountants open any client's billing. A task, post, request or shoot given to someone stays visible to them" },
+  { label: "Saved client logins", who: "The client's brand strategist and admins", hint: "Seeing, adding and removing" },
+  { label: "Two-step sign-in", who: "Compulsory for Admin, HR and Accountant", hint: "Their sign-in also ends after an hour without activity" },
+  { label: "Giving the Admin, HR, Accountant or BD Executive role", who: "Admin only", hint: "Including changing those people's email or password" },
   { label: "Approving a retainer", who: "Admin only", hint: "A retainer the accountant enters applies only once an admin approves it" },
   { label: "Shoot costs", who: "Admin, Accountant and the production head", hint: "Seeing, adding and removing costs on a shoot" },
 ];

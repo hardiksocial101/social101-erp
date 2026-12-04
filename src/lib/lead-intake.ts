@@ -2,8 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 import { Service } from "@/lib/agency";
-import { takeEnquiry } from "@/lib/leads";
+import { leadPeople, takeEnquiry } from "@/lib/leads";
 import { allowAttempt, clientIp } from "@/lib/login-throttle";
+import { warnOnce } from "@/lib/warn";
 
 const text = (max: number) => z.string().trim().max(max).optional().default("");
 
@@ -28,12 +29,15 @@ const Form = z
 const KEYS = ["name", "phone", "email", "company", "city", "budget", "message", "utm_source", "utm_medium", "utm_campaign", "gclid", "fbclid", "page_url"] as const;
 
 /** One path for enquiries from our hosted form and from the company website. */
-export async function websiteEnquiry(get: (key: string) => unknown, services: string[]) {
+export async function websiteEnquiry(get: (key: string) => unknown, services: string[], channel: "form" | "api") {
   // A field people never see; only form-filling bots complete it.
   if (String(get("company_website") ?? "")) return { ok: true } as const;
   const ip = (await clientIp()).slice(0, 45);
-  // The company website forwards every enquiry from one server address, so the per-address limit is generous.
-  if (!(await allowAttempt([{ key: `lead:${ip}`, limit: 60 }, { key: "lead:all", limit: 300 }]))) {
+  // Our own form and the website's forwarding have separate allowances, so flooding one can't block
+  // the other. The website forwards everything from one server address, so that one is generous.
+  const limits = channel === "form" ? { each: 10, all: 150 } : { each: 120, all: 600 };
+  if (!(await allowAttempt([{ key: `lead-${channel}:${ip}`, limit: limits.each }, { key: `lead-${channel}:all`, limit: limits.all }]))) {
+    await warnOnce(`lead-${channel}`, await leadPeople().then((p) => p.map((x) => x.id)), "Enquiries are being turned away: too many in a short time", "/crm");
     return { error: "Too many enquiries from here. Please try again later." } as const;
   }
   const v = Form.safeParse(Object.fromEntries(KEYS.map((k) => [k, String(get(k) ?? "")])));

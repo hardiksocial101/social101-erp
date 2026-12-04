@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { seesAllClients } from "@/lib/client-scope";
+import { clientAccess } from "@/lib/client-access";
 import { allowedModules } from "@/lib/access";
 import { verifySession } from "@/lib/dal";
 import type { ModuleKey } from "@/lib/modules";
@@ -19,7 +21,11 @@ const TABS = [
 ] as const satisfies readonly (readonly [string, string, ModuleKey])[];
 
 export async function ClientHeader({ clientId, name, active }: { clientId: string; name: string; active: (typeof TABS)[number][0] }) {
-  const allowed = await allowedModules((await verifySession()).role);
+  const session = await verifySession();
+  const allowed = await allowedModules(session.role);
+  const a = await clientAccess(session, clientId, { billing: true });
+  // Someone here only for the money gets the billing tab alone.
+  const full = a && (a.onTeam || seesAllClients(session));
   return (
     <div className="space-y-4">
       <div>
@@ -27,7 +33,7 @@ export async function ClientHeader({ clientId, name, active }: { clientId: strin
         <h1 className="page-title mt-1 break-words">{name}</h1>
       </div>
       <nav className="flex flex-wrap gap-2">
-        {TABS.filter(([, , module]) => allowed.includes(module)).map(([path, label]) => (
+        {TABS.filter(([path, , module]) => allowed.includes(module) && (full || path === "/billing") && (path !== "/logins" || a?.canUseLogins)).map(([path, label]) => (
           <Link
             key={label}
             href={`/clients/${clientId}${path}`}

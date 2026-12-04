@@ -20,7 +20,7 @@ import { pendingRetainers } from "@/lib/retainers";
 export default async function BillingPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireModule("finance");
   const { id } = await params;
-  const a = await clientAccess(session, id);
+  const a = await clientAccess(session, id, { billing: true });
   if (!a) notFound();
   const admin = session.role === "ADMIN";
   const [pending, history, invoices, ledger, users] = await Promise.all([

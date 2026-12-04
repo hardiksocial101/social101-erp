@@ -16,6 +16,7 @@ import { readChanges, ROLE_LABEL, ROLES } from "@/lib/modules";
 import type { Role } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
+import { needsTwoStep } from "@/lib/sign-in-rules";
 
 export default async function SettingsPage() {
   const session = await requireRole(["ADMIN", "HR"]);
@@ -24,7 +25,7 @@ export default async function SettingsPage() {
     getSettings(),
     prisma.department.findMany({ include: { _count: { select: { employees: true } } }, orderBy: { name: "asc" } }),
     prisma.leaveType.findMany({ orderBy: { name: "asc" } }),
-    admin ? prisma.employee.findMany({ where: { status: { not: "EXITED" } }, include: { user: { select: { role: true } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }) : [],
+    admin ? prisma.employee.findMany({ where: { status: { not: "EXITED" } }, include: { user: { select: { role: true, totpEnabledAt: true } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }) : [],
   ]);
   const changes = readChanges(settings.moduleAccess);
   const meta = metaStatus();
@@ -79,7 +80,7 @@ export default async function SettingsPage() {
                 </p>
                 <ul className="divide-y">
                   {people.map((p) => (
-                    <RoleRow key={p.id} employeeId={p.id} name={`${p.firstName} ${p.lastName}`} detail={p.designation} role={p.user.role as Role} self={p.id === session.employeeId} />
+                    <RoleRow key={p.id} employeeId={p.id} name={`${p.firstName} ${p.lastName}`} detail={`${p.designation}${p.user.totpEnabledAt ? " · two-step on" : needsTwoStep(p.user.role as Role, settings.requireTwoStep) ? " · must set up two-step at next sign-in" : ""}`} role={p.user.role as Role} self={p.id === session.employeeId} />
                   ))}
                 </ul>
               </CardContent>

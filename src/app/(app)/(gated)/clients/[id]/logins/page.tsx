@@ -25,7 +25,7 @@ export default async function LoginsPage({ params }: { params: Promise<{ id: str
     <div className="max-w-3xl space-y-6">
       <ClientHeader clientId={id} name={a.client.name} active="/logins" />
       {!a.canUseLogins ? (
-        <p className="text-sm text-neutral-500">Only this client&apos;s team and admins can see saved logins.</p>
+        <p className="text-sm text-neutral-500">Saved logins are for this client&apos;s brand strategist and admins.</p>
       ) : (
         <>
           <Card>

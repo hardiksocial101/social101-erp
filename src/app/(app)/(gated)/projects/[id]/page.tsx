@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NewTaskForm } from "@/components/tasks/new-task-form";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
+import { projectScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { awayNotes } from "@/lib/availability";
 import { prisma } from "@/lib/prisma";
@@ -21,8 +22,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const session = await requireModule("projects");
   const today = dateOnly();
 
-  const project = await prisma.project.findUnique({
-    where: { id },
+  const project = await prisma.project.findFirst({
+    where: { id, AND: [projectScope(session)] },
     include: {
       client: true,
       owner: true,

@@ -1,7 +1,6 @@
 "use server";
 
 // Retainers, invoices, payments, the imported Tally ledger and client portal accounts. Admins and accountants only.
-import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireModule } from "@/lib/access";
@@ -11,6 +10,7 @@ import { requireRole, verifySession } from "@/lib/dal";
 import { field, readForm } from "@/lib/forms";
 import { rupees } from "@/lib/payroll";
 import { notify } from "@/lib/notify";
+import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { adminIds } from "@/lib/retainers";
 
@@ -19,7 +19,7 @@ type State = { error?: string; ok?: boolean; message?: string } | undefined;
 const DENIED = "Only the admin or accountant can change billing.";
 
 async function allowed(clientId: string) {
-  return Boolean((await clientAccess(await verifySession(), clientId))?.canSeeBilling);
+  return Boolean((await clientAccess(await verifySession(), clientId, { billing: true }))?.canSeeBilling);
 }
 
 const refresh = (clientId: string) => revalidatePath(`/clients/${clientId}/billing`);
@@ -192,7 +192,7 @@ export async function addPortalUser(clientId: string, _s: State, formData: FormD
   const v = readForm(PortalUserSchema, formData);
   if (!v.ok) return { error: v.error };
   if (await prisma.clientUser.findUnique({ where: { email: v.data.email } })) return { error: "That email already has a client account." };
-  await prisma.clientUser.create({ data: { clientId, name: v.data.name, email: v.data.email, passwordHash: await bcrypt.hash(v.data.password, 10) } });
+  await prisma.clientUser.create({ data: { clientId, name: v.data.name, email: v.data.email, passwordHash: await hashPassword(v.data.password) } });
   refresh(clientId);
   return { ok: true, message: "Account created. Send them the portal address and password separately. They must change it at first sign-in." };
 }
@@ -204,7 +204,7 @@ export async function resetPortalPassword(clientId: string, _s: State, formData:
   if (!v.ok) return { error: v.error };
   const result = await prisma.clientUser.updateMany({
     where: { id: v.data.userId, clientId },
-    data: { passwordHash: await bcrypt.hash(v.data.password, 10), mustChangePassword: true, sessionVersion: { increment: 1 } },
+    data: { passwordHash: await hashPassword(v.data.password), mustChangePassword: true, sessionVersion: { increment: 1 } },
   });
   refresh(clientId);
   return result.count ? { ok: true, message: "Password reset." } : { error: "Account not found." };

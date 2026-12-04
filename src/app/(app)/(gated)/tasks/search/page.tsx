@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { clientScope, taskScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { JOB_LABEL, JobRole } from "@/lib/agency";
 import { dateOnly, formatDate } from "@/lib/date";
@@ -17,7 +18,7 @@ import { tagList, TaskNature } from "@/lib/work-tags";
 type Search = Partial<Record<"q" | "status" | "priority" | "nature" | "role" | "tag" | "who" | "client" | "from" | "to", string>>;
 
 export default async function TaskSearchPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await requireModule("tasks");
+  const session = await requireModule("tasks");
   const s = await searchParams;
   const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v) : undefined);
   const q = s.q?.trim().slice(0, 100);
@@ -26,6 +27,7 @@ export default async function TaskSearchPage({ searchParams }: { searchParams: P
   const [tasks, people, clients] = await Promise.all([
     prisma.task.findMany({
       where: {
+        AND: [taskScope(session)],
         ...(q && { OR: [{ title: { contains: q } }, { description: { contains: q } }, { tags: { contains: q.toLowerCase() } }, { project: { name: { contains: q } } }] }),
         ...(s.status === "OPEN" ? { status: { not: "DONE" } } : s.status && { status: s.status }),
         ...(s.priority && { priority: s.priority }),
@@ -41,7 +43,7 @@ export default async function TaskSearchPage({ searchParams }: { searchParams: P
       take: 200,
     }),
     peopleOptions(),
-    prisma.client.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: clientScope(session), select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const today = dateOnly();
   const pick = (name: keyof Search, label: string, options: [string, string][]) => (

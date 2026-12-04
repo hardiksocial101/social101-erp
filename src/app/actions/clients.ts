@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { isOnClient, seesAllClients } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
@@ -44,7 +45,7 @@ function clientData(data: NonNullable<ReturnType<typeof parseClientForm>["data"]
 
 export async function createClient(_state: ClientActionState, formData: FormData): Promise<ClientActionState> {
   await requireModule("clients");
-  await requireClientManager();
+  const session = await requireClientManager();
 
   const validated = parseClientForm(formData);
   if (!validated.success) return { error: validated.error.issues[0]?.message ?? "Invalid input." };
@@ -68,15 +69,18 @@ export async function createClient(_state: ClientActionState, formData: FormData
     };
   }
 
+  const details = clientData(validated.data);
+  // Whoever adds a client is on it, unless they hand it to someone else.
+  if (!seesAllClients(session)) details.accountManagerId ??= session.employeeId;
   const client = await prisma.client.create({
     data: {
-      ...clientData(validated.data),
+      ...details,
       ...(contact ? { contacts: { create: { ...contact, isPrimary: true } } } : {}),
     },
   });
 
   revalidatePath("/clients");
-  redirect(`/clients/${client.id}/onboarding`);
+  redirect((await isOnClient(session, client.id)) ? `/clients/${client.id}/onboarding` : "/clients");
 }
 
 export async function updateClient(
@@ -85,7 +89,8 @@ export async function updateClient(
   formData: FormData
 ): Promise<ClientActionState> {
   await requireModule("clients");
-  await requireClientManager();
+  const session = await requireClientManager();
+  if (!(await isOnClient(session, clientId))) return { error: "You aren't on this client's team." };
 
   const validated = parseClientForm(formData);
   if (!validated.success) return { error: validated.error.issues[0]?.message ?? "Invalid input." };
@@ -94,7 +99,7 @@ export async function updateClient(
 
   revalidatePath("/clients");
   revalidatePath(`/clients/${clientId}`);
-  redirect(`/clients/${clientId}`);
+  redirect((await isOnClient(session, clientId)) ? `/clients/${clientId}` : "/clients");
 }
 
 export async function addClientContact(
@@ -103,7 +108,7 @@ export async function addClientContact(
   formData: FormData
 ): Promise<ClientActionState> {
   await requireModule("clients");
-  await requireClientManager();
+  if (!(await isOnClient(await requireClientManager(), clientId))) return { error: "You aren't on this client's team." };
 
   const validated = ClientContactSchema.safeParse({
     name: formData.get("name"),

@@ -28,7 +28,7 @@ export default async function PaymentsPage() {
   const [open, closed, clients] = await Promise.all([
     prisma.vendorRequest.findMany({ where: { ...scope, status: { in: ["PENDING", "APPROVED"] } }, select, orderBy: { dueDate: "asc" } }),
     prisma.vendorRequest.findMany({ where: { ...scope, status: { in: ["PAID", "REJECTED", "DONE"] } }, select, orderBy: { createdAt: "desc" }, take: 30 }),
-    workClients(session),
+    workClients(session, { billing: true }),
   ]);
   const total = open.reduce((s, r) => s + (r.kind === "PAYMENT" ? (r.amount ?? 0) : 0), 0);
   const nudgeable = (at: Date | null) => !at || at.getTime() < new Date().getTime() - 12 * 3600_000;

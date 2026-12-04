@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,6 +7,8 @@ import { AddContactForm } from "@/components/clients/add-contact-form";
 import { ClientHub } from "@/components/agency/client-hub";
 import { ClientHeader } from "@/components/agency/client-header";
 import { ClientApprovals } from "@/components/content/client-approvals";
+import { isFinanceRole } from "@/lib/modules";
+import { clientAccess } from "@/lib/client-access";
 import { allowedModules, requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { canManageClients, canSignOffContent } from "@/lib/permissions";
@@ -18,6 +20,12 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const session = await requireModule("clients");
   const canManage = canManageClients(session.role);
   const allowed = await allowedModules(session.role);
+
+  const a = await clientAccess(session, id);
+  if (!a) {
+    if (isFinanceRole(session.role)) redirect(`/clients/${id}/billing`);
+    notFound();
+  }
 
   const client = await prisma.client.findUnique({
     where: { id },

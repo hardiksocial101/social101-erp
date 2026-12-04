@@ -1,19 +1,18 @@
 import "server-only";
 
+import { clientScope } from "@/lib/client-scope";
 import { awayNotes } from "@/lib/availability";
 import { isFinanceRole } from "@/lib/modules";
-import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 
-/** Clients this person can raise work for: all of them for managers and accounts, otherwise the ones they're on. */
-export async function workClients(session: SessionPayload) {
-  const me = session.employeeId;
+/**
+ * Clients this person can raise work for: their own, or all of them for an admin. Screens about
+ * money pass `billing`, which lets accountants choose any client.
+ */
+export async function workClients(session: SessionPayload, { billing = false } = {}) {
   const clients = await prisma.client.findMany({
-    where: {
-      status: { not: "CHURNED" },
-      ...(!canManageClients(session.role) && !isFinanceRole(session.role) && { OR: [{ teamLeaderId: me }, { accountManagerId: me }, { allocations: { some: { employeeId: me } } }] }),
-    },
+    where: { status: { not: "CHURNED" }, AND: [billing && isFinanceRole(session.role) ? {} : clientScope(session)] },
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   });

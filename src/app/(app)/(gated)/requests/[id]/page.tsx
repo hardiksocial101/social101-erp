@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { NoteForm, RequestSteps } from "@/components/agency/work-forms";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requestScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { REQUEST_LABEL, REQUEST_STATUS, type RequestType } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
@@ -13,8 +14,8 @@ import { prisma } from "@/lib/prisma";
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await requireModule("requests");
-  const r = await prisma.workRequest.findUnique({
-    where: { id },
+  const r = await prisma.workRequest.findFirst({
+    where: { id, AND: [requestScope(session)] },
     include: { client: true, assignee: true, requestedBy: true, notes: { include: { author: true }, orderBy: { createdAt: "asc" } } },
   });
   if (!r) notFound();

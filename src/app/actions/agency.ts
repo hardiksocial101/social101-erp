@@ -110,7 +110,7 @@ const CredentialSchema = z.object({
 export async function addCredential(clientId: string, _state: AgencyState, formData: FormData): Promise<AgencyState> {
   await requireModule("clients");
   const a = await access(clientId);
-  if (!a?.canEditLogins) return { error: "Only the team leader, strategist or an admin can save logins." };
+  if (!a?.canEditLogins) return { error: "Only the client's brand strategist or an admin can save logins." };
   const v = CredentialSchema.safeParse({
     platform: formData.get("platform"),
     username: formData.get("username"),

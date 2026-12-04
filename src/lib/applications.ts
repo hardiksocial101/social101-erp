@@ -8,6 +8,10 @@ import { notify } from "@/lib/notify";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
+import { warnOnce } from "@/lib/warn";
+
+const MAX_RESUME_BYTES = 2 * 1024 * 1024;
+const DAILY_LIMIT = 100;
 
 const Application = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(100),
@@ -22,8 +26,15 @@ export async function receiveApplication(slug: string, formData: FormData, sourc
   // A field people never see; only form-filling bots complete it.
   if (String(formData.get("company_website") ?? "")) return { ok: true } as const;
   const ip = (await clientIp()).slice(0, 45);
-  if (!(await allowAttempt([{ key: `apply:${ip}`, limit: 10 }, { key: "apply:all", limit: 200 }]))) {
+  const website = source === "WEBSITE";
+  if (!(await allowAttempt([{ key: `apply:${ip}`, limit: website ? 40 : 5 }, { key: `apply-${source}:all`, limit: 30 }]))) {
     return { error: "Too many applications from here. Please try again later." } as const;
+  }
+  // However they arrive, a day's resumes can't fill the database.
+  if ((await prisma.candidate.count({ where: { createdAt: { gte: new Date(Date.now() - 86_400_000) }, source: { in: ["CAREERS_PAGE", "WEBSITE"] } } })) >= DAILY_LIMIT) {
+    const hr = await prisma.employee.findMany({ where: { user: { role: { in: ["HR", "ADMIN"] } } }, select: { id: true } });
+    await warnOnce("apply-day", hr.map((p) => p.id), "Job applications are paused: today's limit has been reached", "/hiring");
+    return { error: "We've had a lot of applications today. Please try again tomorrow." } as const;
   }
   const job = await prisma.jobOpening.findFirst({ where: { slug, status: "OPEN" } });
   if (!job) return { error: "This role is no longer open." } as const;
@@ -32,7 +43,7 @@ export async function receiveApplication(slug: string, formData: FormData, sourc
 
   const file = formData.get("resume");
   if (!(file instanceof File) || file.size === 0) return { error: "Attach your resume." } as const;
-  if (file.size > 4 * 1024 * 1024) return { error: "The resume must be 4 MB or smaller." } as const;
+  if (file.size > MAX_RESUME_BYTES) return { error: "The resume must be 2 MB or smaller." } as const;
   const resumeData = new Uint8Array(await file.arrayBuffer());
   const resumeMime = sniffDocumentType(resumeData, file.name);
   if (!resumeMime || resumeMime.startsWith("image/")) return { error: "Attach your resume as a PDF or Word file." } as const;

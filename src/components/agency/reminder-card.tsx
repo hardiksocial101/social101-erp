@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ModuleKey } from "@/lib/modules";
 import { remindersFor } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 
-export async function ReminderCard({ employeeId }: { employeeId: string }) {
-  const reminders = await remindersFor(employeeId);
+export async function ReminderCard({ employeeId, allowed }: { employeeId: string; allowed: ModuleKey[] }) {
+  // Only what the person can act on: each reminder opens a screen from one of these modules.
+  const needs = (link: string): ModuleKey => (link.startsWith("/client-reports") ? "client-reports" : link.startsWith("/content") ? "content" : "clients");
+  const reminders = (await remindersFor(employeeId)).filter((r) => allowed.includes(needs(r.link)));
   if (reminders.length === 0) return null;
   return (
     <Card className="ring-primary/30">

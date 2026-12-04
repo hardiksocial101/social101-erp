@@ -1,3 +1,4 @@
+import { postScope } from "@/lib/client-scope";
 import { fileResponse } from "@/lib/file-response";
 import { NextRequest } from "next/server";
 import { canOpen } from "@/lib/access";
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (media && !allowed) {
     const session = await getSession();
     const account = session?.userId ? await currentAccount(session) : null;
-    allowed = Boolean(account && (await canOpen(account.role, "content")));
+    allowed = Boolean(account && (await canOpen(account.role, "content")) && (await prisma.socialPost.count({ where: { id: media.postId, AND: [postScope(account)] } })));
   }
   // One answer for "missing" and "not yours", so ids can't be probed.
   if (!media || !allowed) return new Response("Not found", { status: 404 });

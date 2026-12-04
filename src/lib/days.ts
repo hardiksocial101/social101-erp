@@ -1,9 +1,11 @@
 import "server-only";
 
+import { clientScope } from "@/lib/client-scope";
 import { isMonthKey, monthRange } from "@/lib/content";
 import { dateOnly } from "@/lib/date";
 import { DAYS_LIST_VERSION, KIND_NAME, SECTOR_LABEL, sectorsForIndustry, standardDays, suits } from "@/lib/festivals";
 import { prisma } from "@/lib/prisma";
+import type { SessionPayload } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 
 /** Adds any missing standard days, and fills in sectors and ideas on ones that lack them. */
@@ -38,12 +40,12 @@ export type DayFilter = { month?: string; kind?: string; sector?: string; client
  * The list as filtered on screen and in the download. With a client chosen, days are narrowed to the
  * ones that suit their industry unless a sector is picked or everything is asked for.
  */
-export async function filteredDays(filter: DayFilter) {
+export async function filteredDays(filter: DayFilter, who: Pick<SessionPayload, "role" | "employeeId">) {
   await ensureDaysList();
   const today = dateOnly();
   const range = isMonthKey(filter.month) ? monthRange(filter.month) : { start: today, end: new Date(today.getTime() + 60 * 86_400_000) };
   const q = filter.q?.trim().slice(0, 80);
-  const client = filter.client ? await prisma.client.findUnique({ where: { id: filter.client }, select: { id: true, name: true, industry: true } }) : null;
+  const client = filter.client ? await prisma.client.findFirst({ where: { id: filter.client, AND: [clientScope(who)] }, select: { id: true, name: true, industry: true } }) : null;
   const industry = client ? sectorsForIndustry(client.industry) : [];
   const narrow = filter.sector && SECTOR_LABEL[filter.sector] ? [filter.sector] : filter.all ? [] : industry;
   const days = (

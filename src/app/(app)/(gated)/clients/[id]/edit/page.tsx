@@ -1,14 +1,16 @@
 import { notFound } from "next/navigation";
 import { updateClient } from "@/app/actions/clients";
 import { ClientForm } from "@/components/clients/client-form";
+import { isOnClient } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 
 export default async function EditClientPage({ params }: { params: Promise<{ id: string }> }) {
   await requireModule("clients");
-  await requireRole(["ADMIN", "HR", "MANAGER"]);
+  const session = await requireRole(["ADMIN", "HR", "MANAGER"]);
   const { id } = await params;
+  if (!(await isOnClient(session, id))) notFound();
 
   const [client, employees] = await Promise.all([
     prisma.client.findUnique({ where: { id } }),

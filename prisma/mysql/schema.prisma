@@ -95,8 +95,21 @@ model User {
 
   employee      Employee?
   notifications Notification[]
+  sessions      UserSession[]
 
   @@index([role])
+}
+
+// One row for each signed-in device. Deleting it ends that sign-in at once.
+model UserSession {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device     String? // what the browser called itself
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now()) // moved on by what the person does, not by background checks
+
+  @@index([userId])
 }
 
 model Department {

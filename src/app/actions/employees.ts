@@ -1,10 +1,13 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireModule } from "@/lib/access";
+import { sendMail } from "@/lib/mail";
 import { PROTECTED_ROLES } from "@/lib/modules";
+import { notify } from "@/lib/notify";
+import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
 import { JobRole } from "@/lib/agency";
@@ -35,7 +38,7 @@ function parseForm(formData: FormData) {
 }
 
 // These roles open money, leads or everything, so only an admin hands them out.
-const ADMIN_ONLY = "Only an admin can give or remove the Admin, Accountant or BD Executive role, or change those people's sign-in details.";
+const ADMIN_ONLY = "Only an admin can give or remove the Admin, HR, Accountant or BD Executive role, or change those people's sign-in details.";
 
 export async function createEmployee(_state: EmployeeFormState, formData: FormData): Promise<EmployeeFormState> {
   await requireModule("employees");
@@ -57,7 +60,7 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
     return { error: "A user with this email already exists." };
   }
 
-  const passwordHash = await bcrypt.hash(data.password, 10);
+  const passwordHash = await hashPassword(data.password);
 
   const employee = await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
@@ -130,7 +133,7 @@ export async function updateEmployee(
         role: data.role,
         // A password set by someone else must be replaced at the next sign-in, and ends current sessions.
         ...(data.password
-          ? { passwordHash: await bcrypt.hash(data.password, 10), mustChangePassword: true, sessionVersion: { increment: 1 } }
+          ? { passwordHash: await hashPassword(data.password), mustChangePassword: true, sessionVersion: { increment: 1 } }
           : {}),
       },
     });
@@ -153,6 +156,24 @@ export async function updateEmployee(
     });
   });
 
+  // Nobody's way in is changed without their knowing.
+  if (!isSelf && (data.password || data.email !== employee.user.email)) {
+    const what = data.password && data.email !== employee.user.email ? "sign-in email and password" : data.password ? "password" : "sign-in email";
+    const title = `${session.name} changed your ${what}`;
+    const body = "If you didn't expect this, tell an admin straight away.";
+    await notify([employeeId], { type: "SECURITY", title, body, link: "/account" });
+    if (data.email !== employee.user.email) {
+      const old = employee.user.email;
+      after(async () => {
+        try {
+          await sendMail({ to: old, subject: title, text: `${title}.\n\n${body}` });
+        } catch (error) {
+          console.error("Email not sent:", error instanceof Error ? error.message : error);
+        }
+      });
+    }
+  }
+
   revalidatePath("/employees");
   revalidatePath(`/employees/${employeeId}`);
   redirect(`/employees/${employeeId}`);
@@ -167,5 +188,6 @@ export async function resetAuthenticator(employeeId: string) {
     where: { id: employee.userId },
     data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, backupCodes: null, sessionVersion: { increment: 1 } },
   });
+  await notify([employeeId], { type: "SECURITY", title: `${session.name} reset your authenticator`, body: "If you didn't ask for this, tell an admin straight away.", link: "/account" });
   revalidatePath(`/employees/${employeeId}`);
 }

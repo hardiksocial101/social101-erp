@@ -12,6 +12,10 @@ const listeners = new Set<() => void>();
 export async function refreshChatOverview() {
   try {
     const res = await fetch("/api/chat/overview", { cache: "no-store" });
+    // The sign-in has ended (idle, signed out elsewhere, or reset): clear the screen.
+    // A full load on purpose: it also drops whatever the screen was holding.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    if (res.status === 401) window.location.assign("/session-ended");
     if (!res.ok) return;
     ({ channels, notifications } = await res.json());
     listeners.forEach((l) => l());

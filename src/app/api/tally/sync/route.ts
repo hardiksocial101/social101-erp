@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { readLimited } from "@/lib/read-body";
 import { refuseConnector } from "@/lib/tally-api";
 import { applyTally, syncRange } from "@/lib/tally-sync";
 import { decodeTally, readTally, type TallyData } from "@/lib/tally-xml";
@@ -20,8 +21,9 @@ function reply(encoded: unknown): TallyData | { error: string } {
 export async function POST(request: Request) {
   const refused = await refuseConnector(request);
   if (refused) return refused;
-  const text = await request.text();
-  if (text.length > LIMIT) return fail("The reply from Tally is too large. Choose a later start date under Tally sync.");
+  const bytes = await readLimited(request, LIMIT);
+  if (!bytes) return fail("The reply from Tally is too large. Choose a later start date under Tally sync.");
+  const text = bytes.toString("utf8");
   let body: { ledgers?: unknown; vouchers?: unknown };
   try {
     body = JSON.parse(text);

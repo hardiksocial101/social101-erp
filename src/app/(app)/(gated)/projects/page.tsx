@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { projectScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/permissions";
@@ -15,7 +16,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const activeFilter = (ProjectStatus as readonly string[]).includes(status ?? "") ? status : undefined;
 
   const projects = await prisma.project.findMany({
-    where: activeFilter ? { status: activeFilter } : undefined,
+    where: { ...(activeFilter && { status: activeFilter }), AND: [projectScope(session)] },
     include: {
       client: { select: { name: true } },
       owner: { select: { firstName: true, lastName: true } },

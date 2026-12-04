@@ -2,17 +2,19 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProgressList } from "@/components/agency/progress-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { myClientIds } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { isMonthKey, monthKey, monthRange, shiftMonth } from "@/lib/content";
 import { dateOnly } from "@/lib/date";
 import { deliverableProgress } from "@/lib/deliverables";
 
 export default async function DeliverablesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
-  await requireModule("deliverables");
+  const session = await requireModule("deliverables");
   const current = monthKey(dateOnly());
   const asked = (await searchParams).month;
   const month = isMonthKey(asked) ? asked : current;
-  const rows = await deliverableProgress(month);
+  const mine = await myClientIds(session);
+  const rows = (await deliverableProgress(month)).filter((r) => !mine || mine.has(r.clientId));
   const clients = [...new Map(rows.map((r) => [r.clientId, r.clientName]))];
   const label = monthRange(month).start.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const arrow = "grid size-9 place-items-center rounded-full border border-input bg-card hover:bg-accent";

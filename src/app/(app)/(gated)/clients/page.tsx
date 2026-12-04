@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { isFinanceRole } from "@/lib/modules";
+import { clientScope, myClientIds } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { canManageClients } from "@/lib/permissions";
@@ -10,7 +12,11 @@ import { humanize } from "@/lib/utils";
 export default async function ClientsPage() {
   const session = await requireModule("clients");
 
+  // Accountants list every client so they can bill them; everyone else sees their own.
+  const finance = isFinanceRole(session.role);
+  const mine = await myClientIds(session);
   const clients = await prisma.client.findMany({
+    where: finance ? {} : { AND: [clientScope(session)] },
     include: {
       accountManager: { select: { firstName: true, lastName: true } },
       _count: { select: { projects: true } },
@@ -45,7 +51,7 @@ export default async function ClientsPage() {
             {clients.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="font-medium">
-                  <Link href={`/clients/${c.id}`} className="hover:underline">
+                  <Link href={!mine || mine.has(c.id) ? `/clients/${c.id}` : `/clients/${c.id}/billing`} className="hover:underline">
                     {c.name}
                   </Link>
                 </TableCell>

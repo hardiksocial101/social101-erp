@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { holdAdLead, keepIds, sameSecret, settleAdLead } from "@/lib/ad-leads";
+import { readLimited } from "@/lib/read-body";
 
 type Payload = {
   lead_id?: string;
@@ -17,8 +18,9 @@ const reply = (status: number, message?: string) => Response.json(message ? { me
 export async function POST(request: NextRequest) {
   const expected = process.env.GOOGLE_LEADS_KEY;
   if (!expected) return reply(503, "Lead delivery is not switched on yet.");
-  const raw = await request.text();
-  if (raw.length > 100_000) return reply(413, "Too large.");
+  const bytes = await readLimited(request, 100_000);
+  if (!bytes) return reply(413, "Too large.");
+  const raw = bytes.toString("utf8");
   let body: Payload;
   try {
     body = JSON.parse(keepIds(raw)) as Payload;

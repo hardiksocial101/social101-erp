@@ -51,12 +51,12 @@ async function queueEmail(addresses: string[], n: Notice) {
   });
 }
 
-/** Who signs off a client's work: its team leader and account manager, or managers and admins if neither is set. */
+/** Who signs off a client's work: its team leader and account manager, or the admins if neither is set. */
 export async function contentSignOffIds(client: { accountManagerId: string | null; teamLeaderId: string | null }) {
   const named = [client.teamLeaderId, client.accountManagerId].filter((id): id is string => Boolean(id));
   if (named.length) return named;
   const managers = await prisma.employee.findMany({
-    where: { user: { role: { in: ["ADMIN", "MANAGER"] } } },
+    where: { user: { role: "ADMIN" } },
     select: { id: true },
   });
   return managers.map((m) => m.id);

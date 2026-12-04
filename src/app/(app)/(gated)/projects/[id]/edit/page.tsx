@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { updateProject } from "@/app/actions/projects";
 import { ProjectForm } from "@/components/projects/project-form";
+import { clientScope, projectScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { canManageProject } from "@/lib/permissions";
@@ -10,8 +11,8 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
   const session = await requireModule("projects");
 
   const [project, clients, employees] = await Promise.all([
-    prisma.project.findUnique({ where: { id }, include: { members: true } }),
-    prisma.client.findMany({ orderBy: { name: "asc" } }),
+    prisma.project.findFirst({ where: { id, AND: [projectScope(session)] }, include: { members: true } }),
+    prisma.client.findMany({ where: clientScope(session), orderBy: { name: "asc" } }),
     prisma.employee.findMany({
       where: { status: "ACTIVE" },
       orderBy: { firstName: "asc" },

@@ -49,7 +49,7 @@ const RULES = [
   { name: "weeklyReportPenalty", label: "Mark a day absent when the weekly report is missed", help: "That absence also reduces pay in payroll." },
   { name: "emailNotifications", label: "Email a copy of notifications", help: "Needs a sending mailbox set in the hosting settings." },
   { name: "birthdayWishes", label: "Wish people on their birthday", help: "Posts a message in #general on the day and tells the person." },
-  { name: "requireTwoStep", label: "Require two-step sign-in for everyone", help: "Off: each person chooses under My account. On: anyone without it, including you, is signed out and sets it up at next sign-in." },
+  { name: "requireTwoStep", label: "Require two-step sign-in for everyone", help: "Admins, HR and accountants always need it. On: everyone does, and anyone without it is signed out and sets it up at next sign-in." },
 ] as const;
 
 export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> & { minDailyTodos: number } }) {

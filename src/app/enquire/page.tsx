@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/brand/logo";
 import { EnquiryForm } from "@/components/crm/enquiry-form";
+import { newFormTicket } from "@/lib/form-ticket";
 
 export const metadata: Metadata = { title: "Work with Social101", description: "Tell us about your brand and what you need." };
 
@@ -19,7 +20,7 @@ export default async function EnquirePage({ searchParams }: { searchParams: Prom
           <h1 className="page-title">Let&apos;s talk about your <span className="accent-serif text-[1.2em]">brand</span></h1>
         </header>
       )}
-      <EnquiryForm tracking={tracking} />
+      <EnquiryForm tracking={tracking} ticket={newFormTicket()} />
     </div>
   );
 }

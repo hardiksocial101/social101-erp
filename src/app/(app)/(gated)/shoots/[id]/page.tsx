@@ -6,6 +6,7 @@ import { CostForm, FinishShootForm, ScheduleForm } from "@/components/agency/wor
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { shootScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { SHOOT_STATUS } from "@/lib/agency";
 import { canHandleShootCosts, canRunProduction } from "@/lib/client-access";
@@ -17,8 +18,8 @@ import { prisma } from "@/lib/prisma";
 export default async function ShootPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await requireModule("shoots");
-  const s = await prisma.shoot.findUnique({
-    where: { id },
+  const s = await prisma.shoot.findFirst({
+    where: { id, AND: [shootScope(session, await canRunProduction(session))] },
     include: { client: true, requestedBy: true, crew: { include: { employee: true } }, costs: true },
   });
   if (!s) notFound();

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { StatusChip } from "@/components/content/status-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { clientScope, postScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import {
   isMonthKey,
@@ -29,7 +30,7 @@ const chipOn = "border-primary bg-primary text-primary-foreground";
 const chipOff = "border-input bg-card text-neutral-600 hover:bg-accent";
 
 export default async function ContentPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await requireModule("content");
+  const session = await requireModule("content");
   const params = await searchParams;
   const today = dateOnly();
   const month = isMonthKey(params.month) ? params.month : monthKey(today);
@@ -39,20 +40,20 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const byClient = clientFilter ? { clientId: clientFilter } : {};
 
   await ensureDaysList();
-  const chosen = clientFilter ? await prisma.client.findUnique({ where: { id: clientFilter }, select: { industry: true } }) : null;
+  const chosen = clientFilter ? await prisma.client.findFirst({ where: { id: clientFilter, AND: [clientScope(session)] }, select: { industry: true } }) : null;
   // Festivals and national days, plus the special days that suit the client being viewed.
   const festivals = (await prisma.festival.findMany({ where: { date: { gte: start, lt: end } }, orderBy: [{ date: "asc" }, { name: "asc" }] }))
     .filter((f) => onCalendar(f, chosen ? sectorsForIndustry(chosen.industry) : undefined));
   const [clients, posts, waiting] = await Promise.all([
-    prisma.client.findMany({ where: { status: { not: "CHURNED" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: { status: { not: "CHURNED" }, AND: [clientScope(session)] }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.socialPost.findMany({
       // A status filter lists everything in that state; otherwise the chosen month is shown.
-      where: { ...byClient, ...(status ? { status } : { scheduledFor: { gte: start, lt: end } }) },
+      where: { ...byClient, ...(status ? { status } : { scheduledFor: { gte: start, lt: end } }), AND: [postScope(session)] },
       include: { client: { select: { name: true } } },
       orderBy: [{ scheduledFor: "asc" }, { scheduledTime: "asc" }],
     }),
     prisma.socialPost.findMany({
-      where: { ...byClient, status: { in: ["INTERNAL_REVIEW", "CLIENT_REVIEW", "CHANGES_REQUESTED", "REJECTED"] } },
+      where: { ...byClient, status: { in: ["INTERNAL_REVIEW", "CLIENT_REVIEW", "CHANGES_REQUESTED", "REJECTED"] }, AND: [postScope(session)] },
       select: { status: true, reviewDueAt: true },
     }),
   ]);

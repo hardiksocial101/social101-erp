@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { reportScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { AREA_LABEL } from "@/lib/agency";
 import { formatDate } from "@/lib/date";
@@ -8,10 +9,10 @@ import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
 
 export default async function ClientReportsPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
-  await requireModule("client-reports");
+  const session = await requireModule("client-reports");
   const { client } = await searchParams;
   const reports = await prisma.clientReport.findMany({
-    where: client ? { clientId: client } : {},
+    where: { ...(client && { clientId: client }), AND: [reportScope(session)] },
     include: { client: { select: { name: true } }, createdBy: true },
     orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }],
     take: 100,

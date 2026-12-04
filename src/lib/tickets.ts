@@ -58,8 +58,8 @@ export async function ticketHandlers(audience: string, clientId: string | null, 
   const strategists = audience === "STRATEGIST" ? client.allocations.filter((a) => a.jobRole === "BRAND_STRATEGIST").map((a) => a.employeeId) : [];
   const named = [...strategists, client.teamLeaderId, client.accountManagerId].filter((x): x is string => Boolean(x));
   if (named.length) return [...new Set(named)];
-  // Nobody allocated yet: it goes to the managers rather than nowhere.
-  const managers = await prisma.employee.findMany({ where: { user: { role: { in: ["ADMIN", "MANAGER"] } } }, select: { id: true } });
+  // Nobody allocated yet: it goes to the admins rather than nowhere.
+  const managers = await prisma.employee.findMany({ where: { user: { role: "ADMIN" } }, select: { id: true } });
   return managers.map((m) => m.id);
 }
 

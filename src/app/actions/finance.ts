@@ -58,7 +58,7 @@ export async function createVendorRequest(_s: State, formData: FormData): Promis
   if (v.data.kind === "PAYMENT" && !amount) return { error: "Enter the amount to pay." };
   const bill = await attachment(formData);
   if ("error" in bill) return { error: bill.error };
-  const clientId = (await workClients(session)).some((c) => c.id === v.data.clientId) ? v.data.clientId : null;
+  const clientId = (await workClients(session, { billing: true })).some((c) => c.id === v.data.clientId) ? v.data.clientId : null;
 
   const request = await prisma.vendorRequest.create({
     data: {

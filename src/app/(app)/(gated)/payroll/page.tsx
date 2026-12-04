@@ -77,7 +77,7 @@ export default async function PayrollPage() {
       </div>
 
       <Tabs defaultValue="runs">
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-2xl *:flex-none *:px-3 *:py-1.5 group-data-horizontal/tabs:h-auto">
           <TabsTrigger value="runs">Pay runs</TabsTrigger>
           <TabsTrigger value="salaries">Salaries</TabsTrigger>
           <TabsTrigger value="rules">Deductions</TabsTrigger>

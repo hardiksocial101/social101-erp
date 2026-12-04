@@ -1,16 +1,17 @@
 import { createPost } from "@/app/actions/content";
 import { PostForm } from "@/components/content/post-form";
 import { Card, CardContent } from "@/components/ui/card";
+import { clientScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { awayNotes } from "@/lib/availability";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewPostPage({ searchParams }: { searchParams: Promise<{ client?: string; date?: string }> }) {
-  await requireModule("content");
+  const session = await requireModule("content");
   const { client, date } = await searchParams;
   const away = await awayNotes();
   const [clients, employees] = await Promise.all([
-    prisma.client.findMany({ where: { status: { not: "CHURNED" } }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: { status: { not: "CHURNED" }, AND: [clientScope(session)] }, orderBy: { name: "asc" } }),
     prisma.employee.findMany({ where: { status: { not: "EXITED" } }, orderBy: { firstName: "asc" } }),
   ]);
 

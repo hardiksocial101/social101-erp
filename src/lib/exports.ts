@@ -1,5 +1,6 @@
 import "server-only";
 
+import { clientScope, taskScope } from "@/lib/client-scope";
 import { CLIENT_ROLES, JOB_LABEL, JobRole, SERVICE_LABEL, Service } from "@/lib/agency";
 import { allocationSheet, SHORT_ROLE } from "@/lib/allocation";
 import { grade, periodRange, scorecards } from "@/lib/appraisal";
@@ -73,6 +74,7 @@ export const EXPORTS: Record<string, ExportInfo> = {
       const month = monthKey(to);
       const [clients, progress] = await Promise.all([
         prisma.client.findMany({
+          where: money ? {} : { AND: [clientScope(who)] },
           include: {
             services: true, teamLeader: true, accountManager: true, allocations: { include: { employee: true } },
             ratings: { where: { weekStart: { gte: from, lte: to } } },
@@ -107,7 +109,7 @@ export const EXPORTS: Record<string, ExportInfo> = {
     rows: async (who, { from, to }) => {
       const today = dateOnly();
       const tasks = await prisma.task.findMany({
-        where: { dueDate: { gte: from, lte: to }, ...(!managers(who) && { assignees: { some: { employeeId: who.employeeId } } }) },
+        where: { dueDate: { gte: from, lte: to }, AND: [managers(who) ? taskScope(who) : { assignees: { some: { employeeId: who.employeeId } } }] },
         include: { project: { include: { client: true } }, assignees: { include: { employee: true } }, createdBy: true },
         orderBy: { dueDate: "asc" },
       });

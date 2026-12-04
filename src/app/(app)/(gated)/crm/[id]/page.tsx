@@ -6,6 +6,7 @@ import { ActivityForm, LeadForm, RetryMeta, StageForm } from "@/components/crm/f
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isOnClient } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { SERVICE_LABEL, Service } from "@/lib/agency";
 import { workableLead } from "@/lib/crm";
@@ -95,7 +96,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <Button type="submit" variant="outline">Assign</Button>
               </form>
               {lead.stage === "WON" && (lead.clientId ? (
-                <Link href={`/clients/${lead.clientId}`} className="block font-semibold text-primary hover:underline">Open the client</Link>
+                (await isOnClient(session, lead.clientId)) ? <Link href={`/clients/${lead.clientId}`} className="block font-semibold text-primary hover:underline">Open the client</Link> : <p className="text-neutral-500">Now a client. An admin sets up its team.</p>
               ) : (
                 <form action={convertLead.bind(null, id)}><Button type="submit">Make them a client</Button></form>
               ))}

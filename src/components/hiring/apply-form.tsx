@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-export function ApplyForm({ slug }: { slug: string }) {
+export function ApplyForm({ slug, ticket }: { slug: string; ticket: string }) {
   const [state, action, pending] = useActionState(apply.bind(null, slug), undefined);
   if (state?.ok) return <p role="status" className="py-6 text-center font-semibold text-success">{state.message}</p>;
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       <h2 className="text-lg font-semibold">Apply</h2>
+      <input type="hidden" name="ticket" value={ticket} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Input name="name" required placeholder="Full name" aria-label="Full name" autoComplete="name" />
         <Input name="email" type="email" required placeholder="Email" aria-label="Email" autoComplete="email" />
@@ -20,7 +21,7 @@ export function ApplyForm({ slug }: { slug: string }) {
       </div>
       <Textarea name="message" rows={4} placeholder="Why you?" aria-label="Message" />
       <label className="block text-sm">
-        <span className="mb-1 block font-medium">Resume (PDF or Word, up to 4 MB)</span>
+        <span className="mb-1 block font-medium">Resume (PDF or Word, up to 2 MB)</span>
         <input type="file" name="resume" required accept=".pdf,.docx" className="max-w-full text-sm" />
       </label>
       {/* Hidden from people; catches bots. */}

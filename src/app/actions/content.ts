@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { clientScope, postScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { EDITABLE_STATUSES, MAX_IMAGE_BYTES, MAX_IMAGES_PER_POST, type PostStatus } from "@/lib/content";
 import { verifySession } from "@/lib/dal";
@@ -9,6 +10,7 @@ import { sniffImageType } from "@/lib/images";
 import { contentSignOffIds, notify } from "@/lib/notify";
 import { canEditPost, canSignOffContent } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import type { SessionPayload } from "@/lib/session";
 import { newReviewToken } from "@/lib/review-link";
 import { ApprovalRulesSchema, NoteSchema, PostFormSchema, PublishedUrlSchema } from "@/lib/validations/content";
 
@@ -35,8 +37,8 @@ async function validAssignee(id: string) {
   return employee?.id ?? null;
 }
 
-async function loadPost(postId: string) {
-  return prisma.socialPost.findUnique({ where: { id: postId }, include: { client: true } });
+async function loadPost(session: SessionPayload, postId: string) {
+  return prisma.socialPost.findFirst({ where: { id: postId, AND: [postScope(session)] }, include: { client: true } });
 }
 
 function refresh(postId: string) {
@@ -50,7 +52,7 @@ export async function createPost(_state: ContentActionState, formData: FormData)
   const validated = parsePost(formData);
   if (!validated.success) return { error: validated.error.issues[0]?.message ?? "Invalid input." };
 
-  const client = await prisma.client.findUnique({ where: { id: String(formData.get("clientId") ?? "") } });
+  const client = await prisma.client.findFirst({ where: { id: String(formData.get("clientId") ?? ""), AND: [clientScope(session)] } });
   if (!client) return { error: "Pick a client." };
 
   const { platforms, scheduledFor, scheduledTime, assetUrl, assigneeId, ...rest } = validated.data;
@@ -74,7 +76,7 @@ export async function createPost(_state: ContentActionState, formData: FormData)
 
 export async function updatePost(postId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
   const session = await requireModule("content");
-  const post = await loadPost(postId);
+  const post = await loadPost(session, postId);
   if (!post) return { error: "Post not found." };
   if (!canEditPost(session, post)) return { error: "You can't edit this post." };
 
@@ -101,7 +103,7 @@ export async function updatePost(postId: string, _state: ContentActionState, for
 
 export async function addImage(postId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
   const session = await requireModule("content");
-  const post = await loadPost(postId);
+  const post = await loadPost(session, postId);
   if (!post) return { error: "Post not found." };
   if (!canEditPost(session, post)) return { error: "You can't edit this post." };
 
@@ -136,7 +138,7 @@ export async function addImage(postId: string, _state: ContentActionState, formD
 
 export async function removeImage(postId: string, mediaId: string) {
   const session = await requireModule("content");
-  const post = await loadPost(postId);
+  const post = await loadPost(session, postId);
   if (!post || !canEditPost(session, post)) return { error: "You can't edit this post." };
 
   await prisma.$transaction(async (tx) => {
@@ -174,8 +176,8 @@ export async function movePost(
   const rule = Object.hasOwn(STEPS, step) ? STEPS[step] : null;
   if (!rule) return { error: "Unknown action." };
 
-  const post = await prisma.socialPost.findUnique({
-    where: { id: postId },
+  const post = await prisma.socialPost.findFirst({
+    where: { id: postId, AND: [postScope(session)] },
     include: { client: true, _count: { select: { media: true } } },
   });
   if (!post) return { error: "Post not found." };
@@ -228,7 +230,7 @@ export async function movePost(
 
 export async function addPostComment(postId: string, _state: ContentActionState, formData: FormData): Promise<ContentActionState> {
   const session = await requireModule("content");
-  const post = await loadPost(postId);
+  const post = await loadPost(session, postId);
   if (!post) return { error: "Post not found." };
 
   const body = NoteSchema.safeParse(formData.get("body") ?? "");
@@ -247,7 +249,7 @@ export async function addPostComment(postId: string, _state: ContentActionState,
 
 export async function deletePost(postId: string) {
   const session = await requireModule("content");
-  const post = await loadPost(postId);
+  const post = await loadPost(session, postId);
   if (!post) return { error: "Post not found." };
   if (!canSignOffContent(session, post.client) && post.createdById !== session.employeeId) {
     return { error: "You can't delete this post." };
@@ -261,7 +263,7 @@ export async function deletePost(postId: string) {
 
 async function signOffClient(clientId: string) {
   const session = await verifySession();
-  const client = await prisma.client.findUnique({ where: { id: clientId } });
+  const client = await prisma.client.findFirst({ where: { id: clientId, AND: [clientScope(session)] } });
   return client && canSignOffContent(session, client) ? { session, client } : null;
 }
 

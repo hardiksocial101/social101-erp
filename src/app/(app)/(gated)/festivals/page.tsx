@@ -22,7 +22,7 @@ const monthName = (key: string) => monthRange(key).start.toLocaleDateString("en-
 export default async function FestivalsPage({ searchParams }: { searchParams: Promise<DayFilter> }) {
   const session = await requireModule("festivals");
   const filter = await searchParams;
-  const { days, client, industry, narrow } = await filteredDays(filter);
+  const { days, client, industry, narrow } = await filteredDays(filter, session);
   const clients = await workClients(session);
   const plan = client && clients.some((c) => c.id === client.id) ? client : null;
   const posts = plan ? await prisma.socialPost.findMany({ where: { clientId: plan.id, scheduledFor: { in: days.map((d) => d.date) } }, select: { title: true, scheduledFor: true } }) : [];

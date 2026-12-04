@@ -7,6 +7,7 @@ import { requireModule } from "@/lib/access";
 import { receiveApplication } from "@/lib/applications";
 import { field, readForm } from "@/lib/forms";
 import { slugify, Stage } from "@/lib/hiring";
+import { formTicketProblem } from "@/lib/form-ticket";
 import { prisma } from "@/lib/prisma";
 import { EmploymentType } from "@/lib/validations/employee";
 
@@ -65,6 +66,8 @@ export async function deleteCandidate(candidateId: string) {
 
 /** Public: the form on our careers page. */
 export async function apply(slug: string, _s: State, formData: FormData): Promise<State> {
+  const problem = formTicketProblem(formData.get("ticket"));
+  if (problem) return { error: problem };
   const result = await receiveApplication(slug, formData, "CAREERS_PAGE");
   return "error" in result ? { error: result.error } : { ok: true, message: "Thank you. Your application has been received." };
 }
