@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { saveAppraisalRules } from "@/app/actions/appraisals";
+import { ActionForm } from "@/components/agency/action-form";
 import { removeDepartment } from "@/app/actions/settings";
 import { CompanyForm, DepartmentForm, LeaveTypeForm, TestEmailButton, WorkRulesForm } from "@/components/settings/forms";
 import { Button } from "@/components/ui/button";
@@ -54,6 +56,22 @@ export default async function SettingsPage() {
             <Card>
               <CardContent>
                 <WorkRulesForm values={settings} />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Appraisal scoring</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ActionForm action={saveAppraisalRules} submit="Save scoring" fields={[
+                  { name: "officeStart", label: "Office starts at", type: "time", defaultValue: settings.officeStart, required: true },
+                  { name: "graceMinutes", label: "Grace time (minutes)", type: "number", defaultValue: settings.graceMinutes, required: true },
+                  { name: "weightPunctuality", label: "Weight: punctuality", type: "number", defaultValue: settings.weightPunctuality, required: true },
+                  { name: "weightProductivity", label: "Weight: productivity", type: "number", defaultValue: settings.weightProductivity, required: true },
+                  { name: "weightClientRating", label: "Weight: client rating", type: "number", defaultValue: settings.weightClientRating, required: true },
+                  { name: "weightTeamwork", label: "Weight: helping each other", type: "number", defaultValue: settings.weightTeamwork, required: true },
+                  { name: "weightIdeas", label: "Weight: ideas", type: "number", defaultValue: settings.weightIdeas, required: true },
+                ]} />
               </CardContent>
             </Card>
             <Card>

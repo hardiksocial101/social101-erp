@@ -12,6 +12,14 @@ export type DailyProductivity = {
   score: number; // 0-100
 };
 
+/** One day's score: the share of the to-do list finished, halved when no report was sent. */
+export function scoreDay(todo: { submittedAt: Date | null; items: { completed: boolean }[] } | undefined, reportSubmitted: boolean) {
+  const total = todo?.items.length ?? 0;
+  const done = todo?.items.filter((i) => i.completed).length ?? 0;
+  const todoCompletionRate = todo?.submittedAt && total > 0 ? Math.round((done / total) * 100) : 0;
+  return { todoCompletionRate, score: reportSubmitted ? todoCompletionRate : Math.round(todoCompletionRate * 0.5) };
+}
+
 /** Computes a per-workday productivity score from todo completion + report submission. Read-only/derived, not stored. */
 export async function getDailyProductivity(employeeId: string, from: Date, to: Date): Promise<DailyProductivity[]> {
   const [todoLists, reports] = await Promise.all([
@@ -35,13 +43,8 @@ export async function getDailyProductivity(employeeId: string, from: Date, to: D
     if (isWorkday(cursor)) {
       const todo = todoByDate.get(cursor.getTime());
       const todoSubmitted = Boolean(todo?.submittedAt);
-      const completed = todo?.items.filter((i) => i.completed).length ?? 0;
-      const total = todo?.items.length ?? 0;
-      const todoCompletionRate = todoSubmitted && total > 0 ? Math.round((completed / total) * 100) : 0;
       const reportSubmitted = reportDates.has(cursor.getTime());
-
-      let score = todoSubmitted ? todoCompletionRate : 0;
-      if (!reportSubmitted) score = Math.round(score * 0.5);
+      const { todoCompletionRate, score } = scoreDay(todo, reportSubmitted);
 
       days.push({ date: new Date(cursor), todoSubmitted, todoCompletionRate, reportSubmitted, score });
     }

@@ -8,6 +8,7 @@ const TABS = [
   ["/onboarding", "Onboarding"],
   ["/team", "Team"],
   ["/targets", "Deliverables"],
+  ["/kpis", "KPIs"],
   ["/brand", "Brand kit"],
   ["/web", "Websites"],
   ["/seo", "SEO"],

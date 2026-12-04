@@ -77,12 +77,14 @@ const navGroups = [
       { href: "/payroll", label: "Payroll", icon: Wallet },
       { href: "/documents", label: "Documents", icon: FileCheck2 },
       { href: "/reimbursements", label: "Reimbursements", icon: Receipt },
+      { href: "/appraisals", label: "Appraisals", icon: Trophy },
       { href: "/support", label: "Support", icon: LifeBuoy },
     ],
   },
   {
     title: "Insights",
     items: [
+      { href: "/kpis", label: "KPIs", icon: Target },
       { href: "/reports", label: "Reports", icon: FileText },
       { href: "/productivity", label: "Productivity", icon: TrendingUp },
     ],
