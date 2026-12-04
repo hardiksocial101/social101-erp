@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { KINDS, SECTORS } from "@/lib/festivals";
+import { bound } from "@/lib/bound-action";
 
 type Values = { name: string; date: string; kind: string; note: string; sectors: string[]; check: boolean };
 
 export function DayForm({ dayId, values, resetKey }: { dayId: string | null; values: Values; resetKey?: number }) {
-  const [state, action, pending] = useActionState(saveDay.bind(null, dayId), undefined);
+  const [state, action, pending] = useActionState(bound(saveDay, dayId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
       <div key={resetKey} className="space-y-4">

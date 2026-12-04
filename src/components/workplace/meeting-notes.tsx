@@ -5,10 +5,11 @@ import { createFollowUps, generateNotes } from "@/app/actions/calendar";
 import { selectClass } from "@/components/agency/ui";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { bound } from "@/lib/bound-action";
 
 export function MeetingNotes({ eventId, summary, hasTranscript, ai, clients }: { eventId: string; summary: string | null; hasTranscript: boolean; ai: boolean; clients: { id: string; label: string }[] }) {
-  const [made, write, writing] = useActionState(generateNotes.bind(null, eventId), undefined);
-  const [tasked, createTasks, creating] = useActionState(createFollowUps.bind(null, eventId), undefined);
+  const [made, write, writing] = useActionState(bound(generateNotes, eventId), undefined);
+  const [tasked, createTasks, creating] = useActionState(bound(createFollowUps, eventId), undefined);
   const items = summary?.split("\nAction items\n")[1]?.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2)) ?? [];
 
   return (

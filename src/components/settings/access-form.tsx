@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ADJUSTABLE_ROLES, FIXED, MODULE_GROUPS, MODULES, OTHER_RULES, ROLE_LABEL, ROLES, roleCan, type AccessChanges, type AdjustableKey } from "@/lib/modules";
 import type { Role } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { bound } from "@/lib/bound-action";
 
 function Feedback({ state }: { state: { error?: string; ok?: boolean; message?: string } | undefined }) {
   if (state?.error) return <p role="alert" className="text-sm text-destructive">{state.error}</p>;
@@ -87,7 +88,7 @@ export function AccessForm({ changes }: { changes: AccessChanges }) {
 }
 
 export function RoleRow({ employeeId, name, detail, role, self }: { employeeId: string; name: string; detail: string; role: Role; self: boolean }) {
-  const [state, action, pending] = useActionState(setUserRole.bind(null, employeeId), undefined);
+  const [state, action, pending] = useActionState(bound(setUserRole, employeeId), undefined);
   return (
     <li className="py-2.5">
       <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-wrap items-center justify-between gap-3 text-sm">

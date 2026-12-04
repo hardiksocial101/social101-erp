@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RATING_FACES } from "@/lib/ratings";
+import { bound } from "@/lib/bound-action";
 
 function Feedback({ state }: { state: VoiceState }) {
   if (state?.error) return <p role="alert" className="text-sm text-destructive">{state.error}</p>;
@@ -31,7 +32,7 @@ function Meter({ name, label, required }: { name: string; label: string; require
 }
 
 export function RatingForm({ token, fields }: { token: string | null; fields: { key: string; label: string }[] }) {
-  const [state, action, pending] = useActionState(submitRating.bind(null, token), undefined);
+  const [state, action, pending] = useActionState(bound(submitRating, token), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       {token && <Input name="name" required maxLength={80} placeholder="Your name" aria-label="Your name" />}
@@ -45,7 +46,7 @@ export function RatingForm({ token, fields }: { token: string | null; fields: { 
 }
 
 export function ClientSupportForm({ token }: { token: string | null }) {
-  const [state, action, pending] = useActionState(submitClientTicket.bind(null, token), undefined);
+  const [state, action, pending] = useActionState(bound(submitClientTicket, token), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       {token && <Input name="name" required maxLength={80} placeholder="Your name" aria-label="Your name" />}
@@ -71,7 +72,7 @@ export function ClientSupportForm({ token }: { token: string | null }) {
 }
 
 export function ClientReplyForm({ ticketId }: { ticketId: string }) {
-  const [state, action, pending] = useActionState(replyAsClient.bind(null, ticketId), undefined);
+  const [state, action, pending] = useActionState(bound(replyAsClient, ticketId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-2">
       <Textarea name="body" required rows={3} maxLength={5000} placeholder="Reply" aria-label="Reply" />

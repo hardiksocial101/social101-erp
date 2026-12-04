@@ -5,9 +5,10 @@ import { apply } from "@/app/actions/hiring";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { bound } from "@/lib/bound-action";
 
 export function ApplyForm({ slug, ticket }: { slug: string; ticket: string }) {
-  const [state, action, pending] = useActionState(apply.bind(null, slug), undefined);
+  const [state, action, pending] = useActionState(bound(apply, slug), undefined);
   if (state?.ok) return <p role="status" className="py-6 text-center font-semibold text-success">{state.message}</p>;
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">

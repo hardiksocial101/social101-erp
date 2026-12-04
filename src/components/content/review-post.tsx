@@ -5,6 +5,7 @@ import { respondToPost } from "@/app/actions/review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { bound } from "@/lib/bound-action";
 
 // The reviewer's name is remembered in their own browser, purely so they don't retype it.
 const KEY = "review-name";
@@ -47,7 +48,7 @@ export function ReviewResponse({
   awaiting: boolean;
   revisionsLeft: number;
 }) {
-  const [state, action, pending] = useActionState(respondToPost.bind(null, token, postId, version), undefined);
+  const [state, action, pending] = useActionState(bound(respondToPost, token, postId, version), undefined);
   const name = useSyncExternalStore(subscribe, readName, () => "");
 
   return (

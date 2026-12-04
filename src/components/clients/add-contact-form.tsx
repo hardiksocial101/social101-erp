@@ -4,9 +4,10 @@ import { useActionState } from "react";
 import { addClientContact } from "@/app/actions/clients";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { bound } from "@/lib/bound-action";
 
 export function AddContactForm({ clientId }: { clientId: string }) {
-  const [state, formAction, pending] = useActionState(addClientContact.bind(null, clientId), undefined);
+  const [state, formAction, pending] = useActionState(bound(addClientContact, clientId), undefined);
 
   return (
     <form action={formAction} className="space-y-2">

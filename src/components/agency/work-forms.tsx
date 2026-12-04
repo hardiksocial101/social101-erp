@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AREA_LABEL, ReportArea, REQUEST_LABEL, RequestType } from "@/lib/agency";
 import { humanize } from "@/lib/utils";
+import { bound } from "@/lib/bound-action";
 
 type Option = { id: string; label: string };
 type State = { error?: string; ok?: boolean } | undefined;
@@ -61,7 +62,7 @@ export function RequestForm({ clients, people, client }: { clients: Option[]; pe
 }
 
 export function RequestSteps({ requestId, steps }: { requestId: string; steps: { step: string; label: string; primary: boolean }[] }) {
-  const [state, action, pending] = useActionState(moveRequest.bind(null, requestId), undefined);
+  const [state, action, pending] = useActionState(bound(moveRequest, requestId), undefined);
   if (steps.length === 0) return <p className="text-sm text-neutral-500">Nothing for you to do on this right now.</p>;
   return (
     <form action={action} onReset={(e) => e.preventDefault()} key={steps.map((s) => s.step).join()} className="space-y-3">
@@ -78,7 +79,7 @@ export function RequestSteps({ requestId, steps }: { requestId: string; steps: {
 }
 
 export function NoteForm({ requestId }: { requestId: string }) {
-  const [state, action, pending] = useActionState(addRequestNote.bind(null, requestId), undefined);
+  const [state, action, pending] = useActionState(bound(addRequestNote, requestId), undefined);
   return (
     <form action={action} className="space-y-2">
       <Textarea name="body" rows={2} required placeholder="Add a comment" aria-label="Comment" />
@@ -114,7 +115,7 @@ export function ScheduleForm({
   people: Option[];
   values: { date: string; startTime: string; location: string; crew: string[] };
 }) {
-  const [state, action, pending] = useActionState(scheduleShoot.bind(null, shootId), undefined);
+  const [state, action, pending] = useActionState(bound(scheduleShoot, shootId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -141,7 +142,7 @@ export function ScheduleForm({
 }
 
 export function FinishShootForm({ shootId, driveUrl, canComplete }: { shootId: string; driveUrl: string; canComplete: boolean }) {
-  const [state, action, pending] = useActionState(finishShoot.bind(null, shootId), undefined);
+  const [state, action, pending] = useActionState(bound(finishShoot, shootId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       <Input name="driveUrl" defaultValue={driveUrl} placeholder="Drive folder with the footage" aria-label="Footage folder link" />
@@ -155,7 +156,7 @@ export function FinishShootForm({ shootId, driveUrl, canComplete }: { shootId: s
 }
 
 export function CostForm({ shootId, count }: { shootId: string; count: number }) {
-  const [state, action, pending] = useActionState(addShootCost.bind(null, shootId), undefined);
+  const [state, action, pending] = useActionState(bound(addShootCost, shootId), undefined);
   return (
     <form action={action} key={count} onReset={(e) => e.preventDefault()} className="space-y-2">
       <div className="flex gap-2">
@@ -187,7 +188,7 @@ export function ReportForm({ clients, client, today }: { clients: Option[]; clie
 }
 
 export function ReviewReportForm({ reportId }: { reportId: string }) {
-  const [state, action, pending] = useActionState(reviewReport.bind(null, reportId), undefined);
+  const [state, action, pending] = useActionState(bound(reviewReport, reportId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       <Textarea name="note" rows={2} placeholder="What needs changing (when returning it)" aria-label="Review note" />
@@ -201,7 +202,7 @@ export function ReviewReportForm({ reportId }: { reportId: string }) {
 }
 
 export function ClientFeedbackForm({ token, reportId }: { token: string; reportId: string }) {
-  const [state, action, pending] = useActionState(giveReportFeedback.bind(null, token, reportId), undefined);
+  const [state, action, pending] = useActionState(bound(giveReportFeedback, token, reportId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3 border-t pt-3">
       <Input name="name" required maxLength={80} placeholder="Your name" aria-label="Your name" autoComplete="name" />

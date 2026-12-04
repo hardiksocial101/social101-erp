@@ -6,6 +6,7 @@ import { createReviewLink, revokeReviewLink, updateApprovalRules } from "@/app/a
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { bound } from "@/lib/bound-action";
 
 type LinkRow = { id: string; label: string; token: string; created: string };
 
@@ -20,8 +21,8 @@ export function ClientApprovals({
   maxRevisionRounds: number;
   reviewWindowHours: number;
 }) {
-  const [linkState, linkAction, creating] = useActionState(createReviewLink.bind(null, clientId), undefined);
-  const [ruleState, ruleAction, saving] = useActionState(updateApprovalRules.bind(null, clientId), undefined);
+  const [linkState, linkAction, creating] = useActionState(bound(createReviewLink, clientId), undefined);
+  const [ruleState, ruleAction, saving] = useActionState(bound(updateApprovalRules, clientId), undefined);
   const [revoking, startRevoke] = useTransition();
   const [copied, setCopied] = useState<string | null>(null);
   const [copyFailed, setCopyFailed] = useState<string | null>(null);

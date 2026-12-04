@@ -4,9 +4,10 @@ import { useActionState } from "react";
 import { addPostComment } from "@/app/actions/content";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { bound } from "@/lib/bound-action";
 
 export function CommentForm({ postId, canMessageClient }: { postId: string; canMessageClient: boolean }) {
-  const [state, action, pending] = useActionState(addPostComment.bind(null, postId), undefined);
+  const [state, action, pending] = useActionState(bound(addPostComment, postId), undefined);
 
   return (
     <form action={action} className="space-y-3">

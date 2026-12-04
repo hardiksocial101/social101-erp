@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SERVICE_LABEL, Service } from "@/lib/agency";
 import { SOURCE_LABEL, SOURCES, STAGE_LABEL, STAGES } from "@/lib/crm-shared";
+import { bound } from "@/lib/bound-action";
 
 export type LeadValues = { name: string; company: string; phone: string; email: string; city: string; budget: string; value: string; message: string; source: string; services: string[] };
 
@@ -20,7 +21,7 @@ const Status = ({ state }: { state: { error?: string; ok?: boolean; message?: st
 );
 
 export function LeadForm({ leadId, values }: { leadId: string | null; values: LeadValues }) {
-  const [state, action, pending] = useActionState(saveLead.bind(null, leadId), undefined);
+  const [state, action, pending] = useActionState(bound(saveLead, leadId), undefined);
   const text = (name: keyof LeadValues, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="space-y-2"><Label htmlFor={name}>{label}</Label><Input id={name} name={name} defaultValue={values[name] as string} {...props} /></div>
   );
@@ -51,7 +52,7 @@ export function LeadForm({ leadId, values }: { leadId: string | null; values: Le
 }
 
 export function StageForm({ leadId, stage }: { leadId: string; stage: string }) {
-  const [state, action, pending] = useActionState(setStage.bind(null, leadId), undefined);
+  const [state, action, pending] = useActionState(bound(setStage, leadId), undefined);
   const [chosen, setChosen] = useState(stage);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-2">
@@ -66,7 +67,7 @@ export function StageForm({ leadId, stage }: { leadId: string; stage: string }) 
 }
 
 export function ActivityForm({ leadId, count }: { leadId: string; count: number }) {
-  const [state, action, pending] = useActionState(logActivity.bind(null, leadId), undefined);
+  const [state, action, pending] = useActionState(bound(logActivity, leadId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       <div key={count} className="space-y-3">
@@ -83,7 +84,7 @@ export function ActivityForm({ leadId, count }: { leadId: string; count: number 
 }
 
 export function RetryMeta({ leadId }: { leadId: string }) {
-  const [state, action, pending] = useActionState(retryMetaLead.bind(null, leadId), undefined);
+  const [state, action, pending] = useActionState(bound(retryMetaLead, leadId), undefined);
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <Button type="submit" size="sm" disabled={pending}>{pending ? "Asking Meta…" : "Fetch their answers"}</Button>

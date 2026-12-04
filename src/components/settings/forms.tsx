@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { bound } from "@/lib/bound-action";
 
 type State = { error?: string; ok?: boolean } | undefined;
 
@@ -89,7 +90,7 @@ export function DepartmentForm({ count }: { count: number }) {
 }
 
 export function LeaveTypeForm({ id, values }: { id: string | null; values?: { name: string; code: string; days: number; isPaid: boolean } }) {
-  const [state, action, pending] = useActionState(saveLeaveType.bind(null, id), undefined);
+  const [state, action, pending] = useActionState(bound(saveLeaveType, id), undefined);
   return (
     <form action={action} onReset={(e) => id && e.preventDefault()} className="space-y-2 rounded-xl border p-3">
       <div className="flex flex-wrap items-center gap-2">

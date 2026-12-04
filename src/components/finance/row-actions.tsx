@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PAY_MODE_OPTIONS } from "@/components/finance/modes";
 import { cn } from "@/lib/utils";
+import { bound } from "@/lib/bound-action";
 
 export function VendorActions({ id, kind, status, today }: { id: string; kind: string; status: string; today: string }) {
-  const [decided, decide, deciding] = useActionState(decideVendorRequest.bind(null, id), undefined);
-  const [paid, pay, paying] = useActionState(payVendorRequest.bind(null, id), undefined);
+  const [decided, decide, deciding] = useActionState(bound(decideVendorRequest, id), undefined);
+  const [paid, pay, paying] = useActionState(bound(payVendorRequest, id), undefined);
   return (
     <div className="space-y-3 border-t pt-3">
       <form action={decide} onReset={(e) => e.preventDefault()} className="flex flex-wrap gap-2">
@@ -33,7 +34,7 @@ export function VendorActions({ id, kind, status, today }: { id: string; kind: s
 }
 
 export function VoidEntry({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(voidCashEntry.bind(null, id), undefined);
+  const [state, action, pending] = useActionState(bound(voidCashEntry, id), undefined);
   return (
     <details className="text-xs">
       <summary className="cursor-pointer text-neutral-500">Void</summary>

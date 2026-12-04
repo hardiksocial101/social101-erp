@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CATEGORY_LABEL, DocumentCategory, LETTER_FIELDS } from "@/lib/documents";
+import { bound } from "@/lib/bound-action";
 
 export function DocumentForm({
   action,
@@ -82,7 +83,7 @@ export function DocumentForm({
 }
 
 export function IssueForm({ documentId, people }: { documentId: string; people: { id: string; name: string }[] }) {
-  const [state, action, pending] = useActionState(issueDocument.bind(null, documentId), undefined);
+  const [state, action, pending] = useActionState(bound(issueDocument, documentId), undefined);
   const [everyone, setEveryone] = useState(false);
 
   return (

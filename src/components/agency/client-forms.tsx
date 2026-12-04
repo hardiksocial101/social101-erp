@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DeliverableKind, JOB_LABEL, KIND_LABEL, Service, SERVICE_LABEL, CLIENT_ROLES } from "@/lib/agency";
+import { bound } from "@/lib/bound-action";
 
 function Feedback({ state }: { state: AgencyState }) {
   if (state?.error) return <p role="alert" className="text-sm text-destructive">{state.error}</p>;
@@ -28,7 +29,7 @@ function Field({ name, label, area, ...props }: React.ComponentProps<"input"> & 
 type Onboarding = Record<"driveFolderUrl" | "brief" | "goals", string>;
 
 export function OnboardingForm({ clientId, values }: { clientId: string; values: Onboarding }) {
-  const [state, action, pending] = useActionState(saveOnboarding.bind(null, clientId), undefined);
+  const [state, action, pending] = useActionState(bound(saveOnboarding, clientId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
       <Field name="brief" label="Company brief" area defaultValue={values.brief} />
@@ -41,7 +42,7 @@ export function OnboardingForm({ clientId, values }: { clientId: string; values:
 }
 
 export function ServicesForm({ clientId, values }: { clientId: string; values: Partial<Record<Service, { goals: string; objectives: string; driveUrl: string }>> }) {
-  const [state, action, pending] = useActionState(saveServices.bind(null, clientId), undefined);
+  const [state, action, pending] = useActionState(bound(saveServices, clientId), undefined);
   const [chosen, setChosen] = useState<string[]>(Object.keys(values));
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
@@ -87,7 +88,7 @@ export function TeamForm({
   allocated: { employeeId: string; jobRole: string }[];
   canSetLeader: boolean;
 }) {
-  const [state, action, pending] = useActionState(saveTeam.bind(null, clientId), undefined);
+  const [state, action, pending] = useActionState(bound(saveTeam, clientId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-5">
       <div className="space-y-2">
@@ -127,7 +128,7 @@ export function TeamForm({
 }
 
 export function CredentialForm({ clientId, count }: { clientId: string; count: number }) {
-  const [state, action, pending] = useActionState(addCredential.bind(null, clientId), undefined);
+  const [state, action, pending] = useActionState(bound(addCredential, clientId), undefined);
   return (
     // Remounts after a successful save, clearing the password field.
     <form action={action} key={count} onReset={(e) => e.preventDefault()} className="space-y-3">
@@ -191,7 +192,7 @@ export function CredentialRow({ clientId, id, platform, username, url, editable 
 }
 
 export function TargetForm({ clientId, count }: { clientId: string; count: number }) {
-  const [state, action, pending] = useActionState(addTarget.bind(null, clientId), undefined);
+  const [state, action, pending] = useActionState(bound(addTarget, clientId), undefined);
   return (
     <form action={action} key={count} onReset={(e) => e.preventDefault()} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-[2fr_2fr_1fr]">

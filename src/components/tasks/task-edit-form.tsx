@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TagFields } from "@/components/tasks/tag-fields";
 import { TaskPriority } from "@/lib/validations/task";
 import { humanize } from "@/lib/utils";
+import { bound } from "@/lib/bound-action";
 
 export function TaskEditForm({
   taskId,
@@ -20,7 +21,7 @@ export function TaskEditForm({
   members: { id: string; label: string }[];
   defaults: { title: string; description: string; priority: string; dueDate: string; assigneeIds: string[]; nature: string; jobRole: string; tags: string };
 }) {
-  const [state, formAction, pending] = useActionState(updateTaskDetails.bind(null, taskId), undefined);
+  const [state, formAction, pending] = useActionState(bound(updateTaskDetails, taskId), undefined);
   const priorityItems = Object.fromEntries(TaskPriority.map((p) => [p, humanize(p)]));
 
   return (

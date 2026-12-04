@@ -5,11 +5,12 @@ import { useActionState, useTransition } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { addImage, removeImage } from "@/app/actions/content";
 import { Button } from "@/components/ui/button";
+import { bound } from "@/lib/bound-action";
 
 type Media = { id: string; fileName: string };
 
 export function MediaManager({ postId, media, editable }: { postId: string; media: Media[]; editable: boolean }) {
-  const [state, action, uploading] = useActionState(addImage.bind(null, postId), undefined);
+  const [state, action, uploading] = useActionState(bound(addImage, postId), undefined);
   const [removing, startRemove] = useTransition();
 
   return (

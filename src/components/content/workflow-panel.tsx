@@ -5,6 +5,7 @@ import { deletePost, movePost, type PostStep } from "@/app/actions/content";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { bound } from "@/lib/bound-action";
 
 const LABELS: Record<PostStep, string> = {
   submit: "Submit for internal review",
@@ -30,7 +31,7 @@ export function WorkflowPanel({
   steps: PostStep[];
   canDelete: boolean;
 }) {
-  const [state, action, pending] = useActionState(movePost.bind(null, postId, seenAt), undefined);
+  const [state, action, pending] = useActionState(bound(movePost, postId, seenAt), undefined);
   const [deleting, startDelete] = useTransition();
 
   if (steps.length === 0 && !canDelete) {

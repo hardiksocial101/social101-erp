@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { bound } from "@/lib/bound-action";
 
 type Values = { title: string; kind: string; startsAt: string; endsAt: string; location: string; meetUrl: string; agenda: string; isPrivate: boolean; ownerId: string; attendees: string[] };
 
 export function EventForm({ eventId, values, people, chooseOwner }: { eventId: string | null; values: Values; people: { id: string; label: string }[]; chooseOwner: boolean }) {
-  const [state, action, pending] = useActionState(saveEvent.bind(null, eventId), undefined);
+  const [state, action, pending] = useActionState(bound(saveEvent, eventId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">

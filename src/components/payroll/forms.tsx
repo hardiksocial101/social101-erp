@@ -5,6 +5,7 @@ import { adjustPayslip, createRun, saveRules, saveSalary } from "@/app/actions/p
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { bound } from "@/lib/bound-action";
 
 function Field({ name, label, ...props }: React.ComponentProps<"input"> & { name: string; label: string }) {
   return (
@@ -53,7 +54,7 @@ export function SalaryForm({
   employeeId: string;
   defaults: { effectiveFrom: string; basic: number; hra: number; special: number; tds: number; pfApplies: boolean; esiApplies: boolean; ptApplies: boolean };
 }) {
-  const [state, action, pending] = useActionState(saveSalary.bind(null, employeeId), undefined);
+  const [state, action, pending] = useActionState(bound(saveSalary, employeeId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -121,7 +122,7 @@ export function RulesForm({
 }
 
 export function AdjustForm({ payslipId, values }: { payslipId: string; values: { lopDays: number; bonus: number; tds: number; otherDeduction: number } }) {
-  const [state, action, pending] = useActionState(adjustPayslip.bind(null, payslipId), undefined);
+  const [state, action, pending] = useActionState(bound(adjustPayslip, payslipId), undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
