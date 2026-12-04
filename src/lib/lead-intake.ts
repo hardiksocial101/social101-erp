@@ -32,7 +32,8 @@ export async function websiteEnquiry(get: (key: string) => unknown, services: st
   // A field people never see; only form-filling bots complete it.
   if (String(get("company_website") ?? "")) return { ok: true } as const;
   const ip = (await clientIp()).slice(0, 45);
-  if (!(await allowAttempt([{ key: `lead:${ip}`, limit: 10 }, { key: "lead:all", limit: 300 }]))) {
+  // The company website forwards every enquiry from one server address, so the per-address limit is generous.
+  if (!(await allowAttempt([{ key: `lead:${ip}`, limit: 60 }, { key: "lead:all", limit: 300 }]))) {
     return { error: "Too many enquiries from here. Please try again later." } as const;
   }
   const v = Form.safeParse(Object.fromEntries(KEYS.map((k) => [k, String(get(k) ?? "")])));
