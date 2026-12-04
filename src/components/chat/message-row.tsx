@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { FileText, MessageSquare, Pencil, Pin, SmilePlus, Trash2 } from "lucide-react";
 import { MessageText } from "@/components/chat/message-text";
-import { REACTIONS, type ChatMessageView } from "@/lib/chat-types";
+import { PollCard } from "@/components/chat/poll-card";
+import { REACTIONS, stickerOf, type ChatMessageView } from "@/lib/chat-types";
 import { formatTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,8 @@ export type MessageHandlers = {
   pin: (id: string) => void;
   edit: (id: string, body: string) => Promise<boolean>;
   remove: (id: string) => void;
+  vote: (id: string, option: number) => void;
+  closePoll: (id: string) => void;
 };
 
 const tool = "grid size-7 cursor-pointer place-items-center rounded-lg text-neutral-500 hover:bg-muted hover:text-foreground";
@@ -89,6 +92,13 @@ export function MessageRow({
           </div>
         ) : m.deleted ? (
           <p className="text-sm text-neutral-400 italic">Message deleted</p>
+        ) : stickerOf(m.body) ? (
+          <div className="my-1 inline-flex flex-col items-center rounded-2xl border bg-accent px-5 py-3">
+            <span className="text-5xl">{stickerOf(m.body)!.art}</span>
+            <span className="mt-1 text-xs font-bold">{stickerOf(m.body)!.caption}</span>
+          </div>
+        ) : m.poll ? (
+          <PollCard poll={m.poll} me={me} canClose={m.authorId === me || isAdmin} onVote={(i) => handlers.vote(m.id, i)} onClose={() => handlers.closePoll(m.id)} />
         ) : (
           m.body && (
             <div className="text-sm leading-relaxed break-words whitespace-pre-wrap">
@@ -161,7 +171,7 @@ export function MessageRow({
               <button type="button" aria-label="Add reaction" title="React" onClick={() => setPicking(true)} className={tool}><SmilePlus className="size-4" /></button>
               {onReply && <button type="button" aria-label="Reply in thread" title="Reply in thread" onClick={onReply} className={tool}><MessageSquare className="size-4" /></button>}
               <button type="button" aria-label={m.pinned ? "Unpin" : "Pin"} title={m.pinned ? "Unpin" : "Pin"} onClick={() => handlers.pin(m.id)} className={tool}><Pin className="size-4" /></button>
-              {m.authorId === me && <button type="button" aria-label="Edit" title="Edit" onClick={() => setEditing(m.body)} className={tool}><Pencil className="size-4" /></button>}
+              {m.authorId === me && !m.poll && !stickerOf(m.body) && <button type="button" aria-label="Edit" title="Edit" onClick={() => setEditing(m.body)} className={tool}><Pencil className="size-4" /></button>}
               {(m.authorId === me || isAdmin) && <button type="button" aria-label="Delete" title="Delete" onClick={() => handlers.remove(m.id)} className={tool}><Trash2 className="size-4" /></button>}
             </>
           )}

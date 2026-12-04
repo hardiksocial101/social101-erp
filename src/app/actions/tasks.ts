@@ -20,21 +20,7 @@ async function loadTask(taskId: string) {
 }
 
 async function notifyAssignees(employeeIds: string[], title: string, taskId: string, byEmployeeId: string) {
-  const targets = employeeIds.filter((id) => id !== byEmployeeId);
-  if (targets.length === 0) return;
-  const employees = await prisma.employee.findMany({
-    where: { id: { in: targets } },
-    select: { userId: true },
-  });
-  await prisma.notification.createMany({
-    data: employees.map((e) => ({
-      userId: e.userId,
-      type: "TASK_ASSIGNED",
-      title: "You were assigned a task",
-      body: title,
-      link: `/tasks/${taskId}`,
-    })),
-  });
+  await notify(employeeIds, { type: "TASK_ASSIGNED", title: "You were assigned a task", body: title, link: `/tasks/${taskId}` }, byEmployeeId);
 }
 
 function parseTaskForm(formData: FormData) {

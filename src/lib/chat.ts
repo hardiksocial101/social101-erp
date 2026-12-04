@@ -88,6 +88,7 @@ export const messageInclude = {
   // File contents are never loaded with messages; each is fetched on its own.
   files: { select: { id: true, fileName: true, mimeType: true, size: true } },
   reactions: { include: { employee: person } },
+  poll: { include: { votes: { include: { employee: person } } } },
 } as const;
 
 type Row = {
@@ -103,6 +104,7 @@ type Row = {
   author: { firstName: string; lastName: string };
   files: { id: string; fileName: string; mimeType: string; size: number }[];
   reactions: { emoji: string; employeeId: string; employee: { firstName: string; lastName: string } }[];
+  poll: { question: string; options: string; multiple: boolean; closedAt: Date | null; votes: { option: number; employeeId: string; employee: { firstName: string } }[] } | null;
 };
 
 export function toView(m: Row): ChatMessageView {
@@ -127,6 +129,18 @@ export function toView(m: Row): ChatMessageView {
     updatedAt: m.updatedAt.toISOString(),
     files: deleted ? [] : m.files.map((f) => ({ id: f.id, name: f.fileName, mimeType: f.mimeType, size: f.size })),
     reactions: [...grouped.values()],
+    poll:
+      deleted || !m.poll
+        ? null
+        : {
+            question: m.poll.question,
+            multiple: m.poll.multiple,
+            closed: Boolean(m.poll.closedAt),
+            options: (JSON.parse(m.poll.options) as string[]).map((text, i) => {
+              const votes = m.poll!.votes.filter((v) => v.option === i);
+              return { text, voters: votes.map((v) => v.employee.firstName), voterIds: votes.map((v) => v.employeeId) };
+            }),
+          },
   };
 }
 

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { PrintButton } from "@/components/payroll/buttons";
 import { AdjustForm } from "@/components/payroll/forms";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { verifySession } from "@/lib/dal";
 import { monthLabel, rupees, type Breakdown, type Line } from "@/lib/payroll";
@@ -45,7 +46,10 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         <Link href={manage ? `/payroll/runs/${slip.payrollRunId}` : "/payroll"} className="eyebrow hover:underline">
           Back to payroll
         </Link>
-        <PrintButton />
+        <div className="flex gap-2">
+          <Button variant="outline" nativeButton={false} render={<a href={`/api/payslips/${slip.id}/pdf`}>Download PDF</a>} />
+          <PrintButton />
+        </div>
       </div>
 
       <Card className="print:shadow-none">

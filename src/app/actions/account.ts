@@ -103,3 +103,9 @@ export async function turnOffTwoStep(_state: AccountState, formData: FormData): 
   revalidatePath("/account");
   return { ok: true };
 }
+
+export async function setEmailPreference(wanted: boolean) {
+  const session = await verifySession();
+  await prisma.employee.update({ where: { id: session.employeeId }, data: { emailNotify: Boolean(wanted) } });
+  revalidatePath("/account");
+}

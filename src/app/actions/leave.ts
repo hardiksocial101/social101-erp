@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { countLeaveDays } from "@/lib/leave";
@@ -49,8 +50,7 @@ export async function requestLeave(_state: LeaveActionState, formData: FormData)
     data: { employeeId: session.employeeId, leaveTypeId, startDate: start, endDate: end, days, reason },
   });
 
-  const approverUserIds = await resolveApproverUserIds(employee.managerId);
-  await notifyUsers(approverUserIds, {
+  await notify(await resolveApproverIds(employee.managerId), {
     type: "LEAVE_REQUESTED",
     title: `${employee.firstName} ${employee.lastName} requested leave`,
     body: `${days} day(s), ${reason}`,
@@ -110,36 +110,20 @@ export async function decideLeaveRequest(
         },
       });
     }
+  });
 
-    await tx.notification.create({
-      data: {
-        userId: request.employee.userId,
-        type: decision === "APPROVED" ? "LEAVE_APPROVED" : "LEAVE_REJECTED",
-        title: `Your leave request was ${decision.toLowerCase()}`,
-        body: comments ?? undefined,
-        link: "/leave",
-      },
-    });
+  await notify([request.employeeId], {
+    type: decision === "APPROVED" ? "LEAVE_APPROVED" : "LEAVE_REJECTED",
+    title: `Your leave request was ${decision.toLowerCase()}`,
+    body: comments ?? undefined,
+    link: "/leave",
   });
 
   revalidatePath("/leave");
 }
 
-async function resolveApproverUserIds(managerId: string | null) {
-  if (managerId) {
-    const manager = await prisma.employee.findUnique({ where: { id: managerId }, select: { userId: true } });
-    if (manager) return [manager.userId];
-  }
-  const hrAndAdmins = await prisma.user.findMany({
-    where: { role: { in: ["ADMIN", "HR"] } },
-    select: { id: true },
-  });
-  return hrAndAdmins.map((u) => u.id);
-}
-
-async function notifyUsers(userIds: string[], data: { type: string; title: string; body?: string; link?: string }) {
-  if (userIds.length === 0) return;
-  await prisma.notification.createMany({
-    data: userIds.map((userId) => ({ userId, ...data })),
-  });
+async function resolveApproverIds(managerId: string | null) {
+  if (managerId) return [managerId];
+  const people = await prisma.employee.findMany({ where: { user: { role: { in: ["ADMIN", "HR"] } } }, select: { id: true } });
+  return people.map((p) => p.id);
 }

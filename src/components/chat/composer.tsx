@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AtSign, Paperclip, SendHorizontal, X } from "lucide-react";
+import { AtSign, BarChart3, Paperclip, SendHorizontal, Sticker, X } from "lucide-react";
 import { setTyping } from "@/app/actions/chat";
-import { MAX_CHAT_FILE_BYTES, MAX_MESSAGE_LENGTH, type ChatPerson } from "@/lib/chat-types";
+import { MAX_CHAT_FILE_BYTES, MAX_MESSAGE_LENGTH, STICKERS, type ChatPerson } from "@/lib/chat-types";
 import { cn } from "@/lib/utils";
 
 export function Composer({
@@ -11,12 +11,15 @@ export function Composer({
   people,
   placeholder,
   onSend,
+  onPoll,
 }: {
   channelId: string;
   people: ChatPerson[];
   placeholder: string;
   onSend: (body: string, file: File | null) => Promise<string | null>; // resolves to an error, or null
+  onPoll?: (form: FormData) => Promise<string | null>;
 }) {
+  const [panel, setPanel] = useState<"stickers" | "poll" | null>(null);
   const [draft, setDraft] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +100,48 @@ export function Composer({
         </ul>
       )}
       {error && <p role="alert" className="mb-1 text-sm text-destructive">{error}</p>}
+      {panel === "stickers" && (
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-2xl border bg-popover p-2 shadow-xl sm:grid-cols-6">
+          {Object.entries(STICKERS).map(([id, s]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={async () => {
+                setPanel(null);
+                const problem = await onSend(`[sticker:${id}]`, null);
+                if (problem) setError(problem);
+              }}
+              className="flex cursor-pointer flex-col items-center rounded-xl p-1.5 hover:bg-accent"
+            >
+              <span className="text-2xl">{s.art}</span>
+              <span className="text-[0.6rem] text-neutral-500">{s.caption}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {panel === "poll" && onPoll && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const problem = await onPoll(new FormData(e.currentTarget));
+            if (problem) setError(problem);
+            else {
+              setError(null);
+              setPanel(null);
+            }
+          }}
+          className="mb-2 space-y-2 rounded-2xl border bg-popover p-3 shadow-xl"
+        >
+          <input name="question" required maxLength={180} placeholder="Ask a question" aria-label="Poll question" className="w-full rounded-lg border border-input bg-card px-3 py-1.5 text-sm" />
+          <textarea name="options" required rows={3} placeholder={"One choice per line"} aria-label="Poll choices" className="w-full rounded-lg border border-input bg-card px-3 py-1.5 text-sm" />
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" name="multiple" className="size-4 accent-[#c4531a]" /> Allow several choices
+            </label>
+            <button type="submit" className="cursor-pointer rounded-full bg-primary px-4 py-1.5 font-medium text-primary-foreground">Post poll</button>
+          </div>
+        </form>
+      )}
       <div className="rounded-2xl border border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
         <textarea
           ref={box}
@@ -164,6 +209,14 @@ export function Composer({
           >
             <AtSign className="size-4" />
           </button>
+          <button type="button" aria-label="Stickers" title="Stickers" onClick={() => setPanel(panel === "stickers" ? null : "stickers")} className="grid size-8 cursor-pointer place-items-center rounded-full text-neutral-500 hover:bg-muted">
+            <Sticker className="size-4" />
+          </button>
+          {onPoll && (
+            <button type="button" aria-label="Create a poll" title="Poll" onClick={() => setPanel(panel === "poll" ? null : "poll")} className="grid size-8 cursor-pointer place-items-center rounded-full text-neutral-500 hover:bg-muted">
+              <BarChart3 className="size-4" />
+            </button>
+          )}
           <span className="ml-1 hidden text-[0.7rem] text-neutral-400 sm:inline">*bold* _italic_ ~strike~ `code`</span>
           <button
             type="button"

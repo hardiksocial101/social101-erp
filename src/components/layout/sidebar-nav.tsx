@@ -26,6 +26,11 @@ import {
   LifeBuoy,
   Lightbulb,
   Sparkles,
+  UserPlus,
+  CalendarClock,
+  Trophy,
+  Target,
+  Bot,
   Send,
   Settings,
   FileText,
@@ -42,6 +47,7 @@ const navGroups = [
       { href: "/today-plan", label: "Today's plan", icon: ClipboardList },
       { href: "/chat", label: "Chat", icon: MessagesSquare },
       { href: "/notifications", label: "Notifications", icon: Bell },
+      { href: "/calendar", label: "Calendar", icon: CalendarClock },
       { href: "/reminders", label: "Reminders", icon: AlarmClock },
     ],
   },
@@ -83,7 +89,13 @@ const navGroups = [
   },
 ] as const;
 
-const adminGroup = { title: "Admin", items: [{ href: "/settings", label: "Settings", icon: Settings }] } as const;
+const adminGroup = {
+  title: "Admin",
+  items: [
+    { href: "/hiring", label: "Hiring", icon: UserPlus },
+    { href: "/settings", label: "Settings", icon: Settings },
+  ],
+} as const;
 
 const itemClass = "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200";
 const groupTitleClass = "px-3 pb-1.5 text-[0.65rem] font-semibold tracking-[0.18em] text-sidebar-foreground/55 uppercase";

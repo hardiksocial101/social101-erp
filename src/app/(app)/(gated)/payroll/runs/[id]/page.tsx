@@ -36,6 +36,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" nativeButton={false} render={<a href={`/api/payroll/${run.id}/csv`}><Download /> Spreadsheet</a>} />
+          <Button variant="outline" nativeButton={false} render={<a href={`/api/payroll/${run.id}/zip`}><Download /> All payslips (PDF)</a>} />
           <RunActions runId={run.id} status={run.status} isAdmin={session.role === "ADMIN"} />
         </div>
       </div>

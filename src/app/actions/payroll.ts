@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { emailPayslips } from "@/lib/payslip-mail";
+import { mailConfigured } from "@/lib/mail";
+import { getSettings } from "@/lib/settings";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { notify } from "@/lib/notify";
@@ -175,9 +179,12 @@ export async function setRunStatus(runId: string, to: "FINAL" | "PAID" | "DRAFT"
 
   if (to === "FINAL") {
     const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId }, include: { payslips: true } });
+    const emailing = mailConfigured() && (await getSettings()).emailNotifications;
     for (const slip of run.payslips) {
-      await notify([slip.employeeId], { type: "PAYSLIP", title: `Your payslip for ${monthLabel(run.year, run.month)} is ready`, link: `/payroll/slips/${slip.id}` });
+      // When email is on, the payslip itself is sent below, so the plain notification isn't emailed too.
+      await notify([slip.employeeId], { type: "PAYSLIP", title: `Your payslip for ${monthLabel(run.year, run.month)} is ready`, link: `/payroll/slips/${slip.id}` }, undefined, { email: false });
     }
+    if (emailing) after(() => emailPayslips(run.payslips.map((p) => p.id)));
   }
   revalidatePath(`/payroll/runs/${runId}`);
   revalidatePath("/payroll");

@@ -232,3 +232,45 @@ export async function leaveChannel(channelId: string) {
   revalidatePath("/chat", "layout");
   redirect("/chat");
 }
+
+export async function createPoll(channelId: string, formData: FormData) {
+  const session = await verifySession();
+  const channel = await accessibleChannel(session.employeeId, channelId);
+  if (!channel) return { error: "You can't post in this conversation." };
+  const question = String(formData.get("question") ?? "").trim().slice(0, 180);
+  const options = String(formData.get("options") ?? "").split("\n").map((o) => o.trim().slice(0, 120)).filter(Boolean);
+  if (!question) return { error: "Ask a question." };
+  if (options.length < 2 || options.length > 10) return { error: "Give between 2 and 10 choices, one per line." };
+  if (!channel.isMember) await joinChannel(channelId, session.employeeId);
+  const message = await prisma.chatMessage.create({
+    data: { channelId, authorId: session.employeeId, body: `Poll: ${question}`, poll: { create: { question, options: JSON.stringify(options), multiple: formData.get("multiple") === "on" } } },
+    include: messageInclude,
+  });
+  await prisma.channel.update({ where: { id: channelId }, data: { lastMessageAt: message.createdAt } });
+  return { message: toView(message) };
+}
+
+export async function votePoll(messageId: string, option: number) {
+  const session = await verifySession();
+  const message = await readableMessage(session.employeeId, messageId);
+  const poll = message && (await prisma.chatPoll.findUnique({ where: { messageId } }));
+  if (!poll || poll.closedAt) return { error: "This poll is closed." };
+  if (!Number.isInteger(option) || option < 0 || option >= (JSON.parse(poll.options) as string[]).length) return { error: "Unknown choice." };
+  const key = { pollId: poll.id, employeeId: session.employeeId, option };
+  const removed = await prisma.pollVote.deleteMany({ where: key });
+  if (removed.count === 0) {
+    if (!poll.multiple) await prisma.pollVote.deleteMany({ where: { pollId: poll.id, employeeId: session.employeeId } });
+    await prisma.pollVote.upsert({ where: { pollId_employeeId_option: key }, update: {}, create: key });
+  }
+  await prisma.chatMessage.update({ where: { id: messageId }, data: { updatedAt: new Date() } });
+  return { message: await fresh(messageId) };
+}
+
+export async function closePoll(messageId: string) {
+  const session = await verifySession();
+  const message = await readableMessage(session.employeeId, messageId);
+  if (!message || (message.authorId !== session.employeeId && session.role !== "ADMIN")) return { error: "Only the person who asked can close it." };
+  await prisma.chatPoll.updateMany({ where: { messageId }, data: { closedAt: new Date() } });
+  await prisma.chatMessage.update({ where: { id: messageId }, data: { updatedAt: new Date() } });
+  return { message: await fresh(messageId) };
+}

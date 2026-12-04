@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { removeDepartment } from "@/app/actions/settings";
-import { CompanyForm, DepartmentForm, LeaveTypeForm, WorkRulesForm } from "@/components/settings/forms";
+import { CompanyForm, DepartmentForm, LeaveTypeForm, TestEmailButton, WorkRulesForm } from "@/components/settings/forms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -54,6 +54,11 @@ export default async function SettingsPage() {
             <Card>
               <CardContent>
                 <WorkRulesForm values={settings} />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent>
+                <TestEmailButton />
               </CardContent>
             </Card>
             <p className="text-sm text-neutral-500">

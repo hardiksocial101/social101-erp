@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/dal";
+import { mailConfigured, sendMail } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 
@@ -48,6 +49,7 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     weeklyReportPenalty: penalty,
     hrCanRunPayroll: on("hrCanRunPayroll"),
     requireTwoStep: on("requireTwoStep"),
+    emailNotifications: on("emailNotifications"),
     minDailyTodos: Math.min(Math.max(Math.round(Number(formData.get("minDailyTodos")) || 4), 1), 20),
     // Turning the penalty back on must not punish weeks that passed while it was off.
     ...(penalty && !current.weeklyReportPenalty && { weeklyPenaltyFrom: new Date() }),
@@ -90,4 +92,16 @@ export async function saveLeaveType(id: string | null, _state: SettingsState, fo
   revalidatePath("/settings");
   revalidatePath("/leave");
   return { ok: true };
+}
+
+export async function sendTestEmail(): Promise<{ error?: string; ok?: boolean; message?: string } | undefined> {
+  const session = await requireRole(["ADMIN"]);
+  if (!mailConfigured()) return { error: "Add SMTP_HOST, SMTP_USER and SMTP_PASS in the hosting settings first." };
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: session.userId } });
+  try {
+    await sendMail({ to: user.email, subject: "Social101 ERP test email", text: "Email notifications are working." });
+  } catch (error) {
+    return { error: `Couldn't send: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}` };
+  }
+  return { ok: true, message: `Sent to ${user.email}.` };
 }

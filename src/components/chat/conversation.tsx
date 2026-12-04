@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pin, X } from "lucide-react";
-import { deleteMessage, editMessage, markRead, sendMessage, togglePin, toggleReaction } from "@/app/actions/chat";
+import { closePoll, createPoll, deleteMessage, editMessage, markRead, sendMessage, togglePin, toggleReaction, votePoll } from "@/app/actions/chat";
 import { Composer } from "@/components/chat/composer";
 import { MessageRow, type MessageHandlers } from "@/components/chat/message-row";
 import { refreshChatOverview } from "@/components/chat/overview-store";
@@ -141,6 +141,8 @@ export function Conversation({
     react: (id, emoji) => void apply(toggleReaction(id, emoji)),
     pin: (id) => void apply(togglePin(id)),
     edit: (id, body) => apply(editMessage(id, body)),
+    vote: (id, option) => void apply(votePoll(id, option)),
+    closePoll: (id) => void apply(closePoll(id)),
     remove: (id) => {
       if (window.confirm("Delete this message for everyone?")) void apply(deleteMessage(id));
     },
@@ -220,7 +222,19 @@ export function Conversation({
           {typing.length > 0 && `${typing.join(", ")} ${typing.length === 1 ? "is" : "are"} typing…`}
         </p>
         {error && <p role="alert" className="px-4 text-sm text-destructive">{error}</p>}
-        <Composer channelId={channelId} people={people} placeholder={`Message ${title}`} onSend={send(null)} />
+        <Composer
+          channelId={channelId}
+          people={people}
+          placeholder={`Message ${title}`}
+          onSend={send(null)}
+          onPoll={async (form) => {
+            const result = await createPoll(channelId, form);
+            if (result.error) return result.error;
+            followMain();
+            if (result.message) receive([result.message]);
+            return null;
+          }}
+        />
       </div>
 
       {thread && (
