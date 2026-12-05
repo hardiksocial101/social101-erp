@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
 
 const HolidaySchema = z.object({
-  name: z.string().trim().min(1, { message: "Name is required." }),
+  name: z.string().trim().min(1, { message: "Name is required." }).max(120, { message: "Keep the name under 120 characters." }),
   date: z.string().trim().min(1, { message: "Date is required." }),
   isOptional: z.coerce.boolean().optional(),
 });
@@ -25,13 +25,10 @@ export async function createHoliday(_state: HolidayActionState, formData: FormDa
     return { error: validated.error.issues[0]?.message ?? "Invalid input." };
   }
 
-  await prisma.holiday.create({
-    data: {
-      name: validated.data.name,
-      date: new Date(validated.data.date),
-      isOptional: validated.data.isOptional ?? false,
-    },
-  });
+  const { name } = validated.data;
+  const date = new Date(validated.data.date);
+  if (await prisma.holiday.findUnique({ where: { name_date: { name, date } } })) return { error: "That holiday is already on the calendar for this date." };
+  await prisma.holiday.create({ data: { name, date, isOptional: validated.data.isOptional ?? false } });
 
   revalidatePath("/holidays");
 }

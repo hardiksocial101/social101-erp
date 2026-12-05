@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { createHoliday } from "@/app/actions/holidays";
+import { createHoliday, type HolidayActionState } from "@/app/actions/holidays";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,7 +16,12 @@ import { Label } from "@/components/ui/label";
 
 export function AddHolidayDialog() {
   const [open, setOpen] = useState(false);
-  const [state, formAction, pending] = useActionState(createHoliday, undefined);
+  // The dialog stays open when something is wrong, so the reason can be read.
+  const [state, formAction, pending] = useActionState(async (previous: HolidayActionState, formData: FormData) => {
+    const result = await createHoliday(previous, formData);
+    if (!result?.error) setOpen(false);
+    return result;
+  }, undefined);
 
   return (
     <Dialog
@@ -30,13 +35,7 @@ export function AddHolidayDialog() {
         <DialogHeader>
           <DialogTitle>Add holiday</DialogTitle>
         </DialogHeader>
-        <form
-          action={async (formData) => {
-            await formAction(formData);
-            setOpen(false);
-          }}
-          className="space-y-4"
-        >
+        <form action={formAction} onReset={(e) => e.preventDefault()} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" name="name" required placeholder="Diwali" />

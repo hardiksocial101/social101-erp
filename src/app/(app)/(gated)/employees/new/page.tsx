@@ -2,6 +2,7 @@ import { createEmployee } from "@/app/actions/employees";
 import { EmployeeForm } from "@/components/employees/employee-form";
 import { requireModule } from "@/lib/access";
 import { requireRole } from "@/lib/dal";
+import { nextEmployeeCode } from "@/lib/employee-code";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewEmployeePage() {
@@ -12,6 +13,7 @@ export default async function NewEmployeePage() {
     prisma.department.findMany({ orderBy: { name: "asc" } }),
     prisma.employee.findMany({ orderBy: { firstName: "asc" } }),
   ]);
+  const newestFirst = [...employees].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
   return (
     <div className="space-y-6">
@@ -23,6 +25,7 @@ export default async function NewEmployeePage() {
         action={createEmployee}
         departments={departments.map((d) => ({ id: d.id, label: d.name }))}
         managers={employees.map((e) => ({ id: e.id, label: `${e.firstName} ${e.lastName}` }))}
+        suggestedCode={nextEmployeeCode(newestFirst.map((e) => e.employeeCode))}
         submitLabel="Create employee"
       />
     </div>

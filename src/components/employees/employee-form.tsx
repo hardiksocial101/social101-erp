@@ -24,12 +24,14 @@ export function EmployeeForm({
   departments,
   managers,
   defaultValues,
+  suggestedCode,
   submitLabel,
 }: {
   action: (state: EmployeeFormState, formData: FormData) => Promise<EmployeeFormState>;
   departments: Option[];
   managers: Option[];
   defaultValues?: Partial<EmployeeFormValues>;
+  suggestedCode?: string;
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -41,7 +43,7 @@ export function EmployeeForm({
   const roleItems = Object.fromEntries(UserRole.map((r) => [r, ROLE_LABEL[r]]));
 
   return (
-    <form action={formAction} className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+    <form action={formAction} onReset={(e) => e.preventDefault()} className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="space-y-2">
         <Label htmlFor="firstName">First name</Label>
         <Input id="firstName" name="firstName" defaultValue={defaultValues?.firstName} required />
@@ -64,7 +66,7 @@ export function EmployeeForm({
 
       <div className="space-y-2">
         <Label htmlFor="employeeCode">Employee code</Label>
-        <Input id="employeeCode" name="employeeCode" defaultValue={defaultValues?.employeeCode} required />
+        <Input id="employeeCode" name="employeeCode" defaultValue={defaultValues?.employeeCode ?? suggestedCode} required />
       </div>
       <div className="space-y-2">
         <Label htmlFor="designation">Designation</Label>

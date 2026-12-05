@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { record, nameOf } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
+import { nextEmployeeCode } from "@/lib/employee-code";
 import { sendMail } from "@/lib/mail";
 import { PROTECTED_ROLES, ROLE_LABEL } from "@/lib/modules";
 import { notify } from "@/lib/notify";
@@ -28,7 +29,8 @@ function parseForm(formData: FormData) {
     lastName: formData.get("lastName"),
     designation: formData.get("designation"),
     departmentId: formData.get("departmentId"),
-    managerId: formData.get("managerId") ?? "",
+    // The dropdown sends "none" for "No manager".
+    managerId: String(formData.get("managerId") ?? "").replace(/^none$/, ""),
     employmentType: formData.get("employmentType"),
     status: formData.get("status"),
     dateOfJoining: formData.get("dateOfJoining"),
@@ -40,6 +42,18 @@ function parseForm(formData: FormData) {
 
 // These roles open money, leads or everything, so only an admin hands them out.
 const ADMIN_ONLY = "Only an admin can give or remove the Admin, HR, Accountant or BD Executive role, or change those people's sign-in details.";
+
+/** Both must be one person's alone. Saving a repeat would otherwise fail with only an error page. */
+async function taken(data: { email: string; employeeCode: string }, self?: { id: string; userId: string }) {
+  if (await prisma.user.findFirst({ where: { email: data.email, ...(self && { NOT: { id: self.userId } }) }, select: { id: true } })) {
+    return "A user with this email already exists.";
+  }
+  const holder = await prisma.employee.findFirst({ where: { employeeCode: data.employeeCode, ...(self && { NOT: { id: self.id } }) }, select: { firstName: true, lastName: true } });
+  if (!holder) return null;
+  const all = await prisma.employee.findMany({ select: { employeeCode: true }, orderBy: { createdAt: "desc" } });
+  const free = nextEmployeeCode(all.map((e) => e.employeeCode));
+  return `Employee code ${data.employeeCode} is already used by ${holder.firstName} ${holder.lastName}.${free ? ` The next free one is ${free}.` : ""}`;
+}
 
 export async function createEmployee(_state: EmployeeFormState, formData: FormData): Promise<EmployeeFormState> {
   await requireModule("employees");
@@ -56,10 +70,8 @@ export async function createEmployee(_state: EmployeeFormState, formData: FormDa
   }
   if (PROTECTED_ROLES.includes(data.role) && session.role !== "ADMIN") return { error: ADMIN_ONLY };
 
-  const existing = await prisma.user.findUnique({ where: { email: data.email } });
-  if (existing) {
-    return { error: "A user with this email already exists." };
-  }
+  const clash = await taken(data);
+  if (clash) return { error: clash };
 
   const passwordHash = await hashPassword(data.password);
 
@@ -126,6 +138,8 @@ export async function updateEmployee(
   if (employee.managerId === employeeId) {
     return { error: "An employee cannot be their own manager." };
   }
+  const clash = await taken(data, employee);
+  if (clash) return { error: clash };
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
