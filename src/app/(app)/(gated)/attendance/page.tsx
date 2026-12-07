@@ -8,6 +8,9 @@ import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate, formatTime } from "@/lib/date";
 import { humanize } from "@/lib/utils";
+import { monthHours, type MonthHours } from "@/lib/month-hours";
+import { getSettings } from "@/lib/settings";
+import { formatHours, shiftFor, workedMinutes } from "@/lib/work-hours";
 
 export default async function AttendancePage() {
   const session = await verifySession();
@@ -29,11 +32,12 @@ export default async function AttendancePage() {
   const canSeeTeam = session.role === "ADMIN" || session.role === "HR" || session.role === "MANAGER";
 
   let teamRecords: Array<{
-    employee: { firstName: string; lastName: string; employeeCode: string };
+    employee: { id: string; firstName: string; lastName: string; employeeCode: string };
     checkIn: Date | null;
     checkOut: Date | null;
     status: string;
   }> = [];
+  let teamMonth = new Map<string, MonthHours>();
 
   if (canSeeTeam) {
     const employeeFilter =
@@ -47,6 +51,7 @@ export default async function AttendancePage() {
       where: { date: today, employeeId: { in: employees.map((e) => e.id) } },
     });
     const recordByEmployee = new Map(records.map((r) => [r.employeeId, r]));
+    teamMonth = await monthHours(employees.map((e) => e.id));
     teamRecords = employees.map((e) => {
       const r = recordByEmployee.get(e.id);
       return {
@@ -57,6 +62,13 @@ export default async function AttendancePage() {
       };
     });
   }
+
+  const settings = await getSettings();
+  const mine = (await monthHours([session.employeeId])).get(session.employeeId);
+  const shift = shiftFor(today, settings);
+  const twelve = (time: string) => new Date(`2000-01-01T${time}:00Z`).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+  const monthName = today.toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
+  const done = mine && mine.target ? Math.min(Math.round((mine.worked / mine.target) * 100), 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -72,8 +84,35 @@ export default async function AttendancePage() {
         </TabsList>
 
         <TabsContent value="mine" className="space-y-6">
-          <div className="max-w-sm">
-            <CheckInCard checkInTime={todayRecord?.checkIn ?? null} checkOutTime={todayRecord?.checkOut ?? null} />
+          <div className="grid gap-4 md:grid-cols-2">
+            <CheckInCard
+              checkInTime={todayRecord?.checkIn ?? null}
+              checkOutTime={todayRecord?.checkOut ?? null}
+              worked={todayRecord?.checkOut ? formatHours(workedMinutes(todayRecord)) : undefined}
+              shift={shift ? `${twelve(shift.start)} to ${twelve(shift.end)}` : undefined}
+            />
+            {mine && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{monthName} hours</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm">
+                  <p>
+                    <span className="text-2xl font-semibold">{formatHours(mine.worked)}</span>{" "}
+                    <span className="text-neutral-500">of {formatHours(mine.target)}</span>
+                  </p>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100} aria-label="Share of this month's hours worked">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${done}%` }} />
+                  </div>
+                  <p className="text-neutral-500">
+                    {mine.remaining > 0
+                      ? `${formatHours(mine.remaining)} still to go${mine.daysLeft ? `, about ${formatHours(mine.remaining / mine.daysLeft)} a day over ${mine.daysLeft} working day${mine.daysLeft === 1 ? "" : "s"}` : ""}.`
+                      : "This month's hours are complete."}
+                  </p>
+                  <p className="text-xs text-neutral-500">Counts days with a check-in and check-out. Sundays, holidays and approved leave are left out of the target.</p>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           <Card>
@@ -87,6 +126,7 @@ export default async function AttendancePage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Check-in</TableHead>
                     <TableHead>Check-out</TableHead>
+                    <TableHead>Hours</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -99,6 +139,7 @@ export default async function AttendancePage() {
                         {formatTime(r.checkOut)}
                         {r.notes?.includes(AUTO_NOTE) && <span className="block text-xs text-neutral-500">automatic</span>}
                       </TableCell>
+                      <TableCell>{r.checkIn && r.checkOut ? formatHours(workedMinutes(r)) : "—"}</TableCell>
                       <TableCell>
                         <Badge variant="secondary">{humanize(r.status)}</Badge>
                       </TableCell>
@@ -106,7 +147,7 @@ export default async function AttendancePage() {
                   ))}
                   {weekRecords.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-sm text-neutral-500">
+                      <TableCell colSpan={5} className="text-center text-sm text-neutral-500">
                         No attendance records yet.
                       </TableCell>
                     </TableRow>
@@ -132,6 +173,7 @@ export default async function AttendancePage() {
                       <TableHead>Employee</TableHead>
                       <TableHead>Check-in</TableHead>
                       <TableHead>Check-out</TableHead>
+                      <TableHead>This month</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -143,6 +185,17 @@ export default async function AttendancePage() {
                         </TableCell>
                         <TableCell>{formatTime(r.checkIn)}</TableCell>
                         <TableCell>{formatTime(r.checkOut)}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {(() => {
+                            const h = teamMonth.get(r.employee.id);
+                            return h ? (
+                              <>
+                                {formatHours(h.worked)} <span className="text-neutral-500">of {formatHours(h.target)}</span>
+                                {h.remaining > 0 && <span className="block text-xs text-neutral-500">{formatHours(h.remaining)} to go</span>}
+                              </>
+                            ) : "—";
+                          })()}
+                        </TableCell>
                         <TableCell>
                           <Badge variant={r.status === "PRESENT" ? "default" : "secondary"}>{humanize(r.status)}</Badge>
                         </TableCell>

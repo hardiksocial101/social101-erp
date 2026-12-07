@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CheckInCard } from "@/components/attendance/check-in-card";
 import { TodoChecklist } from "@/components/reports/todo-checklist";
 import { DailyReportForm } from "@/components/reports/daily-report-form";
 import { WeeklyReportForm } from "@/components/reports/weekly-report-form";
@@ -15,6 +16,7 @@ export default async function ReportsPage() {
   const today = dateOnly();
   const { start: weekStart, end: weekEnd } = getWeekRange(today);
   await carryForward(session.employeeId);
+  const attendance = await prisma.attendanceRecord.findUnique({ where: { employeeId_date: { employeeId: session.employeeId, date: today } } });
 
   const [todayList, todayReport, weeklyReport, dailyHistory, weeklyHistory] = await Promise.all([
     prisma.dailyTodoList.findUnique({
@@ -72,6 +74,12 @@ export default async function ReportsPage() {
               <DailyReportForm defaultSummary={todayReport?.summary} defaultBlockers={todayReport?.blockers ?? undefined} />
             </CardContent>
           </Card>
+
+          {todayReport && !attendance?.checkOut && (
+            <div className="max-w-sm">
+              <CheckInCard checkInTime={attendance?.checkIn ?? null} checkOutTime={null} />
+            </div>
+          )}
 
           {dailyHistory.length > 0 && (
             <Card>

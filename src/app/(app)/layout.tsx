@@ -9,6 +9,7 @@ import { dateOnly, formatDate } from "@/lib/date";
 import { dailyPlanRequired } from "@/lib/gating";
 import { prisma } from "@/lib/prisma";
 import { loadTodayPlan } from "@/lib/today-plan";
+import { sendHoursReminders } from "@/lib/month-hours";
 import { PlanDialog } from "@/components/today-plan/plan-dialog";
 import { applyMissedWeeklyReportPenalties } from "@/lib/weekly-penalty";
 import { Logo } from "@/components/brand/logo";
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await sendVendorDueAlerts();
   await sendFollowUpAlerts();
   await autoCheckOutMissed();
+  await sendHoursReminders();
   const access = { role: session.role, modules: await allowedModules(session.role) };
 
   // People who aren't gated get the same morning pop-up, which they can skip.

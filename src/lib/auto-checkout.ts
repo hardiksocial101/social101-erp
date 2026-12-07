@@ -3,28 +3,23 @@ import "server-only";
 import { dateOnly } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
+import { istMoment, shiftFor } from "@/lib/work-hours";
 
 export const AUTO_NOTE = "Checked out automatically";
 
 let lastRun = 0;
 
-/** The moment `time` (HH:MM, India time) falls on the date-only `day`. */
-export function istMoment(day: Date, time: string) {
-  const [hours, minutes] = time.split(":").map(Number);
-  return new Date(day.getTime() + (hours * 60 + minutes - 330) * 60_000);
-}
-
 /**
- * Anyone who checked in on an earlier day and never checked out gets the company's automatic
- * check-out time for that day. It waits until the day is over, so people working late can still
+ * Anyone who checked in on an earlier day and never checked out is checked out at the end of that
+ * day's working hours (6:45 pm on weekdays and 4:30 pm on Saturdays by default). It waits until the day is over, so people working late can still
  * check out themselves. Their unticked to-dos stay pending and move to their next day.
  * Runs as people use the app, at most every five minutes.
  */
 export async function autoCheckOutMissed() {
   if (Date.now() - lastRun < 5 * 60_000) return;
   lastRun = Date.now();
-  const time = (await getSettings()).autoCheckOut;
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return;
+  const settings = await getSettings();
+  if (!settings.autoCheckOut) return;
 
   const open = await prisma.attendanceRecord.findMany({
     where: { checkIn: { not: null }, checkOut: null, date: { lt: dateOnly() } },
@@ -32,7 +27,8 @@ export async function autoCheckOutMissed() {
     take: 500,
   });
   for (const record of open) {
-    const out = istMoment(record.date, time);
+    // Work on a Sunday ends at the weekday time.
+    const out = istMoment(record.date, shiftFor(record.date, settings)?.end ?? settings.weekdayEnd);
     await prisma.attendanceRecord.updateMany({
       where: { id: record.id, checkOut: null },
       data: {

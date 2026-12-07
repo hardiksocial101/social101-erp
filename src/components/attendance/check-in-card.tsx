@@ -9,9 +9,13 @@ import { formatTime } from "@/lib/date";
 export function CheckInCard({
   checkInTime,
   checkOutTime,
+  worked,
+  shift,
 }: {
   checkInTime: Date | null;
   checkOutTime: Date | null;
+  worked?: string; // hours worked, once checked out
+  shift?: string; // today's working hours
 }) {
   const [checkInState, checkInAction, checkInPending] = useActionState(checkIn, undefined);
   const [checkOutState, checkOutAction, checkOutPending] = useActionState(checkOut, undefined);
@@ -30,9 +34,16 @@ export function CheckInCard({
           <span className="text-neutral-500">Check-out</span>
           <span className="font-medium text-neutral-900">{formatTime(checkOutTime)}</span>
         </div>
+        {worked && (
+          <div className="flex justify-between border-t pt-3 text-sm">
+            <span className="text-neutral-500">Worked today</span>
+            <span className="font-semibold text-neutral-900">{worked}</span>
+          </div>
+        )}
+        {shift && !checkOutTime && <p className="text-xs text-neutral-500">Today&apos;s hours: {shift}</p>}
 
         <div className="flex gap-2 pt-2">
-          {/* In-time is recorded automatically at first login; this is only a fallback. */}
+          {/* In-time is recorded at sign-in or when the day's plan is saved; this is only a fallback. */}
           {!checkInTime && (
             <form action={checkInAction}>
               <Button type="submit" disabled={checkInPending}>
@@ -44,7 +55,7 @@ export function CheckInCard({
             <Button
               type="submit"
               variant="outline"
-              disabled={!checkInTime || Boolean(checkOutTime) || checkOutPending}
+              disabled={Boolean(checkOutTime) || checkOutPending}
             >
               {checkOutPending ? "Checking out…" : "Check out"}
             </Button>

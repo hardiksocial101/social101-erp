@@ -50,9 +50,15 @@ model CompanySettings {
   lastReminderSweep   DateTime?
   requireTwoStep      Boolean   @default(false) // when off, authenticator codes are each person's choice
   minDailyTodos       Int       @default(4)
-  autoCheckOut        String    @default("18:45") // anyone still checked in gets this check-out time once the day is over; empty turns it off
+  // Working hours, India time. Sunday is off. They set each day's hour target and the automatic check-out.
+  weekdayStart        String    @default("09:45") // Monday to Friday
+  weekdayEnd          String    @default("18:45")
+  saturdayStart       String    @default("09:45")
+  saturdayEnd         String    @default("16:30")
+  autoCheckOut        Boolean   @default(true) // anyone still checked in is checked out at the end of that day's hours
+  lastHoursReminder   String? // the month (YYYY-MM) whose pending-hours reminder has gone out
   emailNotifications  Boolean   @default(true) // only sends once a mailbox is configured
-  officeStart         String    @default("10:00") // for punctuality in appraisals
+  officeStart         String    @default("10:00") // no longer used: punctuality follows weekdayStart and saturdayStart
   graceMinutes        Int       @default(15)
   weightPunctuality   Int       @default(20)
   weightProductivity  Int       @default(30)

@@ -9,6 +9,7 @@ import { scoreDay } from "@/lib/productivity";
 import type { RatingKey } from "@/lib/ratings";
 import { getSettings } from "@/lib/settings";
 import { getWeekRange, isWorkday } from "@/lib/week";
+import { minutesOf, shiftFor } from "@/lib/work-hours";
 
 const IST = 5.5 * 3600_000;
 /** How many thank-yous one person may give from Monday to Sunday. */
@@ -98,8 +99,8 @@ export async function scorecards(periodKey: string, employeeIds: string[]) {
 
   const holidayTimes = new Set(holidays.map((h) => h.date.getTime()));
   const onLeave = await leaveDays(employeeIds, period.start, period.end);
-  const [openHour, openMinute] = settings.officeStart.split(":").map(Number);
-  const latestIn = openHour * 60 + openMinute + settings.graceMinutes;
+  // The cut-off is that day's start (Saturday has its own) plus the grace time.
+  const latestIn = (day: Date) => minutesOf(shiftFor(day, settings)?.start ?? settings.weekdayStart) + settings.graceMinutes;
   const minutesInIndia = (d: Date) => Math.floor((d.getTime() + IST) / 60_000) % 1440;
 
   return new Map<string, Scorecard>(
@@ -109,7 +110,7 @@ export async function scorecards(periodKey: string, employeeIds: string[]) {
 
       // Punctuality: days arrived by the cut-off, out of days expected in.
       const expected = records.filter((a) => a.status === "ABSENT" || (a.checkIn && ["PRESENT", "WFH", "HALF_DAY"].includes(a.status)));
-      const inTime = expected.filter((a) => a.status !== "ABSENT" && minutesInIndia(a.checkIn!) <= latestIn).length;
+      const inTime = expected.filter((a) => a.status !== "ABSENT" && minutesInIndia(a.checkIn!) <= latestIn(a.date)).length;
 
       // Daily plans: every working day since joining that wasn't leave or a holiday.
       const off = new Set(records.filter((a) => ["ON_LEAVE", "HOLIDAY", "WEEKEND"].includes(a.status)).map((a) => a.date.getTime()));

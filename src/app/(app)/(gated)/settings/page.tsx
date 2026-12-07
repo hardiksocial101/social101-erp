@@ -153,7 +153,6 @@ export default async function SettingsPage() {
               </CardHeader>
               <CardContent>
                 <ActionForm action={saveAppraisalRules} submit="Save scoring" fields={[
-                  { name: "officeStart", label: "Office starts at", type: "time", defaultValue: settings.officeStart, required: true },
                   { name: "graceMinutes", label: "Grace time (minutes)", type: "number", defaultValue: settings.graceMinutes, required: true },
                   { name: "weightPunctuality", label: "Weight: punctuality", type: "number", defaultValue: settings.weightPunctuality, required: true },
                   { name: "weightProductivity", label: "Weight: productivity", type: "number", defaultValue: settings.weightProductivity, required: true },

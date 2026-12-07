@@ -82,7 +82,7 @@ export async function assistantData(session: SessionPayload) {
       `${name(employee)}, ${employee.designation}${employee.jobRole ? ` (${JOB_LABEL[employee.jobRole as JobRole] ?? employee.jobRole})` : ""}, access level ${ROLE_LABEL[session.role]}.`,
       employee.manager ? `Reports to ${name(employee.manager)}.` : "",
     ].filter(Boolean)),
-    section("Work rules", [`At least ${settings.minDailyTodos} to-dos each day. Office starts ${settings.officeStart} with ${settings.graceMinutes} minutes grace.`]),
+    section("Work rules", [`At least ${settings.minDailyTodos} to-dos each day. Working hours ${settings.weekdayStart}–${settings.weekdayEnd} Monday to Friday and ${settings.saturdayStart}–${settings.saturdayEnd} on Saturday, with ${settings.graceMinutes} minutes grace.`]),
     section("My open tasks", when("tasks", tasks).map((t) => `- ${t.title} [${t.status}] ${t.project.client.name}${t.dueDate ? `, due ${formatDate(t.dueDate)}` : ""}`)),
     section("My reminders", when("reminders", reminders).map((r) => `- ${r.title}, ${formatDateTime(r.dueAt)}`)),
     section("My upcoming meetings", when("calendar", events).map((e) => `- ${e.title}, ${formatDateTime(e.startsAt)}`)),

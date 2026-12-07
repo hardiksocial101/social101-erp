@@ -1,5 +1,10 @@
 -- AlterTable
-ALTER TABLE `CompanySettings` ADD COLUMN `autoCheckOut` VARCHAR(191) NOT NULL DEFAULT '18:45';
+ALTER TABLE `CompanySettings` ADD COLUMN `autoCheckOut` BOOLEAN NOT NULL DEFAULT true,
+    ADD COLUMN `lastHoursReminder` VARCHAR(191) NULL,
+    ADD COLUMN `saturdayEnd` VARCHAR(191) NOT NULL DEFAULT '16:30',
+    ADD COLUMN `saturdayStart` VARCHAR(191) NOT NULL DEFAULT '09:45',
+    ADD COLUMN `weekdayEnd` VARCHAR(191) NOT NULL DEFAULT '18:45',
+    ADD COLUMN `weekdayStart` VARCHAR(191) NOT NULL DEFAULT '09:45';
 
 -- AlterTable
 ALTER TABLE `DailyTodoItem` ADD COLUMN `carriedFrom` DATETIME(3) NULL;

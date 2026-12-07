@@ -67,8 +67,6 @@ export async function saveAppraisal(employeeId: string, periodKey: string, _s: S
 
 export async function saveAppraisalRules(_s: State, formData: FormData): Promise<State> {
   await requireRole(["ADMIN"]);
-  const officeStart = String(formData.get("officeStart") ?? "");
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(officeStart)) return { error: "Enter the office start time." };
   const number = (name: string) => Math.round(Number(formData.get(name)));
   const graceMinutes = number("graceMinutes");
   if (!(graceMinutes >= 0 && graceMinutes <= 180)) return { error: "Grace time must be between 0 and 180 minutes." };
@@ -82,7 +80,7 @@ export async function saveAppraisalRules(_s: State, formData: FormData): Promise
   const values = Object.values(weights);
   if (values.some((w) => !(w >= 0 && w <= 100)) || values.reduce((s, w) => s + w, 0) !== 100) return { error: "The five weights must add up to 100." };
   await getSettings();
-  await prisma.companySettings.update({ where: { id: "singleton" }, data: { officeStart, graceMinutes, ...weights } });
+  await prisma.companySettings.update({ where: { id: "singleton" }, data: { graceMinutes, ...weights } });
   revalidatePath("/", "layout");
   return { ok: true, message: "Saved." };
 }

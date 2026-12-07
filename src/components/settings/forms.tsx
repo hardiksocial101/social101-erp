@@ -53,7 +53,7 @@ const RULES = [
   { name: "requireTwoStep", label: "Require two-step sign-in for everyone", help: "Admins, HR and accountants always need it. On: everyone does, and anyone without it is signed out and sets it up at next sign-in." },
 ] as const;
 
-export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> & { minDailyTodos: number; autoCheckOut: string } }) {
+export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> & { minDailyTodos: number; autoCheckOut: boolean; weekdayStart: string; weekdayEnd: string; saturdayStart: string; saturdayEnd: string } }) {
   const [state, action, pending] = useActionState(saveWorkRules, undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
@@ -61,13 +61,25 @@ export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number
         <Label htmlFor="minDailyTodos">Minimum to-dos each day</Label>
         <Input id="minDailyTodos" name="minDailyTodos" type="number" min={1} max={20} required defaultValue={values.minDailyTodos} className="w-24" />
       </div>
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <Label htmlFor="autoCheckOut">Automatic check-out time</Label>
-          <Input id="autoCheckOut" name="autoCheckOut" type="time" defaultValue={values.autoCheckOut} className="w-32" />
-        </div>
-        <p className="text-xs text-neutral-500">Anyone who forgets to check out is given this time once the day is over, and their unticked to-dos move to their next day. Leave it empty to turn it off.</p>
-      </div>
+      <fieldset className="space-y-3 rounded-xl border p-3">
+        <legend className="px-1 text-sm font-semibold">Working hours</legend>
+        <p className="text-xs text-neutral-500">Sunday is off. These set each person&apos;s monthly hours target and the automatic check-out.</p>
+        {([["weekday", "Monday to Friday"], ["saturday", "Saturday"]] as const).map(([day, label]) => (
+          <div key={day} className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="w-36">{label}</span>
+            <Input name={`${day}Start`} type="time" required defaultValue={values[`${day}Start`]} aria-label={`${label} start`} className="w-32" />
+            <span>to</span>
+            <Input name={`${day}End`} type="time" required defaultValue={values[`${day}End`]} aria-label={`${label} end`} className="w-32" />
+          </div>
+        ))}
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" name="autoCheckOut" defaultChecked={values.autoCheckOut} className="mt-0.5 size-4 accent-[#c4531a]" />
+          <span>
+            <span className="block text-sm font-semibold">Check people out automatically</span>
+            <span className="block text-xs text-neutral-500">Anyone who forgets is checked out at the end of that day&apos;s hours, once the day is over. Their unticked to-dos move to their next day either way.</span>
+          </span>
+        </label>
+      </fieldset>
       {RULES.map((r) => (
         <label key={r.name} className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-primary/40 has-checked:bg-accent">
           <input type="checkbox" name={r.name} defaultChecked={values[r.name]} className="mt-0.5 size-4 accent-[#c4531a]" />

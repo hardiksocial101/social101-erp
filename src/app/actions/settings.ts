@@ -9,6 +9,7 @@ import { ADJUSTABLE_KEYS, ADJUSTABLE_ROLES, roleCan, type AccessChanges, ROLE_LA
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { UserRole } from "@/lib/validations/employee";
+import { TIME } from "@/lib/work-hours";
 
 export type SettingsState = { error?: string; ok?: boolean } | undefined;
 
@@ -46,8 +47,9 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
   const session = await requireRole(["ADMIN"]);
   const on = (name: string) => formData.get(name) === "on";
   const penalty = on("weeklyReportPenalty");
-  const autoCheckOut = String(formData.get("autoCheckOut") ?? "").trim();
-  if (autoCheckOut && !/^([01]\d|2[0-3]):[0-5]\d$/.test(autoCheckOut)) return { error: "Enter the automatic check-out time, or leave it empty." };
+  const hours = Object.fromEntries(["weekdayStart", "weekdayEnd", "saturdayStart", "saturdayEnd"].map((name) => [name, String(formData.get(name) ?? "").trim()]));
+  if (Object.values(hours).some((t) => !TIME.test(t))) return { error: "Enter a start and end time for weekdays and Saturday." };
+  if (hours.weekdayEnd <= hours.weekdayStart || hours.saturdayEnd <= hours.saturdayStart) return { error: "Each day's hours must end after they start." };
   const current = await getSettings();
   await save({
     requireDailyPlan: on("requireDailyPlan"),
@@ -56,7 +58,8 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     requireTwoStep: on("requireTwoStep"),
     emailNotifications: on("emailNotifications"),
     birthdayWishes: on("birthdayWishes"),
-    autoCheckOut,
+    ...hours,
+    autoCheckOut: on("autoCheckOut"),
     minDailyTodos: Math.min(Math.max(Math.round(Number(formData.get("minDailyTodos")) || 4), 1), 20),
     // Turning the penalty back on must not punish weeks that passed while it was off.
     ...(penalty && !current.weeklyReportPenalty && { weeklyPenaltyFrom: new Date() }),
