@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { countLeaveDays } from "@/lib/leave";
 import { ensureLeaveBalances } from "@/lib/leave-balances";
+import { leaveLedger, leaveStartMonth } from "@/lib/leave-ledger";
+import { monthKey } from "@/lib/content";
 import { LeaveRequestSchema } from "@/lib/validations/leave";
 
 export type LeaveActionState = { error?: string } | undefined;
@@ -32,14 +34,26 @@ export async function requestLeave(_state: LeaveActionState, formData: FormData)
     return { error: "Selected range has no working days." };
   }
 
-  const year = start.getUTCFullYear();
-  await ensureLeaveBalances(session.employeeId, year);
-  const balance = await prisma.leaveBalance.findUnique({
-    where: { employeeId_leaveTypeId_year: { employeeId: session.employeeId, leaveTypeId, year } },
-  });
-  const remaining = balance ? balance.allocated + balance.carriedOver - balance.used : 0;
-  if (days > remaining) {
-    return { error: `Not enough balance: requesting ${days} day(s), ${remaining} remaining.` };
+  const type = await prisma.leaveType.findFirst({ where: { id: leaveTypeId, active: true } });
+  if (!type) return { error: "Choose a leave type." };
+
+  // From the month monthly leave starts, leave beyond what is available is allowed but unpaid.
+  // Before it, the yearly balance applies as it always has.
+  const key = monthKey(start);
+  let beyond = 0;
+  if (key >= (await leaveStartMonth())) {
+    const month = (await leaveLedger([session.employeeId], key)).get(session.employeeId)?.get(leaveTypeId);
+    beyond = Math.max(days - Math.max((month?.left ?? 0) - (month?.pending ?? 0), 0), 0); // other requests waiting come first
+  } else {
+    const year = start.getUTCFullYear();
+    await ensureLeaveBalances(session.employeeId, year);
+    const balance = await prisma.leaveBalance.findUnique({
+      where: { employeeId_leaveTypeId_year: { employeeId: session.employeeId, leaveTypeId, year } },
+    });
+    const remaining = balance ? balance.allocated + balance.carriedOver - balance.used : 0;
+    if (days > remaining) {
+      return { error: `Not enough balance: requesting ${days} day(s), ${remaining} remaining.` };
+    }
   }
 
   const employee = await prisma.employee.findUniqueOrThrow({
@@ -54,7 +68,7 @@ export async function requestLeave(_state: LeaveActionState, formData: FormData)
   await notify(await resolveApproverIds(employee.managerId), {
     type: "LEAVE_REQUESTED",
     title: `${employee.firstName} ${employee.lastName} requested leave`,
-    body: `${days} day(s), ${reason}`,
+    body: `${days} day(s) of ${type.name}${beyond ? `, ${beyond} of them unpaid (beyond the monthly allowance)` : ""}. ${reason}`,
     link: "/leave",
   });
 

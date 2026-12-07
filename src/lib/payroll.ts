@@ -1,4 +1,5 @@
 // How a month's pay is worked out. Pure functions: all rupee amounts are whole numbers.
+import { formatHours } from "@/lib/work-hours";
 export type PayrollRules = {
   pfEnabled: boolean;
   pfRate: number;
@@ -74,6 +75,8 @@ export type Breakdown = {
   employer: Line[];
   employee: { name: string; code: string; designation: string; department: string };
   claims?: { id: string; label: string; amount: number }[]; // approved reimbursements paid with this salary
+  // From the month pay started following hours: what the unpaid days were worked out from, in minutes.
+  hours?: { worked: number; leave: number; penalty: number; paid: number; target: number; unpaidLeaveDays: number };
 };
 
 export function monthBounds(year: number, month: number) {
@@ -95,4 +98,15 @@ export function csvCell(value: string | number) {
   let text = String(value);
   if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
+}
+
+/** The hours behind a payslip's unpaid days, as label and value rows, for the payslip and its PDF. */
+export function hoursRows(hours: Breakdown["hours"]): [string, string][] {
+  if (!hours) return [];
+  const rows: [string, string][] = [["Hours worked", formatHours(hours.worked)]];
+  if (hours.leave) rows.push(["Paid leave", formatHours(hours.leave)]);
+  if (hours.penalty) rows.push(["Missed weekly reports", `- ${formatHours(hours.penalty)}`]);
+  rows.push(["Hours counted", `${formatHours(hours.paid)} of ${formatHours(hours.target)}`]);
+  if (hours.unpaidLeaveDays) rows.push(["Leave beyond allowance", `${hours.unpaidLeaveDays} ${hours.unpaidLeaveDays === 1 ? "day" : "days"}`]);
+  return rows;
 }

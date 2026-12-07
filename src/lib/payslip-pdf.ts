@@ -1,7 +1,7 @@
 import "server-only";
 
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
-import { monthLabel, type Breakdown, type Line } from "@/lib/payroll";
+import { hoursRows, monthLabel, type Breakdown, type Line } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 
@@ -44,6 +44,7 @@ export async function payslipPdf(payslipId: string) {
     ["Department", detail.employee.department || "-"],
     ["Days in month", String(detail.daysInMonth)],
     ["Unpaid days", String(slip.lopDays)],
+    ...hoursRows(detail.hours),
   ]) {
     y -= 15;
     text(label, 50);

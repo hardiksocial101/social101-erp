@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { record, nameOf } from "@/lib/audit";
 import { verifySession } from "@/lib/dal";
-import { monthLabel, rupees, type Breakdown, type Line } from "@/lib/payroll";
+import { hoursRows, monthLabel, rupees, type Breakdown, type Line } from "@/lib/payroll";
 import { canRunPayroll } from "@/lib/payroll-data";
 import { prisma } from "@/lib/prisma";
 
@@ -72,6 +72,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
               ["Department", detail.employee.department || "—"],
               ["Days in month", String(detail.daysInMonth)],
               ["Unpaid days", String(slip.lopDays)],
+              ...hoursRows(detail.hours),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3">
                 <dt className="text-neutral-500">{k}</dt>
@@ -102,7 +103,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
             <CardTitle>Adjust this month</CardTitle>
           </CardHeader>
           <CardContent>
-            <AdjustForm key={slip.breakdown} payslipId={slip.id} values={slip} />
+            <AdjustForm key={slip.breakdown} payslipId={slip.id} values={{ lopDays: slip.lopDays, bonus: slip.bonus, tds: slip.tds, otherDeduction: slip.otherDeduction }} />
           </CardContent>
         </Card>
       )}

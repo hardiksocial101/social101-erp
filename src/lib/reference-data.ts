@@ -1,8 +1,8 @@
 // Starting lists every installation needs, shared by the demo seed and first-time setup.
 export const LEAVE_TYPES = [
-  { name: "Casual Leave", code: "CL", defaultDaysPerYear: 12, isPaid: true },
-  { name: "Sick Leave", code: "SL", defaultDaysPerYear: 8, isPaid: true },
-  { name: "Earned Leave", code: "EL", defaultDaysPerYear: 15, isPaid: true },
+  // One paid day of each a month; unused days carry over.
+  { name: "Casual Leave", code: "CL", defaultDaysPerYear: 12, monthlyDays: 1, isPaid: true },
+  { name: "Sick Leave", code: "SL", defaultDaysPerYear: 12, monthlyDays: 1, isPaid: true },
 ];
 
 export const DEPARTMENTS = [

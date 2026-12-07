@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckInCard } from "@/components/attendance/check-in-card";
+import { CorrectAttendanceForm } from "@/components/attendance/correct-form";
 import { AUTO_NOTE } from "@/lib/auto-checkout";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
@@ -68,7 +69,7 @@ export default async function AttendancePage() {
   const shift = shiftFor(today, settings);
   const twelve = (time: string) => new Date(`2000-01-01T${time}:00Z`).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
   const monthName = today.toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
-  const done = mine && mine.target ? Math.min(Math.round((mine.worked / mine.target) * 100), 100) : 0;
+  const done = mine && mine.target ? Math.min(Math.round((mine.paid / mine.target) * 100), 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -98,10 +99,17 @@ export default async function AttendancePage() {
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                   <p>
-                    <span className="text-2xl font-semibold">{formatHours(mine.worked)}</span>{" "}
+                    <span className="text-2xl font-semibold">{formatHours(mine.paid)}</span>{" "}
                     <span className="text-neutral-500">of {formatHours(mine.target)}</span>
                   </p>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100} aria-label="Share of this month's hours worked">
+                  {(mine.leave > 0 || mine.penalty > 0) && (
+                    <p className="text-xs text-neutral-500">
+                      {formatHours(mine.worked)} worked
+                      {mine.leave > 0 && ` + ${formatHours(mine.leave)} paid leave`}
+                      {mine.penalty > 0 && ` − ${formatHours(mine.penalty)} for missed weekly reports`}
+                    </p>
+                  )}
+                  <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100} aria-label="Share of this month's hours done">
                     <div className="h-full rounded-full bg-primary" style={{ width: `${done}%` }} />
                   </div>
                   <p className="text-neutral-500">
@@ -109,7 +117,11 @@ export default async function AttendancePage() {
                       ? `${formatHours(mine.remaining)} still to go${mine.daysLeft ? `, about ${formatHours(mine.remaining / mine.daysLeft)} a day over ${mine.daysLeft} working day${mine.daysLeft === 1 ? "" : "s"}` : ""}.`
                       : "This month's hours are complete."}
                   </p>
-                  <p className="text-xs text-neutral-500">Counts days with a check-in and check-out. Sundays, holidays and approved leave are left out of the target.</p>
+                  <p className="text-xs text-neutral-500">
+                    Counts days with a check-in and check-out. Paid leave counts as that day&apos;s hours; leave beyond your allowance and a
+                    missed weekly report don&apos;t. A forgotten check-out ends at your last use of the app that day. Sundays and holidays have
+                    no hours.{mine.unpaidLeaveDays > 0 && ` ${mine.unpaidLeaveDays} day${mine.unpaidLeaveDays === 1 ? "" : "s"} of leave this month ${mine.unpaidLeaveDays === 1 ? "is" : "are"} unpaid.`}
+                  </p>
                 </CardContent>
               </Card>
             )}
@@ -159,7 +171,7 @@ export default async function AttendancePage() {
         </TabsContent>
 
         {canSeeTeam && (
-          <TabsContent value="team">
+          <TabsContent value="team" className="space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle>
@@ -190,7 +202,7 @@ export default async function AttendancePage() {
                             const h = teamMonth.get(r.employee.id);
                             return h ? (
                               <>
-                                {formatHours(h.worked)} <span className="text-neutral-500">of {formatHours(h.target)}</span>
+                                {formatHours(h.paid)} <span className="text-neutral-500">of {formatHours(h.target)}</span>
                                 {h.remaining > 0 && <span className="block text-xs text-neutral-500">{formatHours(h.remaining)} to go</span>}
                               </>
                             ) : "—";
@@ -205,6 +217,19 @@ export default async function AttendancePage() {
                 </Table>
               </CardContent>
             </Card>
+            {(session.role === "ADMIN" || session.role === "HR") && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Correct a check-in or check-out</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CorrectAttendanceForm
+                    people={teamRecords.map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}` }))}
+                    today={today.toISOString().slice(0, 10)}
+                  />
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
         )}
       </Tabs>

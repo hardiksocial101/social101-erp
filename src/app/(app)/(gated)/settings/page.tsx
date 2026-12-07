@@ -3,7 +3,8 @@ import { saveAppraisalRules } from "@/app/actions/appraisals";
 import { ActionForm } from "@/components/agency/action-form";
 import { removeDepartment } from "@/app/actions/settings";
 import { AccessForm, FixedRules, RoleRow } from "@/components/settings/access-form";
-import { CompanyForm, DepartmentForm, LeaveTypeForm, TestEmailButton, WorkRulesForm } from "@/components/settings/forms";
+import { CompanyForm, DepartmentForm, LeaveAllowanceForm, LeaveStartForm, LeaveTypeForm, TestEmailButton, WorkRulesForm } from "@/components/settings/forms";
+import { leaveStartMonth } from "@/lib/leave-ledger";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,12 +25,16 @@ import { metaReady } from "@/lib/meta/graph";
 export default async function SettingsPage() {
   const session = await requireRole(["ADMIN", "HR"]);
   const admin = session.role === "ADMIN";
-  const [settings, departments, leaveTypes, people] = await Promise.all([
+  const [settings, departments, leaveTypes, people, staff, allowances, leaveFrom] = await Promise.all([
     getSettings(),
     prisma.department.findMany({ include: { _count: { select: { employees: true } } }, orderBy: { name: "asc" } }),
     prisma.leaveType.findMany({ orderBy: { name: "asc" } }),
     admin ? prisma.employee.findMany({ where: { status: { not: "EXITED" } }, include: { user: { select: { role: true, totpEnabledAt: true } } }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }) : [],
+    prisma.employee.findMany({ where: { status: { not: "EXITED" } }, select: { id: true, firstName: true, lastName: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
+    prisma.leaveAllowance.findMany(),
+    leaveStartMonth(),
   ]);
+  const paidTypes = leaveTypes.filter((t) => t.isPaid && t.active);
   const changes = readChanges(settings.moduleAccess);
   const meta = metaStatus();
   const connections: [string, boolean, string][] = [
@@ -193,20 +198,58 @@ export default async function SettingsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="leave">
+        <TabsContent value="leave" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Leave types</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {leaveTypes.map((l) => (
-                <LeaveTypeForm key={l.id} id={l.id} values={{ name: l.name, code: l.code, days: l.defaultDaysPerYear, isPaid: l.isPaid }} />
+                <LeaveTypeForm key={l.id} id={l.id} values={{ name: l.name, code: l.code, monthlyDays: l.monthlyDays, isPaid: l.isPaid, active: l.active }} />
               ))}
               <p className="pt-2 text-sm font-semibold">Add another</p>
               <LeaveTypeForm key={leaveTypes.length} id={null} />
-              <p className="text-xs text-neutral-500">Changing the days applies to balances created from now on, not ones people already have.</p>
+              <p className="text-xs text-neutral-500">
+                Each person gets the paid days of every offered type each month. Unused days carry over; leave beyond what is available is
+                unpaid. Types that aren&apos;t offered can&apos;t be requested.
+              </p>
             </CardContent>
           </Card>
+          {paidTypes.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Paid leave a month for each person</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y">
+                  {staff.map((p) => (
+                    <LeaveAllowanceForm
+                      key={p.id}
+                      employeeId={p.id}
+                      name={`${p.firstName} ${p.lastName}`}
+                      types={paidTypes.map((t) => ({ id: t.id, name: t.name, monthlyDays: t.monthlyDays }))}
+                      values={Object.fromEntries(allowances.filter((a) => a.employeeId === p.id).map((a) => [a.leaveTypeId, a.monthlyDays]))}
+                    />
+                  ))}
+                </div>
+                <p className="pt-2 text-xs text-neutral-500">Leave a box empty to use the standard figure shown in it.</p>
+              </CardContent>
+            </Card>
+          )}
+          {admin && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Monthly leave and pay by hours start from</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <LeaveStartForm value={leaveFrom} />
+                <p className="text-xs text-neutral-500">
+                  From this month, salary follows hours counted against the month&apos;s working hours, and leave is given monthly. Payslips
+                  for earlier months keep counting absent days, and leave there uses the yearly balance.
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
       </Tabs>
     </div>

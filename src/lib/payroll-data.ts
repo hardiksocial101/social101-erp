@@ -3,6 +3,8 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { FIXED, isPayrollRole } from "@/lib/modules";
+import { leaveStartMonth } from "@/lib/leave-ledger";
+import { monthHours } from "@/lib/month-hours";
 import { computePay, monthBounds, type Adjustments, type Breakdown, type Salary } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
 import type { Role } from "@/lib/session";
@@ -93,8 +95,13 @@ export async function buildPayslip(
   const salary = toSalary(structure);
   const rules = await payrollRules();
   const { days } = monthBounds(year, month);
+  // From the start month, pay follows hours: the unpaid share of the month's target hours becomes
+  // the same share of its days. Earlier months keep counting absent days.
+  const key = `${year}-${String(month).padStart(2, "0")}`;
+  const hours = key >= (await leaveStartMonth()) ? (await monthHours([employee.id], key)).get(employee.id) : undefined;
+  const fromHours = hours ? Math.round(days * (1 - hours.share) * 100) / 100 : undefined;
   const adjust: Adjustments = {
-    lopDays: keep?.lopDays ?? (await unpaidDays(employee, year, month)),
+    lopDays: keep?.lopDays ?? fromHours ?? (await unpaidDays(employee, year, month)),
     bonus: keep?.bonus ?? 0,
     tds: keep?.tds ?? salaryDefaults(structure).tds,
     otherDeduction: keep?.otherDeduction ?? 0,
@@ -112,6 +119,7 @@ export async function buildPayslip(
     deductionLines: pay.deductionLines,
     employer: pay.employer,
     claims,
+    ...(hours && { hours: { worked: hours.worked, leave: hours.leave, penalty: hours.penalty, paid: hours.paid, target: hours.monthTarget, unpaidLeaveDays: hours.unpaidLeaveDays } }),
     employee: {
       name: `${employee.firstName} ${employee.lastName}`,
       code: employee.employeeCode,

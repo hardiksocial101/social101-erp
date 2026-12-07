@@ -6,6 +6,7 @@ export const ACTIONS = {
   SECURITY: ["Sign-in", "Password or two-step changed"],
   PEOPLE: ["People and access", "Person added or changed"],
   ACCESS: ["People and access", "Roles or access changed"],
+  ATTENDANCE: ["People and access", "Check-in or check-out corrected"],
   SALARY: ["Money", "Salaries and payroll"],
   MONEY: ["Money", "Billing, retainers and payments"],
   VIEWED: ["Data seen or taken", "Sensitive record opened"],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addDepartment, saveCompany, saveLeaveType, saveWorkRules, sendTestEmail } from "@/app/actions/settings";
+import { addDepartment, saveCompany, saveLeaveType, saveLeaveAllowance, saveLeaveStart, saveWorkRules, sendTestEmail } from "@/app/actions/settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,7 +76,7 @@ export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number
           <input type="checkbox" name="autoCheckOut" defaultChecked={values.autoCheckOut} className="mt-0.5 size-4 accent-[#c4531a]" />
           <span>
             <span className="block text-sm font-semibold">Check people out automatically</span>
-            <span className="block text-xs text-neutral-500">Anyone who forgets is checked out at the end of that day&apos;s hours, once the day is over. Their unticked to-dos move to their next day either way.</span>
+            <span className="block text-xs text-neutral-500">Anyone who forgets is checked out at their last use of the app that day, and no later than the end of that day&apos;s hours, once the day is over. Their unticked to-dos move to their next day either way.</span>
           </span>
         </label>
       </fieldset>
@@ -108,19 +108,55 @@ export function DepartmentForm({ count }: { count: number }) {
   );
 }
 
-export function LeaveTypeForm({ id, values }: { id: string | null; values?: { name: string; code: string; days: number; isPaid: boolean } }) {
+export function LeaveTypeForm({ id, values }: { id: string | null; values?: { name: string; code: string; monthlyDays: number; isPaid: boolean; active: boolean } }) {
   const [state, action, pending] = useActionState(bound(saveLeaveType, id), undefined);
   return (
     <form action={action} onReset={(e) => id && e.preventDefault()} className="space-y-2 rounded-xl border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Input name="name" required defaultValue={values?.name} placeholder="Name" aria-label="Leave name" className="min-w-40 flex-1" />
         <Input name="code" required defaultValue={values?.code} placeholder="Code" aria-label="Code" className="w-20" />
-        <Input name="days" type="number" min={0} max={365} required defaultValue={values?.days} placeholder="Days" aria-label="Days per year" className="w-24" />
+        <label className="flex items-center gap-1.5 text-sm">
+          <Input name="monthlyDays" type="number" min={0} max={10} step={0.5} required defaultValue={values?.monthlyDays ?? 1} aria-label="Paid days a month" className="w-20" /> a month
+        </label>
         <label className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" name="isPaid" defaultChecked={values?.isPaid ?? true} className="size-4 accent-[#c4531a]" /> Paid
         </label>
+        <label className="flex items-center gap-1.5 text-sm">
+          <input type="checkbox" name="active" defaultChecked={values?.active ?? true} className="size-4 accent-[#c4531a]" /> Offered
+        </label>
         <Button type="submit" size="sm" variant={id ? "outline" : "default"} disabled={pending}>{id ? "Save" : "Add"}</Button>
       </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+export function LeaveStartForm({ value }: { value: string }) {
+  const [state, action, pending] = useActionState(saveLeaveStart, undefined);
+  return (
+    <form action={action} onReset={(e) => e.preventDefault()} className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input name="leaveFrom" type="month" required defaultValue={value} aria-label="Start month" className="w-44" />
+        <Button type="submit" size="sm" variant="outline" disabled={pending}>Save</Button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/** One person's monthly days of each paid leave type; a blank box means the standard figure. */
+export function LeaveAllowanceForm({ employeeId, name, types, values }: { employeeId: string; name: string; types: { id: string; name: string; monthlyDays: number }[]; values: Record<string, number> }) {
+  const [state, action, pending] = useActionState(bound(saveLeaveAllowance, employeeId), undefined);
+  return (
+    <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-wrap items-center gap-3 py-2">
+      <span className="min-w-40 flex-1 text-sm font-medium">{name}</span>
+      {types.map((t) => (
+        <label key={t.id} className="flex items-center gap-1.5 text-sm text-neutral-500">
+          {t.name}
+          <Input name={`type:${t.id}`} type="number" min={0} max={10} step={0.5} defaultValue={values[t.id]} placeholder={String(t.monthlyDays)} aria-label={`${name}: ${t.name} days a month`} className="w-20" />
+        </label>
+      ))}
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>Save</Button>
       <Feedback state={state} />
     </form>
   );

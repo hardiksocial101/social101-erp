@@ -57,6 +57,7 @@ model CompanySettings {
   saturdayEnd         String    @default("16:30")
   autoCheckOut        Boolean   @default(true) // anyone still checked in is checked out at the end of that day's hours
   lastHoursReminder   String? // the month (YYYY-MM) whose pending-hours reminder has gone out
+  leaveFrom           String? // first month (YYYY-MM) of monthly leave; unused days carry over from then on
   emailNotifications  Boolean   @default(true) // only sends once a mailbox is configured
   officeStart         String    @default("10:00") // no longer used: punctuality follows weekdayStart and saturdayStart
   graceMinutes        Int       @default(15)
@@ -165,6 +166,7 @@ model Employee {
 
   attendanceRecords     AttendanceRecord[]
   leaveBalances         LeaveBalance[]
+  leaveAllowances       LeaveAllowance[]
   leaveRequestsMade     LeaveRequest[]     @relation("LeaveRequester")
   leaveRequestsApproved LeaveRequest[]     @relation("LeaveApprover")
   salaryStructures      SalaryStructure[]
@@ -415,6 +417,8 @@ model AttendanceRecord {
   status   String    @default("PRESENT") // PRESENT | ABSENT | HALF_DAY | WFH | ON_LEAVE | HOLIDAY | WEEKEND
   notes    String?
 
+  lastActiveAt DateTime? // last time they used the app that day; a forgotten check-out ends here
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -428,11 +432,27 @@ model LeaveType {
   id                 String  @id @default(cuid())
   name               String  @unique // Casual Leave, Sick Leave, Earned Leave, Privilege Leave
   code               String  @unique
-  defaultDaysPerYear Int
+  defaultDaysPerYear Int // no longer used: leave is given each month
   isPaid             Boolean @default(true)
+  monthlyDays        Float   @default(1) // paid days each person gets every month, unless set for them; unused days don't carry over
+  active             Boolean @default(true) // offered when asking for leave
 
   leaveBalances LeaveBalance[]
   leaveRequests LeaveRequest[]
+  allowances    LeaveAllowance[]
+}
+
+// One person's own monthly allowance of a leave type, in place of the type's standard one.
+model LeaveAllowance {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId String
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  monthlyDays Float
+
+  @@unique([employeeId, leaveTypeId])
+  @@index([leaveTypeId])
 }
 
 model LeaveBalance {

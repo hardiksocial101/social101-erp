@@ -14,8 +14,8 @@ export async function recordInTime(employeeId: string, at = new Date()) {
   if (existing?.checkIn) return existing.checkIn;
   const saved = await prisma.attendanceRecord.upsert({
     where: key,
-    update: { checkIn: at, status: "PRESENT" },
-    create: { employeeId, date: dateOnly(at), checkIn: at, status: "PRESENT" },
+    update: { checkIn: at, lastActiveAt: at, status: "PRESENT" },
+    create: { employeeId, date: dateOnly(at), checkIn: at, lastActiveAt: at, status: "PRESENT" },
   });
   return saved.checkIn!;
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dateOnly } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import type { Role, SessionPayload } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -30,7 +31,11 @@ export async function currentAccount(session: { userId: string; version?: number
     await prisma.userSession.deleteMany({ where: { id: device.id } });
     return null;
   }
-  if (active && now - device.lastSeenAt.getTime() > 60_000) await prisma.userSession.updateMany({ where: { id: device.id }, data: { lastSeenAt: new Date(now) } });
+  if (active && now - device.lastSeenAt.getTime() > 60_000) {
+    await prisma.userSession.updateMany({ where: { id: device.id }, data: { lastSeenAt: new Date(now) } });
+    // While someone is checked in, their last use of the app is where a forgotten check-out ends.
+    await prisma.attendanceRecord.updateMany({ where: { employeeId: user.employee.id, date: dateOnly(), checkIn: { not: null }, checkOut: null }, data: { lastActiveAt: new Date(now) } });
+  }
   return {
     userId: user.id,
     employeeId: user.employee.id,

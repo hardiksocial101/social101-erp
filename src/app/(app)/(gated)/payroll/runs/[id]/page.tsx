@@ -12,6 +12,7 @@ import { monthLabel, rupees, type Breakdown } from "@/lib/payroll";
 import { payrollCandidates, requirePayroll } from "@/lib/payroll-data";
 import { prisma } from "@/lib/prisma";
 import { humanize } from "@/lib/utils";
+import { formatHours } from "@/lib/work-hours";
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
   await requireModule("payroll");
@@ -22,7 +23,10 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
   await record(await verifySession(), "VIEWED", `Opened payroll for ${monthLabel(run.year, run.month)}`);
   const slips = run.payslips
-    .map((p) => ({ ...p, who: (JSON.parse(p.breakdown) as Breakdown).employee }))
+    .map((p) => {
+      const detail = JSON.parse(p.breakdown) as Breakdown;
+      return { ...p, who: detail.employee, hours: detail.hours };
+    })
     .sort((a, b) => a.who.name.localeCompare(b.who.name));
   const total = (key: "grossPay" | "deductions" | "netPay") => rupees(slips.reduce((sum, p) => sum + p[key], 0));
   const missing = run.status === "DRAFT" ? (await payrollCandidates(run.year, run.month)).missing : [];
@@ -57,6 +61,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           <TableHeader>
             <TableRow>
               <TableHead>Employee</TableHead>
+              <TableHead>Hours</TableHead>
               <TableHead>Unpaid days</TableHead>
               <TableHead>Gross</TableHead>
               <TableHead>Deductions</TableHead>
@@ -72,6 +77,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                   </Link>
                   <div className="text-xs text-neutral-400">{p.who.code}</div>
                 </TableCell>
+                <TableCell className="text-sm tabular-nums">{p.hours ? `${formatHours(p.hours.paid)} of ${formatHours(p.hours.target)}` : "—"}</TableCell>
                 <TableCell className={p.lopDays > 0 ? "font-semibold text-destructive" : ""}>{p.lopDays}</TableCell>
                 <TableCell className="tabular-nums">{rupees(p.grossPay)}</TableCell>
                 <TableCell className="tabular-nums">{rupees(p.deductions)}</TableCell>
@@ -80,6 +86,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             ))}
             <TableRow>
               <TableCell className="font-semibold">Total</TableCell>
+              <TableCell />
               <TableCell />
               <TableCell className="font-semibold tabular-nums">{total("grossPay")}</TableCell>
               <TableCell className="font-semibold tabular-nums">{total("deductions")}</TableCell>
@@ -90,7 +97,8 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
       </div>
       {run.status === "DRAFT" && (
         <p className="text-xs text-neutral-500">
-          Open a name to change unpaid days, add a bonus or enter other deductions. Net pay includes approved reimbursements; if claims were
+          Unpaid days come from hours: the share of the month&apos;s working hours not covered by hours worked and paid leave. Open a name to
+          change unpaid days, add a bonus or enter other deductions. Net pay includes approved reimbursements; if claims were
           approved or changed since this run was prepared, press Recalculate before finalising.
         </p>
       )}

@@ -6,7 +6,7 @@ import { getWeekRange } from "@/lib/week";
 
 const COMPANY_SETTINGS_ID = "singleton";
 const LOOKBACK_WEEKS = 8;
-const PENALTY_NOTE = "Marked absent: weekly work report not submitted.";
+export const PENALTY_NOTE = "Marked absent: weekly work report not submitted.";
 
 /**
  * Lazily sweeps for elapsed work weeks with no WeeklyWorkReport and marks that week's

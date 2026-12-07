@@ -13,6 +13,9 @@ import { ROLE_LABEL, type ModuleKey } from "@/lib/modules";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
+import { leaveLedger, leaveStartMonth } from "@/lib/leave-ledger";
+import { monthHours } from "@/lib/month-hours";
+import { formatHours } from "@/lib/work-hours";
 
 export const ASSISTANT_INSTRUCTIONS = [
   "You are the Social101 assistant inside the staff app of Social101, a marketing agency in Surat, India.",
@@ -73,7 +76,6 @@ export async function assistantData(session: SessionPayload) {
   ]);
 
   const name = (e: { firstName: string; lastName: string }) => `${e.firstName} ${e.lastName}`;
-  const section = (title: string, lines: string[]) => (lines.length ? `## ${title}\n${lines.join("\n")}` : "");
 
   // Most relevant first: anything past the size limit is cut from the end.
   const parts = [
@@ -86,7 +88,7 @@ export async function assistantData(session: SessionPayload) {
     section("My open tasks", when("tasks", tasks).map((t) => `- ${t.title} [${t.status}] ${t.project.client.name}${t.dueDate ? `, due ${formatDate(t.dueDate)}` : ""}`)),
     section("My reminders", when("reminders", reminders).map((r) => `- ${r.title}, ${formatDateTime(r.dueAt)}`)),
     section("My upcoming meetings", when("calendar", events).map((e) => `- ${e.title}, ${formatDateTime(e.startsAt)}`)),
-    section("My leave left this year", balances.map((b) => `- ${b.leaveType.name}: ${b.allocated + b.carriedOver - b.used} days`)),
+    ...(await leaveAndHours(me, today, balances)),
     section("Who is on leave in the next 30 days", when("availability", await leaveBetween(today, new Date(today.getTime() + 30 * 86_400_000))).map((l) => `- ${l.employee.firstName} ${l.employee.lastName}: ${shortRange(l.startDate, l.endDate)}`)),
     section("Upcoming holidays", holidays.map((h) => `- ${formatDate(h.date)} ${h.name}`)),
     section("Festivals and special days, next 90 days", when("festivals", festivals).map((f) => `- ${formatDate(f.date)} ${f.name}${f.check ? " (date to be confirmed)" : ""}`)),
@@ -116,4 +118,28 @@ export async function assistantData(session: SessionPayload) {
   ];
 
   return `<company_data>\n${clip(parts.filter(Boolean).join("\n\n"), MAX_CHARS)}\n</company_data>`;
+}
+
+const section = (title: string, lines: string[]) => (lines.length ? `## ${title}\n${lines.join("\n")}` : "");
+
+/** The person's leave left and hours this month, under whichever rules apply to the month. */
+async function leaveAndHours(me: string, today: Date, balances: { allocated: number; carriedOver: number; used: number; leaveType: { name: string; active: boolean } }[]) {
+  const key = monthKey(today);
+  const start = await leaveStartMonth();
+  const hours = (await monthHours([me], key)).get(me);
+  const hoursLines = hours ? [`- Counted so far: ${formatHours(hours.paid)} of ${formatHours(hours.target)} (worked ${formatHours(hours.worked)}, paid leave ${formatHours(hours.leave)}, taken off for missed weekly reports ${formatHours(hours.penalty)}); ${formatHours(hours.remaining)} still to go.`] : [];
+  if (key < start) {
+    return [
+      section("My leave left this year", balances.filter((b) => b.leaveType.active).map((b) => `- ${b.leaveType.name}: ${b.allocated + b.carriedOver - b.used} days`)),
+      section("My working hours this month", [...hoursLines, `- From ${start}, salary follows hours and leave is given monthly: paid days each month, unused days carry over, and leave beyond them is unpaid.`]),
+    ];
+  }
+  const [ledger, types] = await Promise.all([leaveLedger([me], key), prisma.leaveType.findMany({ where: { active: true, isPaid: true }, select: { id: true, name: true } })]);
+  return [
+    section("My paid leave left this month (unused days carry over; leave beyond this is unpaid)", types.map((t) => {
+      const m = ledger.get(me)?.get(t.id);
+      return `- ${t.name}: ${m?.left ?? 0} of ${m?.available ?? 0} days${m?.carried ? ` (${m.carried} carried over)` : ""}${m?.pending ? `, ${m.pending} waiting for approval` : ""}`;
+    })),
+    section("My working hours this month (salary follows them)", [...hoursLines, ...(hours?.unpaidLeaveDays ? [`- ${hours.unpaidLeaveDays} days of leave this month are unpaid.`] : [])]),
+  ];
 }

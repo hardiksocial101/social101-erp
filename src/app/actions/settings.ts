@@ -121,21 +121,55 @@ export async function removeDepartment(id: string) {
   revalidatePath("/settings");
 }
 
+const halfDays = (label: string) => z.coerce.number().min(0, label).max(10, label).refine((n) => Number.isInteger(n * 2), "Use whole or half days.");
+
 const LeaveTypeSchema = z.object({
   name: text(60).min(1, "Enter a name."),
   code: text(8).min(1, "Enter a short code."),
-  days: z.coerce.number().int("Use whole days.").min(0).max(365),
+  monthlyDays: halfDays("Use 0 to 10 days a month."),
 });
 
 export async function saveLeaveType(id: string | null, _state: SettingsState, formData: FormData): Promise<SettingsState> {
-  await requireRole(["ADMIN", "HR"]);
+  const session = await requireRole(["ADMIN", "HR"]);
   const v = LeaveTypeSchema.safeParse(Object.fromEntries(formData));
   if (!v.success) return { error: firstError(v.error) };
-  const data = { name: v.data.name, code: v.data.code.toUpperCase(), defaultDaysPerYear: v.data.days, isPaid: formData.get("isPaid") === "on" };
+  const data = {
+    name: v.data.name,
+    code: v.data.code.toUpperCase(),
+    monthlyDays: v.data.monthlyDays,
+    defaultDaysPerYear: Math.round(v.data.monthlyDays * 12), // for the yearly balances of months before monthly leave
+    isPaid: formData.get("isPaid") === "on",
+    active: formData.get("active") === "on",
+  };
   const clash = await prisma.leaveType.findFirst({ where: { OR: [{ name: data.name }, { code: data.code }], ...(id && { NOT: { id } }) } });
   if (clash) return { error: "Another leave type already uses that name or code." };
   if (id) await prisma.leaveType.update({ where: { id }, data });
   else await prisma.leaveType.create({ data });
+  await record(session, "SETTINGS", `${id ? "Changed" : "Added"} the leave type ${data.name}`);
+  revalidatePath("/settings");
+  revalidatePath("/leave");
+  return { ok: true };
+}
+
+/** A person's own monthly days of each paid leave type. A blank box goes back to the standard figure. */
+export async function saveLeaveAllowance(employeeId: string, _state: SettingsState, formData: FormData): Promise<SettingsState> {
+  const session = await requireRole(["ADMIN", "HR"]);
+  if (!(await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true } }))) return { error: "Person not found." };
+  const types = await prisma.leaveType.findMany({ where: { isPaid: true }, select: { id: true } });
+  const days = halfDays("Use 0 to 10 days a month.");
+  for (const type of types) {
+    const raw = String(formData.get(`type:${type.id}`) ?? "").trim();
+    if (!formData.has(`type:${type.id}`)) continue;
+    const where = { employeeId_leaveTypeId: { employeeId, leaveTypeId: type.id } };
+    if (!raw) {
+      await prisma.leaveAllowance.deleteMany({ where: { employeeId, leaveTypeId: type.id } });
+      continue;
+    }
+    const v = days.safeParse(raw);
+    if (!v.success) return { error: firstError(v.error) };
+    await prisma.leaveAllowance.upsert({ where, update: { monthlyDays: v.data }, create: { employeeId, leaveTypeId: type.id, monthlyDays: v.data } });
+  }
+  await record(session, "SETTINGS", `Changed the monthly leave of ${await nameOf(employeeId)}`);
   revalidatePath("/settings");
   revalidatePath("/leave");
   return { ok: true };
@@ -151,4 +185,16 @@ export async function sendTestEmail(): Promise<{ error?: string; ok?: boolean; m
     return { error: `Couldn't send: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}` };
   }
   return { ok: true, message: `Sent to ${user.email}.` };
+}
+
+/** The first month of monthly leave and of pay by hours. Earlier months keep the old day-based rules. */
+export async function saveLeaveStart(_state: SettingsState, formData: FormData): Promise<SettingsState> {
+  const session = await requireRole(["ADMIN"]);
+  const month = String(formData.get("leaveFrom") ?? "");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { error: "Choose a month." };
+  await save({ leaveFrom: month });
+  await record(session, "SETTINGS", `Set monthly leave and pay by hours to start from ${month}`, { alert: true });
+  revalidatePath("/leave");
+  revalidatePath("/payroll");
+  return { ok: true };
 }
