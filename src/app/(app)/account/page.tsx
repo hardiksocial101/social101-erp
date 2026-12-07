@@ -50,7 +50,7 @@ export default async function AccountPage() {
       <div className="space-y-3 rounded-2xl border bg-card p-4 text-sm">
         <p>
           <strong>Where you&apos;re signed in</strong>
-          <span className="block text-xs text-neutral-500">Your sign-in ends after {limits.idle / 3_600_000 === 1 ? "an hour" : `${limits.idle / 86_400_000} days`} without activity.</span>
+          <span className="block text-xs text-neutral-500">You stay signed in on each device until you sign out, or after {limits.idle / 86_400_000} days without using it.</span>
         </p>
         <ul className="divide-y">
           {devices.map((d) => (

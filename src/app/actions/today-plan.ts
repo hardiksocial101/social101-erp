@@ -44,9 +44,11 @@ export async function submitTodoList(_state: TodoPlanState, formData: FormData):
   if (notes.some((n) => n.projectId && !allowed.has(n.projectId))) return { error: "You can't add tasks to that project." };
 
   const wasDone = new Set(existing?.items.filter((i) => i.completed).map((i) => i.taskId ?? i.description));
+  // Items carried over from an earlier day keep that day.
+  const carriedFrom = new Map(existing?.items.filter((i) => i.carriedFrom).map((i) => [i.taskId ?? i.description, i.carriedFrom]));
 
   await prisma.$transaction(async (tx) => {
-    const rows = picked.map((t) => ({ description: t.title, taskId: t.id as string | null, completed: t.status === "DONE" }));
+    const rows = picked.map((t) => ({ description: t.title, taskId: t.id as string | null, completed: t.status === "DONE", carriedFrom: carriedFrom.get(t.id) ?? null }));
     for (const note of notes) {
       // "Add to project" turns the to-do into a real task, assigned to its author and due today.
       const task = note.projectId
@@ -54,7 +56,7 @@ export async function submitTodoList(_state: TodoPlanState, formData: FormData):
             data: { projectId: note.projectId, title: note.text, dueDate: today, createdById: me, assignees: { create: { employeeId: me } } },
           })
         : null;
-      rows.push({ description: note.text, taskId: task?.id ?? null, completed: wasDone.has(note.text) });
+      rows.push({ description: note.text, taskId: task?.id ?? null, completed: wasDone.has(note.text), carriedFrom: carriedFrom.get(note.text) ?? null });
     }
 
     const list = await tx.dailyTodoList.upsert({

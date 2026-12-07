@@ -50,6 +50,7 @@ model CompanySettings {
   lastReminderSweep   DateTime?
   requireTwoStep      Boolean   @default(false) // when off, authenticator codes are each person's choice
   minDailyTodos       Int       @default(4)
+  autoCheckOut        String    @default("18:45") // anyone still checked in gets this check-out time once the day is over; empty turns it off
   emailNotifications  Boolean   @default(true) // only sends once a mailbox is configured
   officeStart         String    @default("10:00") // for punctuality in appraisals
   graceMinutes        Int       @default(15)
@@ -506,6 +507,7 @@ model DailyTodoItem {
   order       Int     @default(0)
   taskId      String? // set when the item is a project task
   task        Task?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  carriedFrom DateTime? // the day it was first planned, when it was left unfinished and moved on
 
   @@index([todoListId])
   @@index([taskId])

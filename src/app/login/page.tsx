@@ -1,50 +1,15 @@
-"use client";
+import { LoginForm } from "@/components/auth/login-form";
+import { googleReady } from "@/lib/google-sign-in";
 
-import { useActionState } from "react";
-import { login } from "@/app/actions/auth";
-import { AuthShell } from "@/components/brand/auth-shell";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+const NOTICES: Record<string, string> = {
+  "google-off": "Google sign-in isn't set up yet. Use your password.",
+  "google-cancelled": "Google sign-in was cancelled.",
+  "google-failed": "Google sign-in didn't go through. Try again, or use your password.",
+  "google-busy": "Too many attempts. Wait 15 minutes and try again.",
+  "google-unknown": "That Google account isn't linked to anyone here. Use the email address your account was made with, or ask HR.",
+};
 
-export default function LoginPage() {
-  const [state, action, pending] = useActionState(login, undefined);
-
-  return (
-    <AuthShell title="Welcome back" subtitle="Sign in to start your day.">
-      <form action={action} className="space-y-5">
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            placeholder="you@social101.in"
-            className="h-11"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            placeholder="••••••••"
-            className="h-11"
-          />
-        </div>
-
-        {state?.error && <p className="text-sm text-destructive">{state.error}</p>}
-
-        <Button type="submit" size="lg" disabled={pending} className="w-full">
-          {pending ? "Signing in…" : "Sign in"}
-        </Button>
-      </form>
-    </AuthShell>
-  );
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  return <LoginForm google={googleReady()} notice={error ? NOTICES[error] : undefined} />;
 }

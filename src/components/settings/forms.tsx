@@ -53,13 +53,20 @@ const RULES = [
   { name: "requireTwoStep", label: "Require two-step sign-in for everyone", help: "Admins, HR and accountants always need it. On: everyone does, and anyone without it is signed out and sets it up at next sign-in." },
 ] as const;
 
-export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> & { minDailyTodos: number } }) {
+export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number]["name"], boolean> & { minDailyTodos: number; autoCheckOut: string } }) {
   const [state, action, pending] = useActionState(saveWorkRules, undefined);
   return (
     <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Label htmlFor="minDailyTodos">Minimum to-dos each day</Label>
         <Input id="minDailyTodos" name="minDailyTodos" type="number" min={1} max={20} required defaultValue={values.minDailyTodos} className="w-24" />
+      </div>
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <Label htmlFor="autoCheckOut">Automatic check-out time</Label>
+          <Input id="autoCheckOut" name="autoCheckOut" type="time" defaultValue={values.autoCheckOut} className="w-32" />
+        </div>
+        <p className="text-xs text-neutral-500">Anyone who forgets to check out is given this time once the day is over, and their unticked to-dos move to their next day. Leave it empty to turn it off.</p>
       </div>
       {RULES.map((r) => (
         <label key={r.name} className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-primary/40 has-checked:bg-accent">

@@ -7,12 +7,14 @@ import { WeeklyReportForm } from "@/components/reports/weekly-report-form";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate } from "@/lib/date";
+import { carryForward } from "@/lib/todo-carry";
 import { getWeekRange } from "@/lib/week";
 
 export default async function ReportsPage() {
   const session = await verifySession();
   const today = dateOnly();
   const { start: weekStart, end: weekEnd } = getWeekRange(today);
+  await carryForward(session.employeeId);
 
   const [todayList, todayReport, weeklyReport, dailyHistory, weeklyHistory] = await Promise.all([
     prisma.dailyTodoList.findUnique({

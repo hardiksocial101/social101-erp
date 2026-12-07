@@ -18,6 +18,7 @@ import type { Role } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { needsTwoStep } from "@/lib/sign-in-rules";
+import { googleReady } from "@/lib/google-sign-in";
 import { metaReady } from "@/lib/meta/graph";
 
 export default async function SettingsPage() {
@@ -34,6 +35,7 @@ export default async function SettingsPage() {
   const connections: [string, boolean, string][] = [
     ["Sending email", mailConfigured(), "SMTP_HOST, SMTP_USER, SMTP_PASS"],
     ["App address for links", Boolean(process.env.APP_URL), "APP_URL"],
+    ["Sign in with Google", googleReady(), "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET"],
     ["AI assistant and meeting notes", aiConfigured(), "ANTHROPIC_API_KEY"],
     ["Meta ads and Instagram figures", metaReady(), "META_ACCESS_TOKEN"],
     ["Meta lead ads: webhook check", meta.verifyToken, "META_VERIFY_TOKEN"],

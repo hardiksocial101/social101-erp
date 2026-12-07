@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toggleTodoItem } from "@/app/actions/reports";
 
-type Item = { id: string; description: string; completed: boolean };
+type Item = { id: string; description: string; completed: boolean; carriedFrom?: Date | null };
 
 export function TodoChecklist({ items }: { items: Item[] }) {
   const [localItems, setLocalItems] = useState(items);
@@ -33,6 +33,11 @@ export function TodoChecklist({ items }: { items: Item[] }) {
           <span className={item.completed ? "text-neutral-400 line-through" : "text-neutral-700"}>
             {item.description}
           </span>
+          {item.carriedFrom && (
+            <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs text-neutral-600">
+              from {item.carriedFrom.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })}
+            </span>
+          )}
         </li>
       ))}
     </ul>

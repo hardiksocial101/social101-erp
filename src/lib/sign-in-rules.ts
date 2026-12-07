@@ -6,9 +6,14 @@ export const TWO_STEP_ROLES: Role[] = ["ADMIN", "HR", "ACCOUNTANT"];
 
 export const needsTwoStep = (role: Role, requiredForAll: boolean) => requiredForAll || TWO_STEP_ROLES.includes(role);
 
-const HOUR = 3_600_000;
+const DAY = 86_400_000;
 
-/** A sign-in ends after this long without activity, and in any case after `longest`. */
+/**
+ * A sign-in stays until the person signs out, or goes this long without using the app on that
+ * device. Same for every role: two-step sign-in still guards each new sign-in, and the account
+ * page can sign out every other device.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so a role can be given its own limit again
 export function sessionLimits(role: Role) {
-  return TWO_STEP_ROLES.includes(role) ? { idle: HOUR, longest: 12 * HOUR } : { idle: 72 * HOUR, longest: 7 * 24 * HOUR };
+  return { idle: 30 * DAY, longest: 365 * DAY };
 }

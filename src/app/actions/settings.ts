@@ -46,6 +46,8 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
   const session = await requireRole(["ADMIN"]);
   const on = (name: string) => formData.get(name) === "on";
   const penalty = on("weeklyReportPenalty");
+  const autoCheckOut = String(formData.get("autoCheckOut") ?? "").trim();
+  if (autoCheckOut && !/^([01]\d|2[0-3]):[0-5]\d$/.test(autoCheckOut)) return { error: "Enter the automatic check-out time, or leave it empty." };
   const current = await getSettings();
   await save({
     requireDailyPlan: on("requireDailyPlan"),
@@ -54,6 +56,7 @@ export async function saveWorkRules(_state: SettingsState, formData: FormData): 
     requireTwoStep: on("requireTwoStep"),
     emailNotifications: on("emailNotifications"),
     birthdayWishes: on("birthdayWishes"),
+    autoCheckOut,
     minDailyTodos: Math.min(Math.max(Math.round(Number(formData.get("minDailyTodos")) || 4), 1), 20),
     // Turning the penalty back on must not punish weeks that passed while it was off.
     ...(penalty && !current.weeklyReportPenalty && { weeklyPenaltyFrom: new Date() }),

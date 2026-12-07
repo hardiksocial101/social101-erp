@@ -10,11 +10,9 @@ import { checkAgainstNobody, checkPassword, hashPassword, isWeakHash } from "@/l
 import { clearPendingLogin, pendingAccount, setPendingLogin } from "@/lib/pending-login";
 import { prisma } from "@/lib/prisma";
 import { openSecret, sealSecret } from "@/lib/vault";
-import { deleteSession, getSession, type Role } from "@/lib/session";
-import { getSettings } from "@/lib/settings";
-import { completeSignIn } from "@/lib/sign-in";
-import { needsTwoStep } from "@/lib/sign-in-rules";
-import { hashBackupCode, matchTotp, newBackupCodes, newTotpSecret } from "@/lib/totp";
+import { deleteSession, getSession } from "@/lib/session";
+import { completeSignIn, continueSignIn } from "@/lib/sign-in";
+import { hashBackupCode, matchTotp, newBackupCodes } from "@/lib/totp";
 import { NewPasswordSchema } from "@/lib/validations/password";
 
 const LoginSchema = z.object({
@@ -69,20 +67,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     await record({ name: user.email }, "SECURITY", "Authenticator cleared with the emergency hosting setting", { alert: true });
   }
 
-  await deleteSession();
-  const pending = { pendingUserId: user.id, version: user.sessionVersion };
-  if (user.totpEnabledAt) {
-    await setPendingLogin({ ...pending, verified: false });
-    redirect("/login/verify");
-  }
-  if (needsTwoStep(user.role as Role, (await getSettings()).requireTwoStep)) {
-    await prisma.user.update({ where: { id: user.id }, data: { totpPendingSecret: await sealSecret(newTotpSecret()) } });
-    await setPendingLogin({ ...pending, verified: false });
-    redirect("/login/authenticator");
-  }
-  // Two-step sign-in is optional and this person hasn't turned it on.
-  await setPendingLogin({ ...pending, verified: true });
-  await completeSignIn(user.id);
+  await continueSignIn(user);
 }
 
 async function codeAttemptAllowed(userId: string) {

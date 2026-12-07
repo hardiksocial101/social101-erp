@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import type { SessionPayload } from "@/lib/session";
 import { dueBucket } from "@/lib/tasks";
+import { carryForward } from "@/lib/todo-carry";
 
 /** Projects this person may add a task to. */
 export function taskProjectsWhere(session: SessionPayload) {
@@ -18,6 +19,7 @@ export function taskProjectsWhere(session: SessionPayload) {
 
 export async function loadTodayPlan(session: SessionPayload) {
   const today = dateOnly();
+  await carryForward(session.employeeId);
   const [list, tasks, projects] = await Promise.all([
     prisma.dailyTodoList.findUnique({
       where: { employeeId_date: { employeeId: session.employeeId, date: today } },
@@ -44,8 +46,8 @@ export async function loadTodayPlan(session: SessionPayload) {
         due: bucket === "overdue" ? "Overdue" : bucket === "today" ? "Due today" : t.dueDate ? formatDate(t.dueDate) : "",
         urgent: bucket === "overdue" || bucket === "today",
         rank: order[bucket],
-        // On the first visit of the day, whatever is due is already ticked.
-        selected: list?.submittedAt ? planned.has(t.id) : bucket === "overdue" || bucket === "today",
+        // Before the plan is confirmed, whatever is due and whatever was carried over is ticked.
+        selected: planned.has(t.id) || (!list?.submittedAt && (bucket === "overdue" || bucket === "today")),
       };
     })
     .sort((a, b) => a.rank - b.rank);
@@ -53,7 +55,11 @@ export async function loadTodayPlan(session: SessionPayload) {
   // Tasks planned earlier today stay in the plan even after they're finished.
   const hidden = [...planned].filter((id) => !choices.some((c) => c.id === id)) as string[];
 
+  const carried = list?.items.filter((i) => i.carriedFrom) ?? [];
+  const oldest = carried.reduce<Date | null>((min, i) => (!min || i.carriedFrom! < min ? i.carriedFrom : min), null);
+
   return {
+    carried: carried.length ? { count: carried.length, since: formatDate(oldest!) } : null,
     minimum: Math.max((await getSettings()).minDailyTodos, 1),
     submitted: Boolean(list?.submittedAt),
     tasks: choices,

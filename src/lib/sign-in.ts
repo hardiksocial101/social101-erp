@@ -7,11 +7,34 @@ import { record } from "@/lib/audit";
 import { canSignIn } from "@/lib/account";
 import { dateOnly } from "@/lib/date";
 import { rememberDevice, isKnownDevice } from "@/lib/known-device";
-import { clearPendingLogin } from "@/lib/pending-login";
+import { clearPendingLogin, setPendingLogin } from "@/lib/pending-login";
 import { prisma } from "@/lib/prisma";
-import { createSession, type Role } from "@/lib/session";
+import { createSession, deleteSession, type Role } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
+import { newTotpSecret } from "@/lib/totp";
+import { sealSecret } from "@/lib/vault";
 import { needsTwoStep, sessionLimits, TWO_STEP_ROLES } from "@/lib/sign-in-rules";
+
+/**
+ * After the first check (a password, or Google): an authenticator code where one is set up or
+ * required, then the session. Shared, so both ways in meet exactly the same rules.
+ */
+export async function continueSignIn(user: { id: string; role: string; sessionVersion: number; totpEnabledAt: Date | null }): Promise<never> {
+  await deleteSession();
+  const pending = { pendingUserId: user.id, version: user.sessionVersion };
+  if (user.totpEnabledAt) {
+    await setPendingLogin({ ...pending, verified: false });
+    redirect("/login/verify");
+  }
+  if (needsTwoStep(user.role as Role, (await getSettings()).requireTwoStep)) {
+    await prisma.user.update({ where: { id: user.id }, data: { totpPendingSecret: await sealSecret(newTotpSecret()) } });
+    await setPendingLogin({ ...pending, verified: false });
+    redirect("/login/authenticator");
+  }
+  // Two-step sign-in is optional and this person hasn't turned it on.
+  await setPendingLogin({ ...pending, verified: true });
+  return completeSignIn(user.id);
+}
 
 /**
  * Last step, once every required factor has been checked by the caller: choose a new password if

@@ -21,13 +21,15 @@ if (!secretKey) {
 const encodedKey = new TextEncoder().encode(secretKey);
 
 const SESSION_COOKIE = "session";
-const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+// The cookie outlives any idle period; how long a sign-in really lasts is decided by its
+// UserSession row (see sessionLimits), so the browser never ends it on its own.
+const SESSION_DURATION_MS = 365 * 24 * 60 * 60 * 1000;
 
 export async function encrypt(payload: SessionPayload & { expiresAt: number }) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime("365d")
     .sign(encodedKey);
 }
 

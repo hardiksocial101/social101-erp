@@ -18,6 +18,11 @@ export function TodoPlanForm({ plan, stay = false }: { plan: TodayPlanData; stay
     // onReset keeps what was typed when something needs fixing.
     <form action={formAction} onReset={(e) => e.preventDefault()} className="space-y-5">
       {stay && <input type="hidden" name="stay" value="1" />}
+      {plan.carried && !plan.submitted && (
+        <p className="rounded-xl bg-accent p-3 text-sm">
+          {plan.carried.count === 1 ? "1 unfinished to-do was" : `${plan.carried.count} unfinished to-dos were`} carried over from {plan.carried.since}. They&apos;re already in today&apos;s plan below.
+        </p>
+      )}
       {plan.keptTaskIds.map((id) => (
         <input key={id} type="hidden" name="taskId" value={id} />
       ))}

@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckInCard } from "@/components/attendance/check-in-card";
+import { AUTO_NOTE } from "@/lib/auto-checkout";
 import { verifySession } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { dateOnly, formatDate, formatTime } from "@/lib/date";
@@ -94,7 +95,10 @@ export default async function AttendancePage() {
                     <TableRow key={r.id}>
                       <TableCell>{formatDate(r.date)}</TableCell>
                       <TableCell>{formatTime(r.checkIn)}</TableCell>
-                      <TableCell>{formatTime(r.checkOut)}</TableCell>
+                      <TableCell>
+                        {formatTime(r.checkOut)}
+                        {r.notes?.includes(AUTO_NOTE) && <span className="block text-xs text-neutral-500">automatic</span>}
+                      </TableCell>
                       <TableCell>
                         <Badge variant="secondary">{humanize(r.status)}</Badge>
                       </TableCell>

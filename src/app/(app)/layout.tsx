@@ -1,4 +1,5 @@
 import { allowedModules } from "@/lib/access";
+import { autoCheckOutMissed } from "@/lib/auto-checkout";
 import { verifySession } from "@/lib/dal";
 import { sendDailyReminders } from "@/lib/reminders";
 import { sendBirthdayWishes } from "@/lib/birthdays";
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await sendBirthdayWishes();
   await sendVendorDueAlerts();
   await sendFollowUpAlerts();
+  await autoCheckOutMissed();
   const access = { role: session.role, modules: await allowedModules(session.role) };
 
   // People who aren't gated get the same morning pop-up, which they can skip.
