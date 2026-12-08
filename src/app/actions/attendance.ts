@@ -29,18 +29,11 @@ export async function checkOut(_state: AttendanceActionState): Promise<Attendanc
   const session = await verifySession();
   const today = dateOnly();
 
-  let existing = await prisma.attendanceRecord.findUnique({
+  const existing = await prisma.attendanceRecord.findUnique({
     where: { employeeId_date: { employeeId: session.employeeId, date: today } },
   });
   if (existing?.checkOut) return { error: "Already checked out today." };
-  if (!existing?.checkIn) {
-    // No in-time was caught (for example, signed in since an earlier day): the moment today's plan
-    // was saved is the best record of arriving.
-    const plan = await prisma.dailyTodoList.findUnique({ where: { employeeId_date: { employeeId: session.employeeId, date: today } }, select: { submittedAt: true } });
-    if (!plan?.submittedAt) return { error: "There's no in-time for today. Press Check in first." };
-    await recordInTime(session.employeeId, plan.submittedAt);
-    existing = (await prisma.attendanceRecord.findUnique({ where: { employeeId_date: { employeeId: session.employeeId, date: today } } }))!;
-  }
+  if (!existing?.checkIn) return { error: "There's no in-time for today. Press Check in first." };
 
   if (await dailyReportRequired(session.role)) {
     const report = await prisma.dailyWorkReport.findUnique({

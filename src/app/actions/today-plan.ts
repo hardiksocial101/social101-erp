@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
-import { recordInTime } from "@/lib/in-time";
 import { getSettings } from "@/lib/settings";
 import { taskProjectsWhere } from "@/lib/today-plan";
 
@@ -68,9 +67,6 @@ export async function submitTodoList(_state: TodoPlanState, formData: FormData):
     await tx.dailyTodoItem.deleteMany({ where: { todoListId: list.id } });
     await tx.dailyTodoItem.createMany({ data: rows.map((row, order) => ({ ...row, todoListId: list.id, order })) });
   });
-
-  // Starting the day counts as arriving, for people still signed in from an earlier day.
-  await recordInTime(me);
 
   // The whole app unlocks, so every cached page is refreshed.
   revalidatePath("/", "layout");

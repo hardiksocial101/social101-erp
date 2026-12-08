@@ -55,8 +55,8 @@ export async function completeSignIn(userId: string): Promise<never> {
   }
   await rememberDevice(user.id);
 
-  // First sign-in of the day is the employee's in-time; later ones never overwrite it.
-  await recordInTime(user.employee.id);
+  // First sign-in of a working day is the employee's in-time; later ones never overwrite it.
+  await recordInTime(user.employee.id, { auto: true });
 
   await clearPendingLogin();
   redirect("/dashboard");

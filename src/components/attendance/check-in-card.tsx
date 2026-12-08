@@ -43,7 +43,7 @@ export function CheckInCard({
         {shift && !checkOutTime && <p className="text-xs text-neutral-500">Today&apos;s hours: {shift}</p>}
 
         <div className="flex gap-2 pt-2">
-          {/* In-time is recorded at sign-in or when the day's plan is saved; this is only a fallback. */}
+          {/* In-time is recorded at the first sign-in or app use of a working day; this is only a fallback. */}
           {!checkInTime && (
             <form action={checkInAction}>
               <Button type="submit" disabled={checkInPending}>
