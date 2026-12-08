@@ -11,6 +11,7 @@ import { dateOnly, formatDate, formatTime } from "@/lib/date";
 import { humanize } from "@/lib/utils";
 import { monthHours, type MonthHours } from "@/lib/month-hours";
 import { getSettings } from "@/lib/settings";
+import { locationCheckInOn, placeLabel, placeMapUrl } from "@/lib/in-time";
 import { formatHours, shiftFor, workedMinutes } from "@/lib/work-hours";
 
 export default async function AttendancePage() {
@@ -37,7 +38,10 @@ export default async function AttendancePage() {
     checkIn: Date | null;
     checkOut: Date | null;
     status: string;
+    place: string | null;
+    map: string | null;
   }> = [];
+  const seesWhere = session.role === "ADMIN" || session.role === "HR";
   let teamMonth = new Map<string, MonthHours>();
 
   if (canSeeTeam) {
@@ -58,6 +62,8 @@ export default async function AttendancePage() {
       return {
         employee: e,
         checkIn: r?.checkIn ?? null,
+        place: placeLabel(r),
+        map: r && seesWhere ? placeMapUrl(r) : null,
         checkOut: r?.checkOut ?? null,
         status: r?.checkIn ? "PRESENT" : "ABSENT",
       };
@@ -91,6 +97,8 @@ export default async function AttendancePage() {
               checkOutTime={todayRecord?.checkOut ?? null}
               worked={todayRecord?.checkOut ? formatHours(workedMinutes(todayRecord)) : undefined}
               shift={shift ? `${twelve(shift.start)} to ${twelve(shift.end)}` : undefined}
+              needLocation={await locationCheckInOn()}
+              place={placeLabel(todayRecord)}
             />
             {mine && (
               <Card>
@@ -195,7 +203,20 @@ export default async function AttendancePage() {
                         <TableCell>
                           {r.employee.firstName} {r.employee.lastName}
                         </TableCell>
-                        <TableCell>{formatTime(r.checkIn)}</TableCell>
+                        <TableCell>
+                          {formatTime(r.checkIn)}
+                          {r.place && (
+                            <span className={`block max-w-56 text-xs ${r.place.startsWith("Away") ? "text-warning" : "text-neutral-500"}`}>
+                              {r.place.replace("Checked in at", "At")}
+                              {r.map && (
+                                <>
+                                  {" · "}
+                                  <a href={r.map} target="_blank" rel="noreferrer" className="underline">map</a>
+                                </>
+                              )}
+                            </span>
+                          )}
+                        </TableCell>
                         <TableCell>{formatTime(r.checkOut)}</TableCell>
                         <TableCell className="whitespace-nowrap">
                           {(() => {

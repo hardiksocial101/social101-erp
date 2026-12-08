@@ -68,6 +68,27 @@ await record(session, "SETTINGS", "Changed the work rules");
     return { ok: true };
 }
 
+/** When the day can start, and whether people check in with their location at the office. */
+export async function saveCheckInRules(_state: SettingsState, formData: FormData): Promise<SettingsState> {
+  const session = await requireRole(["ADMIN"]);
+  const earliestInTime = String(formData.get("earliestInTime") ?? "").trim();
+  if (!TIME.test(earliestInTime)) return { error: "Enter the earliest in-time, like 09:30." };
+  const coord = (name: string, limit: number) => {
+    const raw = String(formData.get(name) ?? "").trim();
+    const n = Number(raw);
+    return raw && Number.isFinite(n) && Math.abs(n) <= limit ? n : null;
+  };
+  const officeLat = coord("officeLat", 90);
+  const officeLng = coord("officeLng", 180);
+  if ((officeLat === null) !== (officeLng === null)) return { error: "Enter both the latitude and the longitude, or neither." };
+  const locationCheckIn = formData.get("locationCheckIn") === "on";
+  if (locationCheckIn && officeLat === null) return { error: "Set the office location first. Press \"Use this device's location\" while you're at the office." };
+  const officeRadius = Math.min(Math.max(Math.round(Number(formData.get("officeRadius")) || 200), 50), 5000);
+  await save({ earliestInTime, locationCheckIn, officeLat, officeLng, officeRadius });
+  await record(session, "SETTINGS", `Changed check-in: earliest in-time ${earliestInTime}, location check-in ${locationCheckIn ? `on, within ${officeRadius} m of the office` : "off"}`, { alert: true });
+  return { ok: true };
+}
+
 export async function saveModuleAccess(_state: SettingsState, formData: FormData): Promise<SettingsState> {
   const session = await requireRole(["ADMIN"]);
   // Only differences from the standard allocation are stored, so modules added later get theirs.

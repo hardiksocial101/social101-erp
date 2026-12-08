@@ -13,6 +13,7 @@ import { dateOnly, formatDate } from "@/lib/date";
 import { carryForward } from "@/lib/todo-carry";
 import { getWeekRange } from "@/lib/week";
 import { weekActivity } from "@/lib/week-activity";
+import { locationCheckInOn } from "@/lib/in-time";
 
 const DAY = 86_400_000;
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
@@ -95,7 +96,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
           {todayReport && !attendance?.checkOut && (
             <div className="max-w-sm">
-              <CheckInCard checkInTime={attendance?.checkIn ?? null} checkOutTime={null} />
+              <CheckInCard checkInTime={attendance?.checkIn ?? null} checkOutTime={null} needLocation={await locationCheckInOn()} />
             </div>
           )}
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { addDepartment, saveCompany, saveLeaveType, saveLeaveAllowance, saveLeaveStart, saveWorkRules, sendTestEmail } from "@/app/actions/settings";
+import { useActionState, useState } from "react";
+import { addDepartment, saveCheckInRules, saveCompany, saveLeaveType, saveLeaveAllowance, saveLeaveStart, saveWorkRules, sendTestEmail } from "@/app/actions/settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -91,6 +91,68 @@ export function WorkRulesForm({ values }: { values: Record<(typeof RULES)[number
       ))}
       <Feedback state={state} />
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save rules"}</Button>
+    </form>
+  );
+}
+
+type CheckInValues = { earliestInTime: string; locationCheckIn: boolean; officeLat: number | null; officeLng: number | null; officeRadius: number };
+
+/** The earliest in-time, and the office location people check in from. */
+export function CheckInRulesForm({ values }: { values: CheckInValues }) {
+  const [state, action, pending] = useActionState(saveCheckInRules, undefined);
+  const [lat, setLat] = useState(values.officeLat?.toString() ?? "");
+  const [lng, setLng] = useState(values.officeLng?.toString() ?? "");
+  const [note, setNote] = useState<string | null>(null);
+
+  function here() {
+    setNote("Finding this device's location…");
+    navigator.geolocation?.getCurrentPosition(
+      (p) => {
+        setLat(p.coords.latitude.toFixed(6));
+        setLng(p.coords.longitude.toFixed(6));
+        setNote(`Found, accurate to about ${Math.round(p.coords.accuracy)} m. Save to use it.`);
+      },
+      () => setNote("Couldn't get the location. Allow location for this site and try again, or type it in."),
+      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 }
+    );
+  }
+
+  return (
+    <form action={action} onReset={(e) => e.preventDefault()} className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Label htmlFor="earliestInTime">Earliest in-time</Label>
+        <Input id="earliestInTime" name="earliestInTime" type="time" required defaultValue={values.earliestInTime} className="w-32" />
+        <span className="text-xs text-neutral-500">Anyone who checks in earlier counts from this time.</span>
+      </div>
+      <fieldset className="space-y-3 rounded-xl border p-3">
+        <legend className="px-1 text-sm font-semibold">Office location</legend>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field name="officeLat" label="Latitude" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} placeholder="21.1702" />
+          <Field name="officeLng" label="Longitude" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} placeholder="72.8311" />
+          <Field name="officeRadius" label="Counts as the office within (metres)" type="number" min={50} max={5000} defaultValue={values.officeRadius} />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" onClick={here}>Use this device&apos;s location</Button>
+          {lat && lng && (
+            <a href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
+              Check it on a map
+            </a>
+          )}
+        </div>
+        {note && <p className="text-xs text-neutral-500">{note}</p>}
+        <p className="text-xs text-neutral-500">Press it while you&apos;re at the office, on a phone if you can: phones know their location best.</p>
+      </fieldset>
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-primary/40 has-checked:bg-accent">
+        <input type="checkbox" name="locationCheckIn" defaultChecked={values.locationCheckIn} className="mt-0.5 size-4 accent-[#c4531a]" />
+        <span>
+          <span className="block text-sm font-semibold">Check in with location</span>
+          <span className="block text-xs text-neutral-500">
+            Everyone except admins checks in each working day by sharing their location, and the app stays closed until they do. Away from the office they must say where they are; HR and admins see it on the Attendance page. Signing in or opening the app no longer sets the in-time.
+          </span>
+        </span>
+      </label>
+      <Feedback state={state} />
+      <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save check-in rules"}</Button>
     </form>
   );
 }

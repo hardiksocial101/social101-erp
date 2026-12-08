@@ -3,7 +3,7 @@ import { saveAppraisalRules } from "@/app/actions/appraisals";
 import { ActionForm } from "@/components/agency/action-form";
 import { removeDepartment } from "@/app/actions/settings";
 import { AccessForm, FixedRules, RoleRow } from "@/components/settings/access-form";
-import { CompanyForm, DepartmentForm, LeaveAllowanceForm, LeaveStartForm, LeaveTypeForm, TestEmailButton, WorkRulesForm } from "@/components/settings/forms";
+import { CheckInRulesForm, CompanyForm, DepartmentForm, LeaveAllowanceForm, LeaveStartForm, LeaveTypeForm, TestEmailButton, WorkRulesForm } from "@/components/settings/forms";
 import { leaveStartMonth } from "@/lib/leave-ledger";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -150,6 +150,14 @@ export default async function SettingsPage() {
             <Card>
               <CardContent>
                 <WorkRulesForm values={settings} />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Check-in</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CheckInRulesForm values={settings} />
               </CardContent>
             </Card>
             <Card>

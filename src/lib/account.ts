@@ -34,7 +34,8 @@ export async function currentAccount(session: { userId: string; version?: number
   }
   if (active && now - device.lastSeenAt.getTime() > 60_000) {
     await prisma.userSession.updateMany({ where: { id: device.id }, data: { lastSeenAt: new Date(now) } });
-    // People stay signed in, so the first use of the app on a working day is their in-time.
+    // People stay signed in, so the first use of the app on a working day is their in-time
+    // (unless they check in with their location instead; see in-time.ts).
     await recordInTime(user.employee.id, { at: new Date(now), auto: true });
     // While someone is checked in, their last use of the app is where a forgotten check-out ends.
     await prisma.attendanceRecord.updateMany({ where: { employeeId: user.employee.id, date: dateOnly(), checkIn: { not: null }, checkOut: null }, data: { lastActiveAt: new Date(now) } });

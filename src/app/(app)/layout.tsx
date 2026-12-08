@@ -9,6 +9,7 @@ import { dateOnly, formatDate } from "@/lib/date";
 import { dailyPlanRequired } from "@/lib/gating";
 import { prisma } from "@/lib/prisma";
 import { loadTodayPlan } from "@/lib/today-plan";
+import { mustCheckIn } from "@/lib/in-time";
 import { sendHoursReminders } from "@/lib/month-hours";
 import { PlanDialog } from "@/components/today-plan/plan-dialog";
 import { applyMissedWeeklyReportPenalties } from "@/lib/weekly-penalty";
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const today = dateOnly();
   const offerPlan =
     !(await dailyPlanRequired(session.role)) &&
+    !(await mustCheckIn(session)) &&
     !(await prisma.dailyTodoList.findUnique({ where: { employeeId_date: { employeeId: session.employeeId, date: today } } }))?.submittedAt;
 
   return (

@@ -57,6 +57,11 @@ model CompanySettings {
   saturdayStart       String    @default("09:45")
   saturdayEnd         String    @default("16:30")
   autoCheckOut        Boolean   @default(true) // anyone still checked in is checked out at the end of that day's hours
+  earliestInTime      String    @default("09:30") // no in-time is earlier than this (India time); arriving earlier counts from here
+  locationCheckIn     Boolean   @default(false) // people share their location to check in, and the app waits until they do
+  officeLat           Float?
+  officeLng           Float?
+  officeRadius        Int       @default(200) // metres from the office that count as being there
   lastHoursReminder   String? // the month (YYYY-MM) whose pending-hours reminder has gone out
   leaveFrom           String? // first month (YYYY-MM) of monthly leave; unused days carry over from then on
   emailNotifications  Boolean   @default(true) // only sends once a mailbox is configured
@@ -419,6 +424,14 @@ model AttendanceRecord {
   notes    String? @db.Text
 
   lastActiveAt DateTime? // last time they used the app that day; a forgotten check-out ends here
+
+  // Where they checked in, when they shared their location. checkInAway holds their reason when
+  // it was not at the office; empty means they were there.
+  checkInLat      Float?
+  checkInLng      Float?
+  checkInAccuracy Float? // metres, as the device reported it
+  checkInDistance Int? // metres from the office
+  checkInAway     String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { checkIn, checkOut } from "@/app/actions/attendance";
+import { checkOut } from "@/app/actions/attendance";
+import { LocationCheckIn } from "@/components/attendance/location-check-in";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatTime } from "@/lib/date";
@@ -11,13 +12,16 @@ export function CheckInCard({
   checkOutTime,
   worked,
   shift,
+  needLocation = false,
+  place,
 }: {
   checkInTime: Date | null;
   checkOutTime: Date | null;
   worked?: string; // hours worked, once checked out
   shift?: string; // today's working hours
+  needLocation?: boolean; // checking in shares this device's location
+  place?: string | null; // where they checked in, e.g. "At the office"
 }) {
-  const [checkInState, checkInAction, checkInPending] = useActionState(checkIn, undefined);
   const [checkOutState, checkOutAction, checkOutPending] = useActionState(checkOut, undefined);
 
   return (
@@ -40,29 +44,20 @@ export function CheckInCard({
             <span className="font-semibold text-neutral-900">{worked}</span>
           </div>
         )}
+        {checkInTime && place && <p className="text-xs text-neutral-500">{place}</p>}
         {shift && !checkOutTime && <p className="text-xs text-neutral-500">Today&apos;s hours: {shift}</p>}
 
-        <div className="flex gap-2 pt-2">
-          {/* In-time is recorded at the first sign-in or app use of a working day; this is only a fallback. */}
-          {!checkInTime && (
-            <form action={checkInAction}>
-              <Button type="submit" disabled={checkInPending}>
-                {checkInPending ? "Checking in…" : "Check in"}
-              </Button>
-            </form>
-          )}
-          <form action={checkOutAction}>
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={Boolean(checkOutTime) || checkOutPending}
-            >
+        {!checkInTime ? (
+          <div className="pt-2">
+            <LocationCheckIn needLocation={needLocation} />
+          </div>
+        ) : (
+          <form action={checkOutAction} className="pt-2">
+            <Button type="submit" variant="outline" disabled={Boolean(checkOutTime) || checkOutPending}>
               {checkOutPending ? "Checking out…" : "Check out"}
             </Button>
           </form>
-        </div>
-
-        {checkInState?.error && <p className="text-sm text-destructive">{checkInState.error}</p>}
+        )}
         {checkOutState?.error && <p className="text-sm text-destructive">{checkOutState.error}</p>}
       </CardContent>
     </Card>

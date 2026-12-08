@@ -9,11 +9,18 @@ import { PENALTY_NOTE } from "@/lib/weekly-penalty";
 import { istMoment, TIME } from "@/lib/work-hours";
 import { dateOnly } from "@/lib/date";
 import { dailyReportRequired } from "@/lib/gating";
-import { recordInTime } from "@/lib/in-time";
+import { locationCheckInOn, metresBetween, recordInTime, type Place } from "@/lib/in-time";
+import { getSettings } from "@/lib/settings";
 
 export type AttendanceActionState = { error?: string } | undefined;
 
-export async function checkIn(_state: AttendanceActionState): Promise<AttendanceActionState> {
+export type CheckInState = { error?: string; away?: { distance: number } } | undefined;
+
+/**
+ * Checks in now. With location check-in on, the browser's location must come with it: at the
+ * office it goes straight through; anywhere else it needs a reason, which HR and admins see.
+ */
+export async function checkIn(_state: CheckInState, formData: FormData): Promise<CheckInState> {
   const session = await verifySession();
   const today = dateOnly();
 
@@ -21,7 +28,28 @@ export async function checkIn(_state: AttendanceActionState): Promise<Attendance
     where: { employeeId_date: { employeeId: session.employeeId, date: today } },
   });
   if (existing?.checkIn) return { error: "Already checked in today." };
-  await recordInTime(session.employeeId);
+
+  const lat = Number(formData.get("lat"));
+  const lng = Number(formData.get("lng"));
+  const accuracy = Number(formData.get("accuracy"));
+  const shared = formData.get("lat") !== null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const settings = await getSettings();
+  const required = await locationCheckInOn();
+  if (required && !shared) return { error: "Allow location access to check in." };
+
+  let place: Place | undefined;
+  if (shared) {
+    const office = settings.officeLat !== null && settings.officeLng !== null ? { lat: settings.officeLat, lng: settings.officeLng } : null;
+    const distance = office ? metresBetween(office, { lat, lng }) : null;
+    const fuzz = Number.isFinite(accuracy) && accuracy > 0 ? Math.min(accuracy, settings.officeRadius) : 0;
+    // A rough reading near the edge gets the benefit of the doubt, up to the office radius again.
+    const atOffice = distance === null || distance - fuzz <= settings.officeRadius;
+    const reason = String(formData.get("reason") ?? "").trim().slice(0, 180);
+    if (required && !atOffice && !reason) return { away: { distance: distance ?? 0 } };
+    place = { lat, lng, accuracy: Number.isFinite(accuracy) ? Math.round(accuracy) : 0, distance, away: atOffice ? null : reason || "Not at the office" };
+  }
+
+  await recordInTime(session.employeeId, { place });
   revalidatePath("/", "layout");
 }
 
