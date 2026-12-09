@@ -8,7 +8,7 @@ import { leastLoaded } from "@/lib/workload";
 /** A planner post lands on its creative's task list this many days before it goes out. */
 export const LEAD_DAYS = 10;
 /** The creative is due this many days before the post date, leaving time for review and client approval. */
-export const DUE_BUFFER_DAYS = 2;
+export const DUE_BUFFER_DAYS = 7;
 
 const DAY = 86_400_000;
 const VIDEO = new Set(["REEL", "VIDEO"]);
@@ -19,7 +19,7 @@ export const projectName = "Social media content";
 
 const roleFor = (format: string) => (VIDEO.has(format) ? "VIDEO_EDITOR" : "GRAPHIC_DESIGNER");
 
-/** When the creative is due: a couple of days ahead of the post, and never in the past. */
+/** When the creative is due: a week ahead of the post, and never in the past. */
 export function dueFor(scheduledFor: Date) {
   const due = new Date(scheduledFor.getTime() - DUE_BUFFER_DAYS * DAY);
   const today = dateOnly();
