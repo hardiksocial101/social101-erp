@@ -7,7 +7,7 @@ import { accessibleChannel, joinChannel, messageInclude, toView } from "@/lib/ch
 import { MAX_CHAT_FILE_BYTES, MAX_MESSAGE_LENGTH, REACTIONS } from "@/lib/chat-types";
 import { sniffDocumentType } from "@/lib/documents";
 import { sniffImageType, sniffVideoType } from "@/lib/images";
-import { notify } from "@/lib/notify";
+import { notify, notifyChat } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 
 export type ChatActionState = { error?: string } | undefined;
@@ -82,10 +82,18 @@ async function announce(
     }
     await notify(mentioned, { type: "MENTION", title: `${session.name} mentioned you in ${where}`, body, link }, session.employeeId);
   }
+  let threaded: string[] = [];
   if (parent) {
     const replies = await prisma.chatMessage.findMany({ where: { parentId: parent.id }, select: { authorId: true } });
     const inThread = [parent.authorId, ...replies.map((r) => r.authorId)].filter((id) => !mentioned.includes(id));
+    threaded = inThread;
     await notify(inThread, { type: "THREAD_REPLY", title: `${session.name} replied in a thread in ${where}`, body, link }, session.employeeId);
+  }
+  // Messages in a direct message or private channel alert the other people there. The ones just
+  // notified above (mentions) already have an alert.
+  if (channel.kind !== "PUBLIC") {
+    const others = channel.members.map((m) => m.employeeId).filter((id) => id !== session.employeeId && !mentioned.includes(id) && !threaded.includes(id));
+    await notifyChat(channel.id, others, session.name, where, body);
   }
 }
 
@@ -145,6 +153,8 @@ export async function markRead(channelId: string) {
     where: { channelId, employeeId: session.employeeId },
     data: { lastReadAt: new Date() },
   });
+  // Reading the conversation also clears its chat alert.
+  await prisma.notification.updateMany({ where: { userId: session.userId, type: "CHAT", link: `/chat/${channelId}`, read: false }, data: { read: true } });
 }
 
 export async function deleteMessage(messageId: string) {

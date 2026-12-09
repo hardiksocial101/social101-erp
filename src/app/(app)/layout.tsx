@@ -13,6 +13,8 @@ import { mustCheckIn } from "@/lib/in-time";
 import { sendHoursReminders } from "@/lib/month-hours";
 import { PlanDialog } from "@/components/today-plan/plan-dialog";
 import { applyMissedWeeklyReportPenalties } from "@/lib/weekly-penalty";
+import { LiveNotifications } from "@/components/notifications/live-notifications";
+import { Toaster } from "@/components/ui/sonner";
 import { Logo } from "@/components/brand/logo";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
@@ -50,6 +52,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-9">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
+      <LiveNotifications />
+      <Toaster position="top-right" />
       {offerPlan && (
         <PlanDialog plan={await loadTodayPlan(session)} day={formatDate(today)} name={session.name.split(" ")[0]} required={false} />
       )}

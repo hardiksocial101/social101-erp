@@ -61,3 +61,21 @@ export async function contentSignOffIds(client: { accountManagerId: string | nul
   });
   return managers.map((m) => m.id);
 }
+
+/**
+ * A chat message for people in a direct message or private channel. There is one unread
+ * notification per conversation: more messages update it ("3 new messages from Asha") rather than
+ * piling up, and each one still shows as a fresh on-screen alert.
+ */
+export async function notifyChat(channelId: string, toEmployeeIds: string[], from: string, where: string, body: string) {
+  const link = `/chat/${channelId}`;
+  const people = await prisma.employee.findMany({ where: { id: { in: toEmployeeIds }, status: { not: "EXITED" } }, select: { userId: true } });
+  for (const { userId } of people) {
+    const open = await prisma.notification.findFirst({ where: { userId, type: "CHAT", link, read: false } });
+    const count = open ? (Number(open.title.match(/^(\d+) new messages/)?.[1]) || 1) + 1 : 1;
+    const title = count > 1 ? `${count} new messages ${where === "a direct message" ? `from ${from}` : `in ${where}`}` : where === "a direct message" ? `New message from ${from}` : `${from} in ${where}`;
+    const data = { title: title.slice(0, 190), body: body.slice(0, 200), createdAt: new Date() };
+    if (open) await prisma.notification.update({ where: { id: open.id }, data });
+    else await prisma.notification.create({ data: { userId, type: "CHAT", link, ...data } });
+  }
+}

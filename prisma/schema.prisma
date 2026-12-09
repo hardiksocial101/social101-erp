@@ -1471,6 +1471,7 @@ model CalendarEvent {
   transcript String?
   summary    String? // meeting notes
   isPrivate  Boolean         @default(false)
+  alertedAt  DateTime? // when the "starting soon" alert went out, so it goes out once
   ownerId    String
   owner      Employee        @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   attendees  EventAttendee[]

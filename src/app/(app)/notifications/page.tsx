@@ -1,4 +1,5 @@
 import { markAllNotificationsRead, openNotification } from "@/app/actions/notifications";
+import { AlertSettings } from "@/components/notifications/alert-settings";
 import { Button } from "@/components/ui/button";
 import { verifySession } from "@/lib/dal";
 import { formatDateTime } from "@/lib/date";
@@ -29,6 +30,8 @@ export default async function NotificationsPage() {
           </form>
         )}
       </div>
+
+      <AlertSettings />
 
       <ul className="space-y-2">
         {items.map((n) => (

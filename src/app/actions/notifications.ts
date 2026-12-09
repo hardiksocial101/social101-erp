@@ -19,3 +19,9 @@ export async function markAllNotificationsRead() {
   await prisma.notification.updateMany({ where: { userId: session.userId, read: false }, data: { read: true } });
   revalidatePath("/notifications");
 }
+
+/** Marks one of the caller's own notifications read, for the on-screen pop-up. */
+export async function markNotificationRead(id: string) {
+  const session = await verifySession();
+  await prisma.notification.updateMany({ where: { id, userId: session.userId }, data: { read: true } });
+}
