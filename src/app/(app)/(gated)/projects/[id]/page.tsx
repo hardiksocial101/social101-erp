@@ -9,6 +9,7 @@ import { NewTaskForm } from "@/components/tasks/new-task-form";
 import { TaskStatusSelect } from "@/components/tasks/task-status-select";
 import { projectScope } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
+import { loadHints } from "@/lib/workload";
 import { awayNotes } from "@/lib/availability";
 import { prisma } from "@/lib/prisma";
 import { canCreateTask, canManageProject, canUpdateTaskProgress } from "@/lib/permissions";
@@ -36,6 +37,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   });
   if (!project) notFound();
   const away = await awayNotes();
+  const hints = await loadHints(project.members.map((m) => m.employeeId));
 
   const memberIds = project.members.map((m) => m.employeeId);
   const canManage = canManageProject(session, project);
@@ -92,7 +94,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               projectId={project.id}
               members={project.members.map((m) => ({
                 id: m.employeeId,
-                label: `${m.employee.firstName} ${m.employee.lastName}${away.has(m.employeeId) ? ` · ${away.get(m.employeeId)}` : ""}`,
+                label: `${m.employee.firstName} ${m.employee.lastName}${away.has(m.employeeId) ? ` · ${away.get(m.employeeId)}` : ""}${hints.has(m.employeeId) ? ` · ${hints.get(m.employeeId)}` : ""}`,
               }))}
             />
           </CardContent>

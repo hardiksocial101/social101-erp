@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { clientScope } from "@/lib/client-scope";
 import { verifySession } from "@/lib/dal";
 import { dateOnly } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
@@ -27,11 +28,18 @@ export async function submitTodoList(_state: TodoPlanState, formData: FormData):
       id: { in: formData.getAll("taskId").map(String) },
       OR: [{ assignees: { some: { employeeId: me } } }, { id: { in: [...alreadyPlanned] as string[] } }],
     },
+    include: { project: { select: { clientId: true } } },
   });
 
   const texts = formData.getAll("item").map((v) => String(v).trim().slice(0, 500));
   const targets = formData.getAll("itemProject").map(String);
-  const notes = texts.map((text, i) => ({ text, projectId: targets[i] ?? "" })).filter((n) => n.text);
+  // A row is "", "client:ID" (a to-do for that client) or a project id (becomes a task there).
+  const notes = texts
+    .map((text, i) => {
+      const target = targets[i] ?? "";
+      return target.startsWith("client:") ? { text, projectId: "", clientId: target.slice(7) } : { text, projectId: target, clientId: "" };
+    })
+    .filter((n) => n.text);
 
   const minimum = (await getSettings()).minDailyTodos;
   if (picked.length + notes.length < Math.max(minimum, 1)) {
@@ -42,21 +50,25 @@ export async function submitTodoList(_state: TodoPlanState, formData: FormData):
     (await prisma.project.findMany({ where: taskProjectsWhere(session), select: { id: true } })).map((p) => p.id)
   );
   if (notes.some((n) => n.projectId && !allowed.has(n.projectId))) return { error: "You can't add tasks to that project." };
+  const clientIds = [...new Set(notes.map((n) => n.clientId).filter(Boolean))];
+  const clients = clientIds.length ? await prisma.client.findMany({ where: { id: { in: clientIds }, AND: [clientScope(session)] }, select: { id: true } }) : [];
+  if (clients.length !== clientIds.length) return { error: "You can't add to-dos for that client." };
 
   const wasDone = new Set(existing?.items.filter((i) => i.completed).map((i) => i.taskId ?? i.description));
   // Items carried over from an earlier day keep that day.
   const carriedFrom = new Map(existing?.items.filter((i) => i.carriedFrom).map((i) => [i.taskId ?? i.description, i.carriedFrom]));
 
   await prisma.$transaction(async (tx) => {
-    const rows = picked.map((t) => ({ description: t.title, taskId: t.id as string | null, completed: t.status === "DONE", carriedFrom: carriedFrom.get(t.id) ?? null }));
+    const rows = picked.map((t) => ({ description: t.title, taskId: t.id as string | null, clientId: t.project.clientId as string | null, completed: t.status === "DONE", carriedFrom: carriedFrom.get(t.id) ?? null }));
     for (const note of notes) {
       // "Add to project" turns the to-do into a real task, assigned to its author and due today.
       const task = note.projectId
         ? await tx.task.create({
             data: { projectId: note.projectId, title: note.text, dueDate: today, createdById: me, assignees: { create: { employeeId: me } } },
+            include: { project: { select: { clientId: true } } },
           })
         : null;
-      rows.push({ description: note.text, taskId: task?.id ?? null, completed: wasDone.has(note.text), carriedFrom: carriedFrom.get(note.text) ?? null });
+      rows.push({ description: note.text, taskId: task?.id ?? null, clientId: task?.project.clientId ?? (note.clientId || null), completed: wasDone.has(note.text), carriedFrom: carriedFrom.get(note.text) ?? null });
     }
 
     const list = await tx.dailyTodoList.upsert({

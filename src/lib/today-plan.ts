@@ -1,6 +1,6 @@
 import "server-only";
 
-import { projectScope } from "@/lib/client-scope";
+import { clientScope, projectScope } from "@/lib/client-scope";
 import { dateOnly, formatDate } from "@/lib/date";
 import { canManageClients } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +20,7 @@ export function taskProjectsWhere(session: SessionPayload) {
 export async function loadTodayPlan(session: SessionPayload) {
   const today = dateOnly();
   await carryForward(session.employeeId);
-  const [list, tasks, projects] = await Promise.all([
+  const [list, tasks, projects, clients] = await Promise.all([
     prisma.dailyTodoList.findUnique({
       where: { employeeId_date: { employeeId: session.employeeId, date: today } },
       include: { items: { orderBy: { order: "asc" } } },
@@ -32,6 +32,7 @@ export async function loadTodayPlan(session: SessionPayload) {
       take: 50,
     }),
     prisma.project.findMany({ where: taskProjectsWhere(session), include: { client: { select: { name: true } } }, orderBy: { name: "asc" } }),
+    prisma.client.findMany({ where: { status: "ACTIVE", AND: [clientScope(session)] }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   const planned = new Set(list?.items.map((i) => i.taskId).filter(Boolean));
@@ -64,7 +65,8 @@ export async function loadTodayPlan(session: SessionPayload) {
     submitted: Boolean(list?.submittedAt),
     tasks: choices,
     keptTaskIds: hidden,
-    notes: list?.items.filter((i) => !i.taskId).map((i) => i.description) ?? [],
+    notes: list?.items.filter((i) => !i.taskId).map((i) => ({ text: i.description, clientId: i.clientId })) ?? [],
+    clients: clients.map((c) => ({ id: c.id, label: c.name })),
     projects: projects.map((p) => ({ id: p.id, label: `${p.client.name} / ${p.name}` })),
   };
 }

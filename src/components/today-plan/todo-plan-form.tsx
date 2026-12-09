@@ -52,21 +52,34 @@ export function TodoPlanForm({ plan, stay = false }: { plan: TodayPlanData; stay
         {rows.map((rowId, index) => (
           <div key={rowId} className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <Input name="item" maxLength={500} defaultValue={plan.notes[rowId] ?? ""} placeholder={`To-do ${index + 1}`} aria-label={`To-do ${index + 1}`} />
+              <Input name="item" maxLength={500} defaultValue={plan.notes[rowId]?.text ?? ""} placeholder={`To-do ${index + 1}`} aria-label={`To-do ${index + 1}`} />
               {rows.length > 1 && (
                 <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove" onClick={() => setRows((r) => r.filter((id) => id !== rowId))}>
                   <X className="size-4" />
                 </Button>
               )}
             </div>
-            {plan.projects.length > 0 ? (
-              <select name="itemProject" aria-label="Link to a project" defaultValue="" className="max-w-full cursor-pointer rounded-lg bg-transparent px-1 py-0.5 text-xs text-neutral-500 outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+            {plan.projects.length > 0 || plan.clients.length > 0 ? (
+              <select name="itemProject" aria-label="Link to a client or project" defaultValue={plan.notes[rowId]?.clientId ? `client:${plan.notes[rowId].clientId}` : ""} className="max-w-full cursor-pointer rounded-lg bg-transparent px-1 py-0.5 text-xs text-neutral-500 outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
                 <option value="">Just a to-do</option>
-                {plan.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    Add as a task in {p.label}
-                  </option>
-                ))}
+                {plan.clients.length > 0 && (
+                  <optgroup label="A to-do for a client">
+                    {plan.clients.map((c) => (
+                      <option key={c.id} value={`client:${c.id}`}>
+                        For {c.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {plan.projects.length > 0 && (
+                  <optgroup label="A task in a project">
+                    {plan.projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        Add as a task in {p.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             ) : (
               <input type="hidden" name="itemProject" value="" />

@@ -12,6 +12,7 @@ import { contentSignOffIds, notify } from "@/lib/notify";
 import { canEditPost, canSignOffContent } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
+import { syncPostTasks } from "@/lib/post-tasks";
 import { newReviewToken, reviewLinkExpiry } from "@/lib/review-link";
 import { ApprovalRulesSchema, NoteSchema, PostFormSchema, PublishedUrlSchema } from "@/lib/validations/content";
 
@@ -69,6 +70,7 @@ export async function createPost(_state: ContentActionState, formData: FormData)
       createdById: session.employeeId,
     },
   });
+  await syncPostTasks(post.id);
   await notify([post.assigneeId], { type: "CONTENT_ASSIGNED", title: `You were assigned a post: ${post.title}`, body: client.name, link: `/content/${post.id}` }, session.employeeId);
 
   revalidatePath("/content");
@@ -97,6 +99,7 @@ export async function updatePost(postId: string, _state: ContentActionState, for
     },
   });
   if (result.count === 0) return { error: "This post is locked. Pull it back to draft before editing." };
+  await syncPostTasks(postId);
 
   refresh(postId);
   return { ok: true };
@@ -217,6 +220,7 @@ export async function movePost(
     return true;
   });
   if (!moved) return { error: STALE };
+  if (step === "publish" || step === "reject") await syncPostTasks(postId);
 
   const link = `/content/${postId}`;
   if (step === "submit") {
@@ -256,8 +260,11 @@ export async function deletePost(postId: string) {
     return { error: "You can't delete this post." };
   }
   // Anything a client has seen stays on record.
+  const linked = await prisma.task.findUnique({ where: { socialPostId: postId }, select: { id: true } });
   const result = await prisma.socialPost.deleteMany({ where: { id: postId, status: "DRAFT", version: 0 } });
   if (result.count === 0) return { error: "Only drafts the client has never seen can be deleted." };
+  // Its creative task goes with it.
+  if (linked) await prisma.task.deleteMany({ where: { id: linked.id } });
   revalidatePath("/content");
   redirect("/content");
 }

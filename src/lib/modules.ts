@@ -33,6 +33,7 @@ export const MODULES = {
   support: { label: "Support", group: "Communication", hint: "Staff tickets, and client tickets sent to them", defaults: EVERYONE },
 
   tasks: { label: "Tasks", group: "Client work", hint: "My tasks and task search", defaults: EVERYONE },
+  workload: { label: "Workload", group: "Client work", hint: "Who has room for more, from task estimates and working hours", defaults: ["HR", "MANAGER", "EMPLOYEE"] },
   projects: { label: "Projects", group: "Client work", hint: "Project boards", defaults: DELIVERY },
   clients: { label: "Clients", group: "Client work", hint: "Hub, brand kit, websites, SEO, for the person's own clients", defaults: EVERYONE },
   deliverables: { label: "Deliverables", group: "Client work", hint: "Monthly promises and progress", defaults: DELIVERY },
@@ -51,6 +52,7 @@ export const MODULES = {
   reimbursements: { label: "Reimbursement claims", group: "People", hint: "Claim own expenses. Approval is for HR and accounts", defaults: EVERYONE },
   payments: { label: "Vendor requests", group: "People", hint: "Ask accounts to pay a vendor. Others' requests stay with accounts", defaults: EVERYONE },
   appraisals: { label: "Appraisals", group: "People", hint: "Own appraisal and thank-yous", defaults: EVERYONE },
+  assets: { label: "Company assets", group: "People", hint: "Equipment, who holds it, requests and returns. Handing out and taking back stays with HR", defaults: EVERYONE },
   hiring: { label: "Hiring", group: "People", hint: "Openings, candidates and resumes", defaults: ["HR"] },
 
   kpis: { label: "KPIs", group: "Insights", hint: "Company and client KPIs", defaults: EVERYONE },

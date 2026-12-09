@@ -46,6 +46,10 @@ export function NewTaskForm({ projectId, members }: { projectId: string; members
           <Label htmlFor="dueDate">Due date</Label>
           <Input id="dueDate" name="dueDate" type="date" />
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="estimateHours">Estimate (hours)</Label>
+          <Input id="estimateHours" name="estimateHours" inputMode="decimal" placeholder="e.g. 2" />
+        </div>
       </div>
       <div className="space-y-2">
         <Label htmlFor="description">Description (optional)</Label>

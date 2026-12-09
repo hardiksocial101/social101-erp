@@ -34,6 +34,7 @@ function parseTaskForm(formData: FormData) {
     nature: formData.get("nature") ?? "",
     jobRole: formData.get("jobRole") ?? "",
     tags: formData.get("tags") ?? "",
+    estimateHours: formData.get("estimateHours") ?? "",
   });
 }
 
@@ -66,6 +67,7 @@ export async function createTask(
       description: validated.data.description || null,
       priority: validated.data.priority,
       dueDate: validated.data.dueDate ? new Date(validated.data.dueDate) : null,
+      estimateHours: validated.data.estimateHours ? Number(validated.data.estimateHours) : null,
         nature: validated.data.nature || null,
         jobRole: validated.data.jobRole || null,
         tags: normalizeTags(validated.data.tags ?? ""),
@@ -122,10 +124,15 @@ export async function updateTaskDetails(
     .filter((id) => memberIds.includes(id));
   const newlyAdded = assigneeIds.filter((id) => !task.assigneeIds.includes(id));
 
+  const newDue = validated.data.dueDate ? new Date(validated.data.dueDate) : null;
   await prisma.$transaction(async (tx) => {
+    if (newDue && task.dueDate?.getTime() !== newDue.getTime()) {
+      await tx.taskDueChange.create({ data: { taskId, byId: session.employeeId, kind: "CHANGED", fromDue: task.dueDate, toDue: newDue, reason: "Edited in the task details", status: "APPLIED" } });
+    }
     await tx.task.update({
       where: { id: taskId },
       data: {
+        estimateHours: validated.data.estimateHours ? Number(validated.data.estimateHours) : null,
         title: validated.data.title,
         description: validated.data.description || null,
         priority: validated.data.priority,

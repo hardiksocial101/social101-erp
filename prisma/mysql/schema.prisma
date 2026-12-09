@@ -241,6 +241,14 @@ model Employee {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  dueChanges     TaskDueChange[]   @relation("DueChangeBy")
+  dueDecisions   TaskDueChange[]   @relation("DueChangeDecider")
+  assetsHeld     AssetAllocation[] @relation("AssetHolder")
+  assetsGiven    AssetAllocation[] @relation("AssetGiver")
+  assetsReceived AssetAllocation[] @relation("AssetReceiver")
+  assetRequests  AssetRequest[]    @relation("AssetAsker")
+  assetDecisions AssetRequest[]    @relation("AssetDecider")
+
   @@index([departmentId])
   @@index([managerId])
 }
@@ -313,6 +321,8 @@ model Client {
 
   createdAt DateTime @default(now())
 
+  todoItems DailyTodoItem[]
+
   @@index([accountManagerId])
   @@index([status])
 }
@@ -383,6 +393,11 @@ model Task {
   nature  String? // kind of work, see src/lib/work-tags.ts
   jobRole String? // which team function it needs
   tags    String? @db.Text // ",tag,tag," for simple searching
+
+  socialPostId  String?         @unique // set on the task made for a planner post
+  socialPost    SocialPost?     @relation(fields: [socialPostId], references: [id], onDelete: SetNull)
+  estimateHours Float? // how long it should take, for the workload view
+  dueChanges    TaskDueChange[]
 
   @@index([projectId, status])
   @@index([dueDate])
@@ -543,11 +558,14 @@ model DailyTodoItem {
   todoList   DailyTodoList @relation(fields: [todoListId], references: [id], onDelete: Cascade)
 
   description String @db.Text
-  completed   Boolean @default(false)
-  order       Int     @default(0)
+  completed   Boolean   @default(false)
+  order       Int       @default(0)
   taskId      String? // set when the item is a project task
-  task        Task?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  task        Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
   carriedFrom DateTime? // the day it was first planned, when it was left unfinished and moved on
+
+  clientId String? // the client a free-text item is for
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
   @@index([todoListId])
   @@index([taskId])
@@ -689,6 +707,8 @@ model SocialPost {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  task Task? // the creative's task, made automatically ahead of the publish date
 
   @@index([clientId, scheduledFor])
   @@index([status])
@@ -1833,4 +1853,90 @@ model ActivityLog {
   @@index([at])
   @@index([action, at])
   @@index([actorId, at])
+}
+
+// A due date that moved, or that someone asks to move. The assignee changes it with a reason (APPLIED);
+// a strategist proposes one and the assignee accepts or declines (PENDING, then ACCEPTED or DECLINED).
+model TaskDueChange {
+  id           String    @id @default(cuid())
+  taskId       String
+  task         Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  byId         String
+  by           Employee  @relation("DueChangeBy", fields: [byId], references: [id])
+  kind         String // CHANGED | REQUESTED
+  fromDue      DateTime?
+  toDue        DateTime
+  reason       String
+  status       String    @default("APPLIED") // APPLIED | PENDING | ACCEPTED | DECLINED
+  decidedById  String?
+  decidedBy    Employee? @relation("DueChangeDecider", fields: [decidedById], references: [id])
+  decidedAt    DateTime?
+  decisionNote String?
+  createdAt    DateTime  @default(now())
+
+  @@index([taskId, createdAt])
+  @@index([status])
+}
+
+// Company equipment: what there is, who has it now, and every hand-over and return.
+model Asset {
+  id          String    @id @default(cuid())
+  tag         String    @unique // the label on the item, such as CAM-004
+  name        String
+  category    String // LAPTOP | PHONE | CAMERA | LENS | LIGHTING | AUDIO | DRONE | TRIPOD | STORAGE | FURNITURE | OTHER
+  serial      String?
+  notes       String?
+  purchasedOn DateTime?
+  condition   String    @default("GOOD") // NEW | GOOD | FAIR | DAMAGED
+  status      String    @default("AVAILABLE") // AVAILABLE | ALLOCATED | REPAIR | LOST | RETIRED
+  createdAt   DateTime  @default(now())
+
+  allocations AssetAllocation[]
+  requests    AssetRequest[]
+
+  @@index([status])
+  @@index([category])
+}
+
+model AssetAllocation {
+  id            String    @id @default(cuid())
+  assetId       String
+  asset         Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  employeeId    String
+  employee      Employee  @relation("AssetHolder", fields: [employeeId], references: [id])
+  allocatedAt   DateTime  @default(now())
+  allocatedById String
+  allocatedBy   Employee  @relation("AssetGiver", fields: [allocatedById], references: [id])
+  purpose       String?
+  dueBackOn     DateTime? // date-only
+  conditionOut  String    @default("GOOD")
+  returnedAt    DateTime? // empty while the person still has it
+  receivedById  String?
+  receivedBy    Employee? @relation("AssetReceiver", fields: [receivedById], references: [id])
+  conditionIn   String?
+  returnNote    String?
+
+  @@index([assetId, returnedAt])
+  @@index([employeeId, returnedAt])
+}
+
+model AssetRequest {
+  id            String    @id @default(cuid())
+  assetId       String
+  asset         Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  requestedById String
+  requestedBy   Employee  @relation("AssetAsker", fields: [requestedById], references: [id])
+  neededFrom    DateTime // date-only
+  neededUntil   DateTime? // date-only
+  purpose       String
+  status        String    @default("PENDING") // PENDING | FULFILLED | DECLINED | CANCELLED
+  decidedById   String?
+  decidedBy     Employee? @relation("AssetDecider", fields: [decidedById], references: [id])
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime  @default(now())
+
+  @@index([assetId, status])
+  @@index([requestedById])
+  @@index([status])
 }

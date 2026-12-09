@@ -44,6 +44,8 @@ import {
   FileText,
   TrendingUp,
   RefreshCw,
+  Scale,
+  Laptop,
   type LucideIcon,
 } from "lucide-react";
 import { ChatUnreadBadge, NotificationBadge } from "@/components/chat/unread-badge";
@@ -79,6 +81,7 @@ const navGroups: { title: string | null; items: Item[] }[] = [
     items: [
       { href: "/tasks", label: "My tasks", icon: ListChecks, module: "tasks" },
       { href: "/projects", label: "Projects", icon: FolderKanban, module: "projects" },
+      { href: "/workload", label: "Workload", icon: Scale, module: "workload" },
       { href: "/clients", label: "Clients", icon: Briefcase, module: "clients" },
       { href: "/deliverables", label: "Deliverables", icon: Gauge, module: "deliverables" },
       { href: "/content", label: "Content", icon: CalendarRange, module: "content" },
@@ -100,6 +103,7 @@ const navGroups: { title: string | null; items: Item[] }[] = [
       { href: "/holidays", label: "Holidays", icon: PartyPopper },
       { href: "/documents", label: "Documents", icon: FileCheck2 },
       { href: "/learning", label: "Learning", icon: GraduationCap, module: "learning" },
+      { href: "/assets", label: "Company assets", icon: Laptop, module: "assets" },
       { href: "/resources", label: "Team links", icon: Link2, module: "resources" },
       { href: "/appraisals", label: "Appraisals", icon: Trophy, module: "appraisals" },
       { href: "/support", label: "Support", icon: LifeBuoy, module: "support" },

@@ -27,7 +27,7 @@ export async function carryForward(employeeId: string) {
       data: {
         employeeId,
         date: today,
-        items: { create: pending.map((i, order) => ({ description: i.description, taskId: i.taskId, carriedFrom: i.carriedFrom ?? last.date, order })) },
+        items: { create: pending.map((i, order) => ({ description: i.description, taskId: i.taskId, clientId: i.clientId, carriedFrom: i.carriedFrom ?? last.date, order })) },
       },
     });
   } catch {

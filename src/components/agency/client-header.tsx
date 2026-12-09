@@ -10,6 +10,7 @@ const TABS = [
   ["", "Hub", "clients"],
   ["/onboarding", "Onboarding", "clients"],
   ["/team", "Team", "clients"],
+  ["/todos", "To-dos", "tasks"],
   ["/targets", "Deliverables", "deliverables"],
   ["/kpis", "KPIs", "kpis"],
   ["/brand", "Brand kit", "clients"],

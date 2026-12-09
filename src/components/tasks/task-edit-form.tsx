@@ -19,7 +19,7 @@ export function TaskEditForm({
 }: {
   taskId: string;
   members: { id: string; label: string }[];
-  defaults: { title: string; description: string; priority: string; dueDate: string; assigneeIds: string[]; nature: string; jobRole: string; tags: string };
+  defaults: { title: string; description: string; priority: string; dueDate: string; assigneeIds: string[]; nature: string; jobRole: string; tags: string; estimateHours: string };
 }) {
   const [state, formAction, pending] = useActionState(bound(updateTaskDetails, taskId), undefined);
   const priorityItems = Object.fromEntries(TaskPriority.map((p) => [p, humanize(p)]));
@@ -35,7 +35,7 @@ export function TaskEditForm({
         <Textarea id="description" name="description" defaultValue={defaults.description} rows={3} />
       </div>
       <TagFields nature={defaults.nature} jobRole={defaults.jobRole} tags={defaults.tags} />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <div className="space-y-2">
           <Label htmlFor="priority">Priority</Label>
           <Select name="priority" items={priorityItems} defaultValue={defaults.priority}>
@@ -54,6 +54,10 @@ export function TaskEditForm({
         <div className="space-y-2">
           <Label htmlFor="dueDate">Due date</Label>
           <Input id="dueDate" name="dueDate" type="date" defaultValue={defaults.dueDate} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="estimateHours">Estimate (hours)</Label>
+          <Input id="estimateHours" name="estimateHours" inputMode="decimal" placeholder="e.g. 2" defaultValue={defaults.estimateHours} />
         </div>
       </div>
       <fieldset className="space-y-2">
