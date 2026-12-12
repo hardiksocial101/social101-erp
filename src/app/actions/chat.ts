@@ -228,9 +228,21 @@ export async function addMembers(channelId: string, formData: FormData) {
   const session = await requireModule("chat");
   const channel = await accessibleChannel(session.employeeId, channelId);
   if (!channel || channel.kind !== "PRIVATE") return;
+  // A client's channel follows its team; only an admin adds anyone else.
+  if (channel.clientId && session.role !== "ADMIN") return;
   for (const employeeId of await activeEmployeeIds(formData.getAll("memberIds").map(String))) {
     await joinChannel(channelId, employeeId);
   }
+  revalidatePath(`/chat/${channelId}`);
+}
+
+/** An admin takes out someone they added to a client's channel. Team members come and go with the team. */
+export async function removeFromClientChannel(channelId: string, employeeId: string) {
+  const session = await requireModule("chat");
+  if (session.role !== "ADMIN") return;
+  const channel = await accessibleChannel(session.employeeId, channelId);
+  if (!channel?.clientId) return;
+  await prisma.channelMember.deleteMany({ where: { channelId, employeeId, byTeam: false } });
   revalidatePath(`/chat/${channelId}`);
 }
 
@@ -238,6 +250,7 @@ export async function leaveChannel(channelId: string) {
   const session = await requireModule("chat");
   const channel = await accessibleChannel(session.employeeId, channelId);
   if (!channel || channel.kind === "DIRECT" || channel.uniqueKey === "name:general") return;
+  if (channel.clientId && session.role !== "ADMIN") return; // the team's channel: they leave it by leaving the team
   await prisma.channelMember.deleteMany({ where: { channelId, employeeId: session.employeeId } });
   revalidatePath("/chat", "layout");
   redirect("/chat");

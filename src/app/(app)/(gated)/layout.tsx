@@ -35,7 +35,7 @@ export default async function GatedLayout({ children }: { children: React.ReactN
     return (
       <>
         <Placeholder />
-        <CheckInDialog day={formatDate(dateOnly())} name={session.name.split(" ")[0]} earliest={`${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`} />
+        <CheckInDialog today={dateOnly().toISOString().slice(0, 10)} day={formatDate(dateOnly())} name={session.name.split(" ")[0]} earliest={`${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`} />
       </>
     );
   }

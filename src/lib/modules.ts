@@ -65,12 +65,12 @@ export const FIXED = {
   leads: { label: "Leads and sales reports", roles: ["ADMIN", "BD_EXECUTIVE"], hint: "Every enquiry, pipeline value and marketing spend" },
   finance: { label: "Retainers, billing and payments", roles: ["ADMIN", "ACCOUNTANT"], hint: "Client fees, invoices, ledgers, client portal logins, vendor payments, cash register" },
   payroll: { label: "Payroll and reimbursement approval", roles: ["ADMIN", "HR", "ACCOUNTANT"], hint: "Salary structures, payroll runs, everyone's payslips, claims and receipts" },
-  allocation: { label: "Master client allocation", roles: ["ADMIN"], hint: "The CEO sheet" },
+  allocation: { label: "Client allocation", roles: ["ADMIN", "MANAGER"], hint: "Who is on every client, and what is missing. Retainers on it are for admins only" },
 } satisfies Record<string, { label: string; roles: Role[]; hint: string }>;
 
 /** Narrower rules inside a module, listed in settings beside the ones above. */
 export const OTHER_RULES = [
-  { label: "Client records", who: "The client's team and admins", hint: "Accountants open any client's billing. A task, post, request or shoot given to someone stays visible to them" },
+  { label: "Client records", who: "The client's team, managers and admins", hint: "Managers see every client, but not its retainer or billing. Accountants open any client's billing. A task, post, request or shoot given to someone stays visible to them" },
   { label: "Saved client logins", who: "The client's brand strategist and admins", hint: "Seeing, adding and removing" },
   { label: "Two-step sign-in", who: "Compulsory for Admin, HR and Accountant", hint: "Their sign-in also ends after an hour without activity" },
   { label: "Giving the Admin, HR, Accountant or BD Executive role", who: "Admin only", hint: "Including changing those people's email or password" },

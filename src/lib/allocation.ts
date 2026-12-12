@@ -31,7 +31,7 @@ type Person = { id: string; firstName: string; lastName: string };
 export const fullName = (p: Person) => `${p.firstName} ${p.lastName}`;
 
 /** Every client with who is on it, what is missing, and how this month's delivery is going. */
-export async function allocationSheet(status: string) {
+export async function allocationSheet(status: string, { fees = false } = {}) {
   const [clients, progress] = await Promise.all([
     prisma.client.findMany({
       where: status === "ALL" ? {} : { status },
@@ -52,7 +52,8 @@ export async function allocationSheet(status: string) {
       id: c.id,
       name: c.name,
       status: c.status,
-      fee: c.monthlyFee,
+      // Retainers are for admins; everyone else gets the sheet without them.
+      fee: fees ? c.monthlyFee : null,
       services,
       leader,
       accountManager: c.accountManager,

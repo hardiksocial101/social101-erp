@@ -19,11 +19,12 @@ type Search = { view?: string; status?: string; service?: string; person?: strin
 
 export default async function AllocationPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule("allocation");
-  await requireRole(["ADMIN"]);
+  const session = await requireRole(["ADMIN", "MANAGER"]);
+  const fees = session.role === "ADMIN"; // retainers are for admins
   const s = await searchParams;
   const view = s.view === "people" ? "people" : "clients";
   const status = ["ACTIVE", "PAUSED", "CHURNED", "ALL"].includes(s.status ?? "") ? s.status! : "ACTIVE";
-  const sheet = await allocationSheet(status);
+  const sheet = await allocationSheet(status, { fees });
   const q = (s.q ?? "").trim().toLowerCase();
   const rows = sheet.filter(
     (c) =>
@@ -46,7 +47,7 @@ export default async function AllocationPage({ searchParams }: { searchParams: P
   };
   const tiles = [
     ["Clients shown", String(sheet.length)],
-    ["Monthly retainers", rupees(sheet.reduce((t, c) => t + (c.fee ?? 0), 0))],
+    ...(fees ? [["Monthly retainers", rupees(sheet.reduce((t, c) => t + (c.fee ?? 0), 0))]] : []),
     ["Clients with gaps", String(sheet.filter((c) => c.gaps.length).length)],
     ["Team members with no client", String(people.filter((p) => !p.clients.length).length)],
   ];
@@ -61,14 +62,14 @@ export default async function AllocationPage({ searchParams }: { searchParams: P
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Client allocation</h1>
-          <p className="text-sm text-neutral-500">Who is on every client, what&apos;s missing, and how loaded each person is. Only admins see this.</p>
+          <p className="text-sm text-neutral-500">Who is on every client, what&apos;s missing, and how loaded each person is. Admins and managers see this.</p>
         </div>
         {/* A file download, so a plain link rather than page navigation. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <Button variant="outline" nativeButton={false} render={<a href="/api/exports/allocation">Download sheet</a>} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={cn("grid grid-cols-2 gap-3", fees ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
         {tiles.map(([label, value]) => <Card key={label}><CardContent><p className="text-xs font-semibold text-neutral-500 uppercase">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></CardContent></Card>)}
       </div>
 
@@ -105,7 +106,7 @@ export default async function AllocationPage({ searchParams }: { searchParams: P
               <table className="w-full border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr className="text-left text-xs text-neutral-500">
-                    {["Client", "Team leader", "Account manager", ...CLIENT_ROLES.map((r) => SHORT_ROLE[r]), "Monthly fee", "Delivered", ""].map((h, i) => (
+                    {["Client", "Team leader", "Account manager", ...CLIENT_ROLES.map((r) => SHORT_ROLE[r]), ...(fees ? ["Monthly fee"] : []), "Delivered", ""].map((h, i) => (
                       <th key={h || "edit"} className={cn("sticky top-0 border-b bg-card px-2.5 py-2 font-semibold whitespace-nowrap", i === 0 ? "left-0 z-20" : "z-10")}>{h || <span className="sr-only">Edit</span>}</th>
                     ))}
                   </tr>
@@ -121,7 +122,7 @@ export default async function AllocationPage({ searchParams }: { searchParams: P
                       <td className={cell}>{c.leader ? names([c.leader]) : gap}</td>
                       <td className={cell}>{c.accountManager ? names([c.accountManager]) : <span className="text-neutral-400">—</span>}</td>
                       {CLIENT_ROLES.map((r) => <td key={r} className={cell}>{c.team[r].length ? names(c.team[r]) : c.needed.has(r) ? gap : <span className="text-neutral-400">—</span>}</td>)}
-                      <td className={cn(cell, "whitespace-nowrap tabular-nums")}>{c.fee ? rupees(c.fee) : <span className="text-neutral-400">—</span>}</td>
+                      {fees && <td className={cn(cell, "whitespace-nowrap tabular-nums")}>{c.fee ? rupees(c.fee) : <span className="text-neutral-400">—</span>}</td>}
                       <td className={cn(cell, "whitespace-nowrap tabular-nums")}>{c.promised ? `${c.delivered} of ${c.promised}` : <span className="text-neutral-400">—</span>}</td>
                       <td className={cell}><Link href={`${link({ edit: c.id })}#edit`} className="text-xs font-semibold text-primary hover:underline">Edit</Link></td>
                     </tr>

@@ -11,8 +11,10 @@ import { dateOnly, formatDate, formatTime } from "@/lib/date";
 import { humanize } from "@/lib/utils";
 import { monthHours, type MonthHours } from "@/lib/month-hours";
 import { getSettings } from "@/lib/settings";
-import { locationCheckInOn, placeLabel, placeMapUrl } from "@/lib/in-time";
+import { locationNeededToday, placeLabel, placeMapUrl } from "@/lib/in-time";
 import { formatHours, shiftFor, workedMinutes } from "@/lib/work-hours";
+
+const STATUS: Record<string, string> = { WFH: "Work from home" };
 
 export default async function AttendancePage() {
   const session = await verifySession();
@@ -65,7 +67,7 @@ export default async function AttendancePage() {
         place: placeLabel(r),
         map: r && seesWhere ? placeMapUrl(r) : null,
         checkOut: r?.checkOut ?? null,
-        status: r?.checkIn ? "PRESENT" : "ABSENT",
+        status: r?.checkIn ? (r.status === "WFH" ? "WFH" : "PRESENT") : "ABSENT",
       };
     });
   }
@@ -97,7 +99,7 @@ export default async function AttendancePage() {
               checkOutTime={todayRecord?.checkOut ?? null}
               worked={todayRecord?.checkOut ? formatHours(workedMinutes(todayRecord)) : undefined}
               shift={shift ? `${twelve(shift.start)} to ${twelve(shift.end)}` : undefined}
-              needLocation={await locationCheckInOn()}
+              needLocation={await locationNeededToday(session.employeeId)}
               place={placeLabel(todayRecord)}
             />
             {mine && (
@@ -161,7 +163,7 @@ export default async function AttendancePage() {
                       </TableCell>
                       <TableCell>{r.checkIn && r.checkOut ? formatHours(workedMinutes(r)) : "—"}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{humanize(r.status)}</Badge>
+                        <Badge variant="secondary">{STATUS[r.status] ?? humanize(r.status)}</Badge>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -230,7 +232,7 @@ export default async function AttendancePage() {
                           })()}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={r.status === "PRESENT" ? "default" : "secondary"}>{humanize(r.status)}</Badge>
+                          <Badge variant={r.status === "PRESENT" || r.status === "WFH" ? "default" : "secondary"}>{STATUS[r.status] ?? humanize(r.status)}</Badge>
                         </TableCell>
                       </TableRow>
                     ))}

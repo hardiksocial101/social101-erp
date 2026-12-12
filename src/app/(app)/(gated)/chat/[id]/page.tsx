@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { addMembers, leaveChannel } from "@/app/actions/chat";
+import { addMembers, leaveChannel, removeFromClientChannel } from "@/app/actions/chat";
 import { Conversation } from "@/components/chat/conversation";
 import { Button } from "@/components/ui/button";
 import { requireModule } from "@/lib/access";
@@ -15,8 +15,11 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
   if (!channel) notFound();
 
   const title = channelTitle(channel, session.employeeId);
+  const isAdmin = session.role === "ADMIN";
+  // A client's channel follows its team, so only an admin changes who else is in it.
+  const canAdd = channel.kind === "PRIVATE" && (!channel.clientId || isAdmin);
   const outsiders =
-    channel.kind === "PRIVATE"
+    canAdd
       ? await prisma.employee.findMany({
           where: { status: { not: "EXITED" }, id: { notIn: channel.members.map((m) => m.employeeId) } },
           orderBy: { firstName: "asc" },
@@ -32,7 +35,8 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
       orderBy: { firstName: "asc" },
     })
   ).map((e) => ({ id: e.id, name: `${e.firstName} ${e.lastName}` }));
-  const canLeave = channel.isMember && channel.kind !== "DIRECT" && channel.uniqueKey !== "name:general";
+  const canLeave = channel.isMember && channel.kind !== "DIRECT" && channel.uniqueKey !== "name:general" && (!channel.clientId || isAdmin);
+  const added = channel.clientId && isAdmin ? channel.members.filter((m) => !m.byTeam && m.employeeId !== session.employeeId) : [];
 
   return (
     <section className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -46,11 +50,11 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
             {channel.kind === "DIRECT"
               ? "Private conversation"
               : channel.kind === "PRIVATE"
-                ? `Private · ${channel.members.map((m) => m.employee.firstName).join(", ")}`
+                ? `${channel.clientId ? "Client team" : "Private"} · ${channel.members.map((m) => m.employee.firstName).join(", ")}`
                 : (channel.topic ?? "Open to everyone")}
           </p>
         </div>
-        {(outsiders.length > 0 || canLeave) && (
+        {(outsiders.length > 0 || canLeave || added.length > 0) && (
           <details className="relative">
             <summary className="cursor-pointer list-none rounded-full border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent">
               Manage
@@ -71,6 +75,17 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
                     Add
                   </Button>
                 </form>
+              )}
+              {added.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold">Added by an admin</p>
+                  {added.map((m) => (
+                    <form key={m.employeeId} action={removeFromClientChannel.bind(null, channel.id, m.employeeId)} className="flex items-center justify-between gap-2 text-sm">
+                      <span>{m.employee.firstName} {m.employee.lastName}</span>
+                      <Button type="submit" size="xs" variant="outline">Remove</Button>
+                    </form>
+                  ))}
+                </div>
               )}
               {canLeave && (
                 <form action={leaveChannel.bind(null, channel.id)}>

@@ -53,14 +53,15 @@ export const EXPORTS: Record<string, ExportInfo> = {
   },
   allocation: {
     title: "Master client allocation",
-    description: "Every client with its whole team, services, fee and gaps.",
+    description: "Every client with its whole team, services and gaps. The fee column is for admins.",
     filter: "none",
-    allowed: (who) => who.role === "ADMIN",
-    rows: async () => {
-      const sheet = await allocationSheet("ALL");
+    allowed: (who) => who.role === "ADMIN" || who.role === "MANAGER",
+    rows: async (who) => {
+      const fees = who.role === "ADMIN";
+      const sheet = await allocationSheet("ALL", { fees });
       return [
-        ["Client", "Status", "Services", "Team leader", "Account manager", ...CLIENT_ROLES.map((r) => SHORT_ROLE[r]), "Monthly fee", "Delivered this month", "Promised this month", "Missing"],
-        ...sheet.map((c) => [c.name, c.status, c.services.map((s) => SERVICE_LABEL[s]).join(", "), full(c.leader), full(c.accountManager), ...CLIENT_ROLES.map((r) => c.team[r].map(full).join(", ")), c.fee ?? "", c.delivered, c.promised, c.gaps.map((g) => (g === "TEAM_LEADER" ? "Team leader" : g === "SERVICES" ? "Services" : SHORT_ROLE[g])).join(", ")]),
+        ["Client", "Status", "Services", "Team leader", "Account manager", ...CLIENT_ROLES.map((r) => SHORT_ROLE[r]), ...(fees ? ["Monthly fee"] : []), "Delivered this month", "Promised this month", "Missing"],
+        ...sheet.map((c) => [c.name, c.status, c.services.map((s) => SERVICE_LABEL[s]).join(", "), full(c.leader), full(c.accountManager), ...CLIENT_ROLES.map((r) => c.team[r].map(full).join(", ")), ...(fees ? [c.fee ?? ""] : []), c.delivered, c.promised, c.gaps.map((g) => (g === "TEAM_LEADER" ? "Team leader" : g === "SERVICES" ? "Services" : SHORT_ROLE[g])).join(", ")]),
       ];
     },
   },

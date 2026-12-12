@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 
 // Client records belong to the client's team: its team leader, account manager and allocated people.
-// Admins see every client. These are the filters that every list and record lookup goes through;
+// Admins and managers see every client: managers run the allocation and the projects. Money (retainers,
+// billing, ledgers) is a separate rule in modules.ts and stays with admins and accountants. These are the filters that every list and record lookup goes through;
 // combine them with other conditions as `AND: [scope]`, so neither overwrites the other.
 //
 // Someone outside a client's team still sees a piece of that client's work that is expressly theirs:
@@ -13,7 +14,7 @@ import type { SessionPayload } from "@/lib/session";
 
 type Who = Pick<SessionPayload, "role" | "employeeId">;
 
-export const seesAllClients = (who: Who) => who.role === "ADMIN";
+export const seesAllClients = (who: Who) => who.role === "ADMIN" || who.role === "MANAGER";
 
 const onTeam = (me: string): Prisma.ClientWhereInput => ({ OR: [{ teamLeaderId: me }, { accountManagerId: me }, { allocations: { some: { employeeId: me } } }] });
 

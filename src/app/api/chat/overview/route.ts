@@ -2,6 +2,7 @@ import { canOpen } from "@/lib/access";
 import { apiAccount, chatOverview } from "@/lib/chat";
 import { prisma } from "@/lib/prisma";
 import { sendDailyNudges, sendEventAlerts } from "@/lib/alerts";
+import { sweepClientChannels } from "@/lib/client-chat";
 import { sweepPostTasks } from "@/lib/post-tasks";
 import { fireDueReminders } from "@/lib/reminder-alerts";
 import { sendBirthdayWishes } from "@/lib/birthdays";
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
   await fireDueReminders();
   await sendEventAlerts();
   await sweepPostTasks();
+  await sweepClientChannels();
   if (Date.now() - (nudged.get(account.userId) ?? 0) > 60_000) {
     nudged.set(account.userId, Date.now());
     await sendDailyNudges(account);

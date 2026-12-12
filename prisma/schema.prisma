@@ -174,6 +174,8 @@ model Employee {
   leaveAllowances       LeaveAllowance[]
   leaveRequestsMade     LeaveRequest[]     @relation("LeaveRequester")
   leaveRequestsApproved LeaveRequest[]     @relation("LeaveApprover")
+  wfhRequestsMade       WfhRequest[]       @relation("WfhRequester")
+  wfhRequestsDecided    WfhRequest[]       @relation("WfhDecider")
   salaryStructures      SalaryStructure[]
   payslips              Payslip[]
   dailyTodoLists        DailyTodoList[]
@@ -256,6 +258,7 @@ model Employee {
 
 model Client {
   id               String    @id @default(cuid())
+  channel          Channel?
   name             String
   industry         String?
   website          String?
@@ -523,6 +526,31 @@ model LeaveRequest {
   @@index([status])
 }
 
+// Working from home. Not leave: the person still works, so it never touches leave balances. On an
+// approved day, location check-in is not asked for. Decided by HR, an admin or the person's manager.
+model WfhRequest {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation("WfhRequester", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  startDate DateTime
+  endDate   DateTime
+  days      Float // working days in the range
+  reason    String
+  status    String   @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+
+  decidedById String?
+  decidedBy   Employee? @relation("WfhDecider", fields: [decidedById], references: [id])
+  decidedAt   DateTime?
+  comments    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employeeId, status])
+  @@index([status, startDate])
+}
+
 model Holiday {
   id         String   @id @default(cuid())
   name       String
@@ -770,6 +798,10 @@ model Channel {
   // Unique for public channel names ("name:general") and direct pairs ("dm:a:b").
   uniqueKey String? @unique
 
+  // A client's own channel: its team is in it automatically, and an admin adds anyone else.
+  clientId String? @unique
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
   members  ChannelMember[]
   messages ChatMessage[]
 
@@ -784,6 +816,7 @@ model ChannelMember {
   employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   lastReadAt DateTime  @default(now())
   typingAt   DateTime? // set while this person is writing
+  byTeam     Boolean   @default(false) // in a client channel because they are on the client's team, so they leave with it
 
   @@id([channelId, employeeId])
   @@index([employeeId])

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { record } from "@/lib/audit";
 import { requireModule } from "@/lib/access";
+import { syncClientChannel } from "@/lib/client-chat";
 import { DeliverableKind, isWebAddress, JobRole, Service } from "@/lib/agency";
 import { clientAccess } from "@/lib/client-access";
 import { verifySession } from "@/lib/dal";
@@ -94,6 +95,7 @@ export async function saveTeam(clientId: string, _state: AgencyState, formData: 
     prisma.clientAllocation.createMany({ data: rows }),
     prisma.client.update({ where: { id: clientId }, data: { teamLeaderId, onboardedAt: a.client.onboardedAt ?? new Date() } }),
   ]);
+  await syncClientChannel(clientId);
   const added = rows.map((r) => r.employeeId).concat(teamLeaderId ?? []).filter((id) => !before.has(id));
   await notify(added, { type: "CLIENT_ASSIGNED", title: `You're on the ${a.client.name} team`, link: `/clients/${clientId}` }, session.employeeId);
   await record(session, "CLIENT", `Changed the team of ${a.client.name}`);

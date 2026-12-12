@@ -10,6 +10,8 @@ const COLUMN_TYPES = {
   "IgMedia.caption": "Text",
   "IgMedia.permalink": "Text",
   "Task.tags": "Text",
+  "WfhRequest.reason": "Text",
+  "WfhRequest.comments": "Text",
   "SalaryStructure.sealed": "Text",
   "Payslip.sealed": "Text",
   "CompanySettings.tallySyncNote": "Text",

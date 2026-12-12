@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { record } from "@/lib/audit";
-import { isOnClient, seesAllClients } from "@/lib/client-scope";
+import { syncClientChannel } from "@/lib/client-chat";
+import { isOnClient } from "@/lib/client-scope";
 import { requireModule } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
@@ -72,7 +73,7 @@ export async function createClient(_state: ClientActionState, formData: FormData
 
   const details = clientData(validated.data);
   // Whoever adds a client is on it, unless they hand it to someone else.
-  if (!seesAllClients(session)) details.accountManagerId ??= session.employeeId;
+  if (session.role !== "ADMIN") details.accountManagerId ??= session.employeeId;
   const client = await prisma.client.create({
     data: {
       ...details,
@@ -80,6 +81,7 @@ export async function createClient(_state: ClientActionState, formData: FormData
     },
   });
 
+  await syncClientChannel(client.id);
   await record(session, "CLIENT", `Added the client ${client.name}`);
   revalidatePath("/clients");
   redirect((await isOnClient(session, client.id)) ? `/clients/${client.id}/onboarding` : "/clients");
@@ -98,6 +100,7 @@ export async function updateClient(
   if (!validated.success) return { error: validated.error.issues[0]?.message ?? "Invalid input." };
 
   await prisma.client.update({ where: { id: clientId }, data: clientData(validated.data) });
+  await syncClientChannel(clientId);
 
   await record(session, "CLIENT", `Edited the client ${validated.data.name}`);
   revalidatePath("/clients");

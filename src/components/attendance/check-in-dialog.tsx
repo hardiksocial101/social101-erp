@@ -3,9 +3,10 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { logout } from "@/app/actions/auth";
 import { LocationCheckIn } from "@/components/attendance/location-check-in";
+import { WfhAskToday } from "@/components/wfh/wfh-forms";
 
 /** The morning check-in. It can't be closed: the app opens once they have checked in. */
-export function CheckInDialog({ day, name, earliest }: { day: string; name: string; earliest: string }) {
+export function CheckInDialog({ day, name, earliest, today }: { day: string; name: string; earliest: string; today: string }) {
   return (
     <Dialog.Root open disablePointerDismissal>
       <Dialog.Portal>
@@ -19,6 +20,7 @@ export function CheckInDialog({ day, name, earliest }: { day: string; name: stri
             Check in with your location to start the day. Your hours count from now, or from {earliest} if it&apos;s earlier.
           </Dialog.Description>
           <LocationCheckIn needLocation label="Check in" />
+          <WfhAskToday today={today} />
           <form action={logout} className="mt-4 text-center">
             <button type="submit" className="cursor-pointer text-xs text-neutral-500 hover:underline">
               Log out

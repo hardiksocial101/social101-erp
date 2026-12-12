@@ -10,6 +10,7 @@ import { istMoment, TIME } from "@/lib/work-hours";
 import { dateOnly } from "@/lib/date";
 import { dailyReportRequired } from "@/lib/gating";
 import { locationCheckInOn, metresBetween, recordInTime, type Place } from "@/lib/in-time";
+import { dutyElsewhere } from "@/lib/wfh";
 import { getSettings } from "@/lib/settings";
 
 export type AttendanceActionState = { error?: string } | undefined;
@@ -34,11 +35,12 @@ export async function checkIn(_state: CheckInState, formData: FormData): Promise
   const accuracy = Number(formData.get("accuracy"));
   const shared = formData.get("lat") !== null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   const settings = await getSettings();
-  const required = await locationCheckInOn();
+  // A work-from-home day or a scheduled shoot needs no location: the company already knows.
+  const required = (await locationCheckInOn()) && !(await dutyElsewhere(session.employeeId, today));
   if (required && !shared) return { error: "Allow location access to check in." };
 
   let place: Place | undefined;
-  if (shared) {
+  if (shared && required) {
     const office = settings.officeLat !== null && settings.officeLng !== null ? { lat: settings.officeLat, lng: settings.officeLng } : null;
     const distance = office ? metresBetween(office, { lat, lng }) : null;
     const fuzz = Number.isFinite(accuracy) && accuracy > 0 ? Math.min(accuracy, settings.officeRadius) : 0;

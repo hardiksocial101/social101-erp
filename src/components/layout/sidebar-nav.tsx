@@ -46,6 +46,7 @@ import {
   RefreshCw,
   Scale,
   Laptop,
+  Home,
   type LucideIcon,
 } from "lucide-react";
 import { ChatUnreadBadge, NotificationBadge } from "@/components/chat/unread-badge";
@@ -68,7 +69,7 @@ const navGroups: { title: string | null; items: Item[] }[] = [
       { href: "/reminders", label: "Reminders", icon: AlarmClock, module: "reminders" },
     ],
   },
-  { title: "CEO", items: [{ href: "/allocation", label: "Client allocation", icon: Grid3x3, module: "allocation" }] },
+  { title: "Management", items: [{ href: "/allocation", label: "Client allocation", icon: Grid3x3, module: "allocation" }] },
   {
     title: "Sales",
     items: [
@@ -99,6 +100,7 @@ const navGroups: { title: string | null; items: Item[] }[] = [
       { href: "/employees", label: "Employees", icon: Users, module: "employees" },
       { href: "/attendance", label: "Attendance", icon: Clock },
       { href: "/leave", label: "Leave", icon: CalendarDays },
+      { href: "/wfh", label: "Work from home", icon: Home },
       { href: "/availability", label: "Who's away", icon: CalendarOff, module: "availability" },
       { href: "/holidays", label: "Holidays", icon: PartyPopper },
       { href: "/documents", label: "Documents", icon: FileCheck2 },
